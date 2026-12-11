@@ -45,7 +45,9 @@ root, `build.mjs`, `fields.ts`).
 - **Golden Piano gift** — new demo gift `zlaty-klavir` ("Zlatý klavír",
   €25 / 2 500 coins, founder €3.50, recipient 2 150 coins), picture
   `client/src/assets/zlaty-klavir.jpg`, featured card in the gallery.
-  Shop now has **61 gifts** (was 60).
+  Shop had **61 gifts** at the 03:30 sync; on 11 Dec the owner kept
+  only the 17 Ediechatt banknotes — every other gift was removed
+  (see the 06:22 sync entry in `~/workspace/edie-agent/render-migration-progress.md`).
 - Prices/terms UNCHANGED: founder flat €3.50 (350c) per gift, terms
   `18plus-v11-2026-12-10`. Payments/payouts/SMS remain SIMULATED.
 
