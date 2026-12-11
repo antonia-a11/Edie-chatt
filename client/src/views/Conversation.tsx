@@ -324,7 +324,7 @@ function GiftSheet({
                           alt={tu("banknoteAlt", { name: gName })}
                           width={banknoteDims(g.id)?.w}
                           height={banknoteDims(g.id)?.h}
-                          className="mx-auto h-auto max-h-[18px] w-full rounded-md object-contain shadow"
+                          className="mx-auto h-auto w-full rounded-md shadow"
                           loading="lazy"
                           draggable={false}
                         />

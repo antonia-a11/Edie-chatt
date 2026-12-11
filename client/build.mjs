@@ -13,7 +13,17 @@ const result = await Bun.build({
     "process.env.NODE_ENV": JSON.stringify("production"),
     __HATCH_SPACE_PLATFORM_VERSION__: JSON.stringify(0),
   },
-  naming: { asset: "assets/[name]-[hash].[ext]", chunk: "assets/[name]-[hash].[ext]", entry: "[name].[ext]" },
+  // NOTE (banknote images, 11 Dec 2026): Bun emits JS-imported assets
+  // (e.g. ./assets/edie-bankovka-10.png) as bare "./<name>-<hash>.<ext>"
+  // URLs — the "assets/" directory is NOT part of the URL it writes into
+  // the JS bundle — while the files themselves were written under
+  // dist/assets/. The browser therefore asked for /edie-bankovka-10-*.png,
+  // the server found no such file in dist/ and fell back to index.html, so
+  // every banknote image (and the logo) came back as HTML and failed to
+  // load on Render. Fix: emit assets flat in dist/ so the emitted URLs
+  // match the files on disk. The server below also keeps an assets/
+  // fallback, so either layout serves correctly.
+  naming: { asset: "[name]-[hash].[ext]", chunk: "assets/[name]-[hash].[ext]", entry: "[name].[ext]" },
   plugins: [tailwindPlugin],
 });
 if (!result.success) {

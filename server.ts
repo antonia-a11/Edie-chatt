@@ -73,6 +73,21 @@ const server = serve({
     if (rel.includes("..")) return new Response("bad path", { status: 400 });
     const f = file(join(DIST, rel));
     if (await f.exists()) return new Response(f);
+    // Banknote-image fix (11 Dec 2026): older builds wrote hashed assets
+    // under dist/assets/ while the JS bundle referenced them as
+    // "./<name>-<hash>.<ext>" (no assets/ prefix); newer builds emit them
+    // flat in dist/. Serve from either place, so both layouts work.
+    const base = rel.split("/").pop()!;
+    for (const cand of [join(DIST, "assets", base), join(DIST, base)]) {
+      const inCand = file(cand);
+      if (await inCand.exists()) return new Response(inCand);
+    }
+    // A request for a static file that does not exist anywhere must be a
+    // 404 — never the SPA HTML. Returning index.html for a .png made every
+    // missing image fail silently as "HTML, not an image" on Render.
+    if (/\.(png|jpe?g|webp|gif|svg|mp4|webm|css|js|mjs|map|ico|webmanifest|json|txt|woff2?|ttf)$/i.test(rel)) {
+      return new Response("asset not found", { status: 404 });
+    }
     const index = file(join(DIST, "index.html"));
     if (await index.exists()) return new Response(index);
     return new Response("edie-chatt standalone — client build not yet exported", { status: 503 });
