@@ -14,7 +14,7 @@ formatFullDate,
 type Contact,
 } from "../lib";
 import { useSettings } from "../settings";
-import { Avatar } from "./ChatList";
+import { Avatar, PresenceBadge } from "./ChatList";
 
 export function CallsView({
   token,
@@ -38,8 +38,8 @@ export function CallsView({
   );
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-4">
-      <h2 className="text-xl font-black text-[var(--text)]">
+    <div className="mx-auto w-full max-w-2xl px-3 pb-2 pt-2">
+      <h2 className="text-[22px] font-black leading-tight text-[var(--text)]">
         {tu("startCall")}
       </h2>
       {(contacts.data?.contacts ?? []).length === 0 && !contacts.isPending && (
@@ -51,11 +51,14 @@ export function CallsView({
         {(contacts.data?.contacts ?? []).map((c) => (
           <li
             key={c.id}
-            className="glass mb-2 flex items-center gap-3 rounded-3xl px-3 py-2.5 shadow-sm"
+            className="glass lux-tile mb-1.5 flex items-center gap-3 rounded-3xl px-3 py-2"
           >
-            <Avatar name={c.name} color={c.color} size={44} photoUrl={c.photoUrl} />
-            <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">
-              {c.name}
+            <Avatar name={c.name} color={c.color} size={40} photoUrl={c.photoUrl} online={c.online} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-bold text-[var(--text)]">
+                {c.name}
+              </span>
+              <PresenceBadge online={c.online} />
             </span>
             <button
               type="button"
@@ -83,16 +86,16 @@ export function CallsView({
         ))}
       </ul>
 
-      <h2 className="mt-6 text-xl font-black text-[var(--text)]">
+      <h2 className="mt-4 text-lg font-black text-[var(--text)]">
         {tu("callHistory")}
       </h2>
       {calls.isPending && (
-        <p className="py-8 text-center text-[var(--dim)]">
+        <p className="py-4 text-center text-[var(--dim)]">
           {tu("loadingCalls")}
         </p>
       )}
       {calls.data && calls.data.calls.length === 0 && (
-        <p className="py-8 text-center text-sm text-[var(--dim)]">
+        <p className="py-4 text-center text-sm text-[var(--dim)]">
           {tu("noCallsYet")}
         </p>
       )}
@@ -107,8 +110,9 @@ export function CallsView({
               <Avatar
                 name={call.contactName}
                 color={call.contactColor}
-                size={44}
+                size={40}
                 photoUrl={call.contactPhotoUrl}
+                online={contact ? contact.online : undefined}
               />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 font-bold text-[var(--text)]">

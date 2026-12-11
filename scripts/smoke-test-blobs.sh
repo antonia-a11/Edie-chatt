@@ -61,10 +61,12 @@ curl -s "$BASE/healthz"; echo
 curl -s "$BASE/healthz" | grep -qF "\"blobDir\":\"$BLOB_DIR\"" || { echo "FAIL healthz blobDir is not $BLOB_DIR"; FAIL=1; }
 
 # --- register + coins ---
-A_OUT=$(step "register Anton (founder)" '"ok":true' "$(act register "{\"name\":\"Anton Schmid\",\"email\":\"anton@test.local\",\"password\":\"heslo1234\",\"dateOfBirth\":\"1990-01-01\",\"adultConfirmed\":true,\"termsAccepted\":true}")")
+A_OUT=$(step "register Anton (founder)" '"ok":true' "$(act register "{\"name\":\"Anton Schmid\",\"email\":\"ediechatt@gmail.com\",\"password\":\"heslo1234\",\"dateOfBirth\":\"1990-01-01\",\"adultConfirmed\":true,\"termsAccepted\":true}")")
 A_TOK=$(printf '%s' "$A_OUT" | jq -r '.result.token')
 [ "$A_TOK" = "null" ] || [ -z "$A_TOK" ] && { echo "FAIL no token for Anton"; FAIL=1; }
-step "buyCoins pack-3000" '"balanceCoins":3000' "$(act buyCoins "{\"token\":\"$A_TOK\",\"packId\":\"pack-3000\",\"paymentMethod\":\"card\"}")" >/dev/null
+step "acceptAtmTerms" '"ok":true' "$(act acceptAtmTerms "{\"token\":\"$A_TOK\"}")" >/dev/null
+step "createAtmPin" '"ok":true' "$(act createAtmPin "{\"token\":\"$A_TOK\",\"pin\":\"1234\"}")" >/dev/null
+step "atmBuyCoins pack-3000" '"balanceCoins":2990' "$(act atmBuyCoins "{\"token\":\"$A_TOK\",\"pin\":\"1234\",\"packId\":\"pack-3000\",\"paymentMethod\":\"card\"}")" >/dev/null
 
 # --- profile photo: upload, fetch, remove ---
 PHOTO_OUT=$(step "setProfilePhoto (1x1 PNG)" '"ok":true' "$(act setProfilePhoto "{\"token\":\"$A_TOK\",\"dataBase64\":\"$PNG_B64\",\"mimeType\":\"image/png\"}")")

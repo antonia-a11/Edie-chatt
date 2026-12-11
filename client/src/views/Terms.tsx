@@ -10,8 +10,8 @@ import { useSettings } from "../settings";
 // coin purchases and cash-out payouts), in line with Slovak and EU
 // law. The legally binding text is Slovak; the version string and the
 // effective date below must match TERMS_VERSION in server actions.
-export const TERMS_VERSION_LABEL = "18plus-v11-2026-12-10";
-export const TERMS_EFFECTIVE_LABEL = "10. decembra 2026";
+export const TERMS_VERSION_LABEL = "18plus-v16-2026-12-11";
+export const TERMS_EFFECTIVE_LABEL = "11. decembra 2026";
 
 /** The red 18+ pill shown in the header, on the auth screen and in the
  *  paid sections, so the adults-only rule is visible everywhere. */
@@ -30,8 +30,30 @@ export function AgeBadge() {
 }
 
 /** Button that opens the global 18+ terms panel from anywhere. */
-export function TermsButton({ compact = false }: { compact?: boolean }) {
+export function TermsButton({
+  compact = false,
+  labelled = false,
+}: {
+  compact?: boolean;
+  // Icon over its written name, always visible on the phone.
+  labelled?: boolean;
+}) {
   const { t, setTermsOpen } = useSettings();
+  if (labelled) {
+    return (
+      <button
+        type="button"
+        onClick={() => setTermsOpen(true)}
+        aria-label={t("terms")}
+        className="header-neon-gold lux-icon-btn flex min-h-[50px] w-full flex-col items-center justify-center gap-0.5 rounded-2xl bg-[var(--surface-alt)] px-0.5 py-1 font-extrabold"
+      >
+        <ShieldCheck size={19} className="shrink-0" />
+        <span className="whitespace-nowrap text-center text-[8px] leading-[1.1] tracking-[-0.02em]">
+          {t("termsShort")}
+        </span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -357,8 +379,9 @@ export function TermsContent() {
           peňažnej hodnoty. Výplata je len záznam v aplikácii: po
           požiadaní má 5 minút stav „spracováva sa“ a potom sa označí ako
           „vyplatená“ — nejde o skutočný bankový prevod. Aj SMS
-          upozornenie „Váš prevod bol odoslaný.“ sa zobrazuje len
-          v aplikácii; skutočná SMS sa neposiela.
+          upozornenie „Ediechatt: váš prevod prebehol úspešne na váš
+          účet.“ sa zobrazuje len v aplikácii; skutočná SMS sa
+          neposiela.
         </p>
         <p>
           Kým prevádzkovateľ nepripojí skutočného poskytovateľa platieb
@@ -428,10 +451,26 @@ export function TermsContent() {
         </p>
         <p>
           Hotel: prenájom izby stojí 30 € (3 000 mincí) na 48 hodín
-          a platí sa z peňaženky mincami; podrobnosti sú v bode 9.
-          Výplata vlastných mincí: poplatok za prevod 1,50 € a SMS
-          upozornenie 0,49 €, spolu 1,99 €, ktoré sa strhnú z vyplácanej
-          sumy; minimálna výplata je 5 €. Podrobnosti sú v bode 8.
+          a platí sa mincami z virtuálneho bankomatu; podrobnosti sú v bode 9.
+          Výplata vlastných mincí: poplatok za prevod 1,58 € a SMS
+          upozornenie 0,49 €, spolu 2,07 €, ktoré sa strhnú z vyplácanej
+          sumy a pripíšu sa prevádzkovateľovi (zakladateľovi);
+          minimálna výplata je 5 €. Podrobnosti sú v bode 8.
+        </p>
+        <p>
+          Poplatky bankomatu: pri každej transakcii vo virtuálnom
+          bankomate — nákupe mincí, výbere na bankový účet aj prevode
+          mincí — si bankomat automaticky sám stiahne 10 mincí
+          (0,10 € pri kurze 100 mincí = 1 €), ktoré hneď pripíše
+          zakladateľovi na firemný účet, a vydá skutočný papierový
+          výpis zo slotu výberu peňazí; ten istý výpis pošle ako
+          správu do tvojho súkromného chatu Ediechatt Bankomat, kde
+          si ho môžeš stiahnuť a uložiť, alebo vymazať. Stav účtu
+          (zostatok) si v bankomate pozrieš zadarmo. Vytlačený výpis
+          účtu bankomat vydá len na tvoje dobrovoľné požiadanie
+          v sekcii Výpis účtu; za jeho vytlačenie zaplatíš
+          100 virtuálnych mincí zakladateľovi. Poplatky sú zobrazené
+          pred potvrdením aj na samotnom výpise.
         </p>
         <p>
           Obchod (sprostredkovateľ): svoje mince si môžeš premeniť na
@@ -460,7 +499,7 @@ export function TermsContent() {
           otvorení); odstúpenie oznámiš prevádzkovateľovi e-mailom
           alebo v aplikácii, tovar vrátiš firme nepoškodený a úplný
           a po jeho prevzatí firmou ti Edie chatt vráti premenené
-          mince späť do peňaženky v plnej výške ceny vráteného
+          mince späť do virtuálneho bankomatu v plnej výške ceny vráteného
           tovaru. Vady tovaru (reklamáciu) rieši firma, ktorá tovar
           dodala, podľa zákona; prevádzkovateľ ti s vybavením pomôže
           a reklamáciu firme postúpi. V skúšobnej prevádzke podľa
@@ -475,7 +514,7 @@ export function TermsContent() {
           Príjemca dostane darček ako kartu v chate (pri bankovke
           obrázok vlastnej hracej bankovky Ediechatt) a zároveň sa mu hneď
           automaticky pripíše hodnota darčeka v minciach do jeho
-          vlastnej peňaženky. Z každého darčeka dostane zakladateľ
+          vlastného virtuálneho bankomatu. Z každého darčeka dostane zakladateľ
           pevný podiel 3,50 € — žiadne percentá. Pri bankovke je to
           jej nominálna
           hodnota v minciach znížená o 3,50 € pre zakladateľa —
@@ -489,7 +528,7 @@ export function TermsContent() {
           a vyplatiť na svoj bankový účet postupom podľa bodu 8, alebo
           ich premeniť na nákupný zostatok v sekcii Obchod podľa
           bodu 6. Mince sa pripisujú len registrovanému používateľovi,
-          ktorý má v Edie chatt účet a peňaženku; darček poslaný
+          ktorý má v Edie chatt účet a virtuálny bankomat; darček poslaný
           kontaktu bez účtu zostáva len kartou v chate.
         </p>
       </TermsSection>
@@ -499,10 +538,12 @@ export function TermsContent() {
           Premeniť na peniaze si môže len dospelý používateľ
           s potvrdeným vekom 18+, a len na bankový účet vedený na svoje
           vlastné meno. Kurz je 100 mincí = 1 €, minimálna výplata je
-          5 €. Z výplaty sa strhne poplatok za prevod 1,50 € a poplatok
-          za SMS upozornenie „Váš prevod bol odoslaný.“ 0,49 €, spolu
-          1,99 € — čistá suma po odpočítaní poplatkov je vždy zobrazená
-          pred potvrdením.
+          5 €. Bankomat z výplaty automaticky strhne poplatok za prevod
+          1,58 € a poplatok za SMS upozornenie „Ediechatt: váš prevod
+          prebehol úspešne na váš účet.“, ktoré ti príde do minúty po
+          prevode, 0,49 €, spolu 2,07 €. Oba poplatky sa hneď pripíšu
+          na firemný účet prevádzkovateľa (zakladateľa) — čistá suma po
+          odpočítaní poplatkov je vždy zobrazená pred potvrdením.
         </p>
         <p>
           V skúšobnej prevádzke je výplata len záznam v aplikácii podľa
@@ -519,7 +560,7 @@ export function TermsContent() {
           hotela“ zobrazené v záložke Hotel, ktoré musí nájomca prijať
           pred zaplatením. Zhrnutie: prenájom stojí 30 € (3 000 mincí)
           na 48 hodín, tajný kód izby sa vygeneruje nový pre každý
-          prenájom až po odpočítaní mincí z peňaženky, za prenajatú izbu
+          prenájom až po odpočítaní mincí z virtuálneho bankomatu, za prenajatú izbu
           zodpovedá nájomca, správy a darčeky v izbe sa po 24 hodinách
           automaticky mažú a videohovory sa nenahrávajú.
         </p>
@@ -860,9 +901,9 @@ export function TermsContent() {
         </p>
         <p>
           Proti zneužitiu účtu platia denné bezpečnostné limity
-          (posledných 24 hodín): nákup mincí najviac 500 €, odoslané
-          darčeky najviac 1 000 € v minciach, premena mincí na nákupný
-          zostatok najviac 1 000 € a výplaty najviac 3, pričom medzi
+          (posledných 24 hodín): nákup mincí najviac 5 000 €, odoslané
+          darčeky najviac 10 000 € v minciach, premena mincí na nákupný
+          zostatok najviac 10 000 € a výplaty najviac 3, pričom medzi
           dvoma výplatami musí byť prestávka aspoň 10 minút. Operáciu
           nad limit server odmietne a pokus sa zaznamená. Proti spamu
           platí limit 60 správ za minútu z jedného účtu.
@@ -957,6 +998,96 @@ export function TermsContent() {
           bodu 11. Nahraním potvrdzuješ, že k obsahu máš práva a že
           osoby, ktoré obsah zobrazuje, s jeho použitím súhlasia
           (body 12.1 a 12.5).
+        </p>
+      </TermsSection>
+
+      <TermsSection title="18. Virtuálny bankomat Ediechatt — vlastnícke právo a dobrovoľné používanie">
+        <p>
+          Virtuálny bankomat Ediechatt nahrádza doterajšiu peňaženku:
+          všetky platby, výbery, nákupy a premeny mincí v Edie chatt
+          sa vykonávajú cez virtuálny bankomat: darčeky, izby
+          v hoteli aj nákupy sa platia mincami, ktoré si používateľ
+          najprv zakúpi v bankomate, a tlačidlo Bankomat sa nachádza
+          hneď vedľa každého darčeka. Bankomat je zároveň ako malé
+          tlačidlo viditeľný v každej sekcii aplikácie; po ťuknutí
+          naň sa bankomat zväčší na celú obrazovku telefónu a po
+          ukončení sa znova zmenší a vráti späť na svoje miesto.
+          Po ťuknutí sa bankomat
+          otvorí na celú obrazovku telefónu, má vlastné logo
+          Ediechatt, obrazovku a tlačidlá skutočného bankomatu
+          a funkcie Zostatok, Výber, Nákup, Prevod a Príjem. Bankomat
+          sa otvára vlastným 4-miestnym PIN kódom používateľa; poplatky
+          podľa bodov 6 a 8 (3,50 € zakladateľovi z každého darčeka,
+          1,58 € za prevod výplaty, 0,49 € za SMS upozornenie
+          a 10 mincí automaticky pri každej transakcii v bankomate)
+          bankomat strháva a pripisuje zakladateľovi automaticky.
+          Stav účtu je zadarmo; vytlačený výpis účtu na dobrovoľné
+          požiadanie stojí 100 virtuálnych mincí zakladateľovi.
+          Papierový výpis vyjde zo slotu výberu peňazí, aby ho
+          používateľ videl, a presunie sa ako správa do jeho
+          súkromného chatu Ediechatt Bankomat, kde si ho môže
+          stiahnuť a uložiť, alebo vymazať. V skúšobnej prevádzke
+          podľa bodu 5 sú aj operácie bankomatu len simulované
+          záznamy v aplikácii.
+        </p>
+        <p>
+          Darčekové balíčky: mince sa do bankomatu iného človeka
+          posielajú len ako darčekové balíčky — krásne zabalené
+          malé krabičky — nie ako voľná suma a nie ako darček
+          z galérie. Krabička č. 1 obsahuje 2 000 virtuálnych
+          mincí a stojí 3 000 mincí, č. 2 obsahuje 5 000 mincí
+          a stojí 6 500 mincí, č. 3 obsahuje 10 000 mincí a stojí
+          12 500 mincí, č. 4 obsahuje 20 000 mincí a stojí
+          25 000 mincí, č. 5 obsahuje 50 000 mincí a stojí
+          60 000 mincí a č. 6 obsahuje 100 000 mincí a stojí
+          120 000 mincí. Odosielateľ zaplatí cenu krabičky zo
+          svojho bankomatu a príjemcovi sa obsah krabičky pripíše
+          do jeho bankomatu hneď; rozdiel medzi cenou a obsahom
+          krabičky si zakladateľ stiahne a pripíše sa na jeho
+          firemný účet: z balíčka č. 1 je to 1 000 mincí, č. 2
+          1 500 mincí, č. 3 2 500 mincí, č. 4 5 000 mincí, č. 5
+          10 000 mincí a č. 6 20 000 mincí. Pri odoslaní balíčka platí aj poplatok
+          10 mincí za transakciu v bankomate podľa bodu 6.
+        </p>
+        <p>
+          Bankomatová karta a PIN kód: každý registrovaný používateľ
+          má vlastnú bankomatovú kartu Ediechatt so svojím menom,
+          ktorá je v bankomate na viditeľnom mieste; po ťuknutí na
+          kartu sa karta zasunie do bankomatu a bankomat si hneď
+          vypýta používateľov 4-miestny PIN kód. PIN kód si
+          používateľ môže v bankomate kedykoľvek zmeniť po zadaní
+          doterajšieho PIN kódu. Ak používateľ zadá 3-krát po sebe
+          nesprávny PIN kód, bankomat kartu zablokuje. Zablokovanú
+          kartu systém bankomatu sám odblokuje až po overení čísla
+          účtu (IBAN), ktoré používateľ zadal pri vytvorení účtu
+          v bankomate, a selfie, na ktorom používateľ ukáže svoju
+          skutočnú bankovú kartu do fotoaparátu; selfie sa použije
+          len na toto overenie a neukladá sa. Po úspešnom overení
+          bankomat účet znova povolí.
+        </p>
+        <p>
+          Vlastnícke právo: zakladateľ Edie chatt (Anton Schmid) si
+          vyhradzuje vlastnícke právo k virtuálnemu bankomatu
+          Ediechatt — k jeho názvu, logu, vzhľadu, tlačidlám
+          a funkciám. Nikto bez jeho predchádzajúceho písomného
+          súhlasu nemôže virtuálny bankomat Ediechatt kopírovať,
+          napodobňovať ani nijako inak používať, a to ani jeho časť.
+          Používanie bankomatu v aplikácii Edie chatt nedáva
+          používateľovi žiadne vlastnícke ani licenčné právo
+          k bankomatu.
+        </p>
+        <p>
+          Dobrovoľné používanie: každý registrovaný používateľ sa
+          sám dobrovoľne rozhodne, či služby virtuálneho bankomatu
+          bude využívať, alebo nie. Ak áno, vyjadruje tým súhlas
+          s používaním všetkých podmienok o používaní virtuálneho
+          bankomatu vrátane tohto bodu 18; súhlas sa zaznamená
+          v aplikácii a bez neho bankomat žiadnu operáciu nevykoná.
+          Kto bankomat používať nechce, jednoducho ho nepoužíva —
+          ostatné časti Edie chatt (chaty, hovory, miestnosti) môže
+          používať ďalej, no platby, výbery, nákupy a premeny mincí
+          bez bankomatu vykonať nemôže. Rozhodnutie môže používateľ
+          kedykoľvek zmeniť otvorením bankomatu a vyjadrením súhlasu.
         </p>
       </TermsSection>
     </div>

@@ -38,8 +38,28 @@ export function createCtx(opts: { databaseUrl?: string; viewer?: Viewer } = {}):
     const blobs = createBlobStore(resolveBlobDir(join(import.meta.dir, "..", "data", "blobs")));
     shared = { db, blobs };
   }
+  // batch() shim: Postgres Drizzle has no SQLite-style batch; run the
+  // (lazy) statements sequentially in the given order.
+  const dbWithBatch = new Proxy(shared.db as object, {
+    get(target, prop, receiver) {
+      if (prop === "batch") {
+        return async (statements: unknown[]) => {
+          const results: unknown[] = [];
+          for (const stmt of statements) results.push(await stmt);
+          return results;
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
   return {
-    db: (() => shared!.db) as unknown as Ctx["db"],
+    db: (() => dbWithBatch) as unknown as Ctx["db"],
+    inference: {
+      complete: async () => {
+        throw new Error("inference is not available in the standalone server");
+      },
+    },
     blobs: shared.blobs,
     viewer: opts.viewer,
     slug: "edie-chatt",

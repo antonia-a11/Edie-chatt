@@ -117,8 +117,8 @@ export function RoomsView({
   const room = rooms[0];
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-4">
-      <p className="pt-4 text-sm font-semibold text-[var(--dim)]">
+    <div className="mx-auto w-full max-w-2xl px-3 pb-2">
+      <p className="pt-2 text-sm font-semibold leading-snug text-[var(--dim)]">
         {tu("roomsIntro")}
       </p>
 
@@ -134,7 +134,7 @@ export function RoomsView({
       )}
 
       {roomsQuery.data && !room && (
-        <div className="py-14 text-center">
+        <div className="py-8 text-center">
           <Users
             className="mx-auto text-[var(--dim)]"
             size={44}
@@ -240,17 +240,17 @@ export function RoomsView({
 
       {room && (
         <ul className="mt-3">
-          <li className="glass mb-2 flex items-center rounded-3xl px-3 shadow-sm">
+          <li className="glass lux-tile mb-1.5 flex items-center rounded-3xl px-3">
             <button
               type="button"
               onClick={() => onOpen(room)}
-              className="flex min-w-0 flex-1 items-center gap-3 py-3 text-left"
+              className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left"
               aria-label={tu("openRoomAria", { name: room.name })}
             >
               <Avatar name={room.name} color={room.color} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate font-bold text-[var(--text)]">
+                  <span className="break-words font-bold leading-tight text-[var(--text)]">
                     {room.name}
                   </span>
                   <span className="shrink-0 text-xs font-semibold text-[var(--dim)]">
@@ -302,7 +302,7 @@ export function RoomsView({
                     </span>
                   )}
                 </span>
-                <span className="block truncate text-sm text-[var(--dim)]">
+                <span className="block break-words text-sm leading-tight text-[var(--dim)]">
                   {room.lastMessage ??
                     room.description ??
                     tu("noMessagesFirst")}

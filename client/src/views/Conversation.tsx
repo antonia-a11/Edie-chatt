@@ -5,14 +5,19 @@ ArrowLeft,
 Ban,
 CheckCircle2,
 Flag,
+Download,
 Gift,
+ImagePlus,
 MoreVertical,
 Phone,
+Play,
 SendHorizontal,
+Trash2,
 Video,
 X,
 } from "lucide-react";
 import { actionFields } from "../fields";
+import { fileToBase64 } from "../sdk-client";
 import type { Actions } from "../../../server/src/actions";
 import { api } from "../api";
 import {
@@ -30,10 +35,11 @@ type Message,
 } from "../lib";
 import { giftNameFor, localeOf } from "../i18n-ui";
 import { useSettings } from "../settings";
-import { Avatar } from "./ChatList";
+import { Avatar, PresenceBadge } from "./ChatList";
 import { GiftActionRow, GiftPayStep } from "./Gifts";
 import { GiftEffect } from "./GiftEffect";
 import { VideoGiftPlayer } from "./MediaGift";
+import { LongPressTrash, TrashPanel } from "./DeleteMessage";
 
 const FIELDS = actionFields<typeof Actions>();
 
@@ -147,9 +153,9 @@ function GiftSheet({
   const { tu, lang } = useSettings();
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
-  // The gift opened in the purchase step (Vybrať / Kúpiť on a gift
-  // card): payment first — every payment method always shown — and
-  // the send unlocks only once the gift is paid, like in the gallery.
+  // The gift opened in its sheet (Vybrať / Kúpiť / Poslať on a gift
+  // card): price breakdown and the big Poslať button, always visible,
+  // like in the gallery.
   const [chosenGift, setChosenGift] = useState<GiftDef | null>(null);
   const shop = useQuery({
     queryKey: ["shop", token],
@@ -170,9 +176,9 @@ function GiftSheet({
     onError: (e) => setError(e.message),
   });
 
-  // "Odoslať" on a gift card sends at once when the wallet covers the
-  // gift; otherwise it opens the purchase step, because a gift is
-  // always paid before it is sent.
+  // "Poslať" on a gift card sends at once when the ATM balance covers
+  // the gift; otherwise it opens the sheet with the Bankomat purchase
+  // and the big Poslať button waiting under it.
   const sendOrBuy = (g: GiftDef) => {
     if ((shop.data?.balanceCoins ?? 0) >= g.coins) {
       sendGift.mutate(g);
@@ -181,10 +187,9 @@ function GiftSheet({
     }
   };
 
-  // Purchase step for the chosen gift: the price breakdown, then
-  // step 1 (payment — wallet, or every payment method with the coin
-  // packs, always shown) and step 2 (the send button), exactly like
-  // the gift gallery.
+  // Sheet for the chosen gift: the price breakdown, the ATM balance
+  // and the big Poslať button — always visible, exactly like the
+  // gift gallery.
   if (chosenGift) {
     const gName = giftNameFor(lang, chosenGift.id, chosenGift.name);
     const img = banknoteImage(chosenGift.id);
@@ -234,13 +239,12 @@ function GiftSheet({
           )}
           <div className="mt-3">
             <GiftPayStep
-              token={token}
               gift={chosenGift}
               fees={shop.data?.fees}
               balance={shop.data?.balanceCoins}
-              packs={shop.data?.packs ?? []}
               onSend={() => sendGift.mutate(chosenGift)}
               sendPending={sendGift.isPending}
+              sendLabel={tu("sendGiftToNameBtn", { name: contact.name })}
               sendAria={tu("sendGiftAria", {
                 name: gName,
                 coins: chosenGift.coins,
@@ -289,7 +293,7 @@ function GiftSheet({
         {/* All gifts in TikTok-style compact tiles, five in a row —
             only the Ediechatt banknotes — each tile with the
             picture, price in euros, coin count and the small
-            Vybrať / Kúpiť / Odoslať row. */}
+            Kúpiť / Poslať / Bankomat row. */}
         <div className="mt-4 grid grid-cols-5 gap-2">
           {(shop.data?.gifts ?? [])
             .filter((g) => g.eurCents != null)
@@ -549,6 +553,62 @@ function ReportDialog({
   );
 }
 
+/**
+ * A video sent from the gallery into the chat. The video itself is
+ * NOT loaded when the chat opens or when the message arrives — only
+ * a still placeholder with a play button stands there. Loading and
+ * decoding a phone video (often 4K / HEVC) straight into the chat
+ * froze the whole screen on the phone: no button reacted any more.
+ * The file is fetched and decoded only after the person taps play,
+ * and the address captured at that tap stays fixed, so the chat's
+ * regular refresh can never restart the video mid-playback.
+ */
+function ChatVideoPlayer({ src }: { src: string }) {
+  const { tu } = useSettings();
+  const [playingSrc, setPlayingSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  if (playingSrc && !failed) {
+    return (
+      <video
+        src={playingSrc}
+        controls
+        autoPlay
+        playsInline
+        preload="auto"
+        aria-label={tu("playVideoAria")}
+        className="max-h-80 w-full bg-black object-contain"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <div className="bg-black">
+      <button
+        type="button"
+        aria-label={tu("playVideoAria")}
+        onClick={() => {
+          setFailed(false);
+          setPlayingSrc(src);
+        }}
+        className="flex h-52 w-full flex-col items-center justify-center gap-3"
+      >
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/90 text-black shadow-lg">
+          <Play size={30} />
+        </span>
+        <span className="px-4 text-center text-sm font-extrabold text-white">
+          {tu("playVideoAria")}
+        </span>
+      </button>
+      {failed && (
+        <p className="px-3 pb-3 text-center text-xs font-bold text-red-300">
+          {tu("videoPlayFailed")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Conversation({
   token,
   user,
@@ -571,6 +631,8 @@ export function Conversation({
   const [reportOpen, setReportOpen] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [safetyError, setSafetyError] = useState("");
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [movedNotice, setMovedNotice] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Fresh blocked state for this contact (the prop is a snapshot from
@@ -680,6 +742,68 @@ export function Conversation({
     onError: (e) => setDraftError(e.message),
   });
 
+  const mediaFileRef = useRef<HTMLInputElement>(null);
+  const [mediaSending, setMediaSending] = useState(false);
+  const onMediaFile = async (file: File | undefined) => {
+    if (!file || mediaSending) return;
+    // Some galleries hand over a file with no type at all; the
+    // extension then says what it is. The accepted types are checked
+    // HERE, before the file is read: reading and encoding a big
+    // video the server would refuse anyway froze the whole screen.
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const mimeByExt: Record<string, string> = {
+      mp4: "video/mp4",
+      mov: "video/quicktime",
+      webm: "video/webm",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+      webp: "image/webp",
+    };
+    const mimeType = file.type || (mimeByExt[ext] ?? "");
+    const isVideo = ["video/mp4", "video/webm", "video/quicktime"].includes(
+      mimeType,
+    );
+    const isPhoto = ["image/jpeg", "image/png", "image/webp"].includes(
+      mimeType,
+    );
+    if (!isPhoto && !isVideo) {
+      setDraftError(tu("mediaBadType"));
+      return;
+    }
+    if (isPhoto && file.size > 4_000_000) {
+      setDraftError(tu("mediaTooBigPhoto"));
+      return;
+    }
+    if (isVideo && file.size > 15_000_000) {
+      setDraftError(tu("mediaTooBigVideo"));
+      return;
+    }
+    setDraftError("");
+    setMediaSending(true);
+    try {
+      // Let the "Odosielam fotku/video…" note paint BEFORE the file
+      // is read and encoded — that work blocks the screen for a
+      // moment on a big video, and without the note first it looked
+      // like the whole app had frozen and no button worked.
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const { dataBase64 } = await fileToBase64(file);
+      await api.sendChatMedia({
+        token,
+        contactId: contact.id,
+        mediaType: isVideo ? "video" : "photo",
+        mimeType,
+        dataBase64,
+      });
+      queryClient.invalidateQueries({ queryKey: ["messages"] });
+      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+    } catch (e) {
+      setDraftError(e instanceof Error ? e.message : tu("mediaBadType"));
+    } finally {
+      setMediaSending(false);
+    }
+  };
+
   const submit = () => {
     if (!draft.trim()) {
       setDraftError(tu("writeMessageFirst"));
@@ -701,10 +825,13 @@ export function Conversation({
         >
           <ArrowLeft size={24} />
         </button>
-        <Avatar name={contact.name} color={contact.color} size={40} photoUrl={contact.photoUrl} />
-        <p className="min-w-0 flex-1 truncate pl-2 font-extrabold text-[var(--text)]">
-          {contact.name}
-        </p>
+        <Avatar name={contact.name} color={contact.color} size={40} photoUrl={contact.photoUrl} online={contact.online} />
+        <div className="min-w-0 flex-1 pl-2">
+          <p className="truncate font-extrabold leading-tight text-[var(--text)]">
+            {contact.name}
+          </p>
+          <PresenceBadge online={contact.online} />
+        </div>
         <button
           type="button"
           aria-label={tu("voiceCallAria", { name: contact.name })}
@@ -722,6 +849,14 @@ export function Conversation({
           className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--accent)] disabled:opacity-40"
         >
           <Video size={24} />
+        </button>
+        <button
+          type="button"
+          aria-label={tu("trashTitle")}
+          onClick={() => setTrashOpen(true)}
+          className="flex h-11 w-11 items-center justify-center rounded-full text-red-500"
+        >
+          <Trash2 size={22} />
         </button>
         <div className="relative">
           <button
@@ -787,6 +922,21 @@ export function Conversation({
           {safetyError}
         </p>
       )}
+      {movedNotice && (
+        <button
+          type="button"
+          onClick={() => {
+            setMovedNotice(false);
+            setTrashOpen(true);
+          }}
+          className="mx-4 mt-2 rounded-2xl bg-[var(--surface)] px-3 py-2 text-left text-sm font-bold text-[var(--text)] shadow-sm"
+        >
+          {tu("movedToTrash")}
+        </button>
+      )}
+      {trashOpen && (
+        <TrashPanel token={token} onClose={() => setTrashOpen(false)} />
+      )}
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {messagesQuery.isPending && (
@@ -816,6 +966,10 @@ export function Conversation({
               m.senderUserId != null
                 ? m.senderUserId === user.id
                 : m.sender === "me";
+            // Long-press a message or photo: a trash bin appears
+            // beside it; tapping the bin moves it into the trash
+            // bin (my own for both sides, the other person's only
+            // from my chat). The bin empties itself after 24 hours.
             return (
               <div key={m.id}>
                 {showDay && (
@@ -836,7 +990,78 @@ export function Conversation({
                   {!mine && (
                     <Avatar name={contact.name} color={contact.color} size={28} photoUrl={contact.photoUrl} />
                   )}
-                  {m.kind === "gift" ? (
+                  <LongPressTrash
+                    ariaLabel={
+                      m.mediaType === "photo"
+                        ? tu("deletePhotoAria")
+                        : m.mediaType === "video"
+                          ? tu("deleteVideoAria")
+                          : m.kind === "gift"
+                            ? tu("deleteGiftAria")
+                            : tu("deleteMessageAria")
+                    }
+                    onDelete={async () => {
+                      await api.deleteMessage({ token, messageId: m.id });
+                      queryClient.invalidateQueries({
+                        queryKey: ["messages"],
+                      });
+                      queryClient.invalidateQueries({
+                        queryKey: ["contacts"],
+                      });
+                      queryClient.invalidateQueries({
+                        queryKey: ["trash", token],
+                      });
+                    }}
+                    onDeleted={() => setMovedNotice(true)}
+                  >
+                  {m.kind === "media" && m.mediaUrl ? (
+                    <div className="w-64 max-w-[78vw] overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
+                      {m.mediaType === "video" ? (
+                        <ChatVideoPlayer src={m.mediaUrl} />
+                      ) : (
+                        <img
+                          src={m.mediaUrl}
+                          alt={tu("sendMediaBtn")}
+                          className="max-h-80 w-full object-cover"
+                          loading="lazy"
+                          draggable={false}
+                        />
+                      )}
+                      <div className="px-3 py-2.5">
+                        <a
+                          href={m.mediaUrl}
+                          download={
+                            m.mediaType === "video"
+                              ? "ediechatt-video"
+                              : "ediechatt-fotka"
+                          }
+                          aria-label={tu("downloadToGallery")}
+                          className="flex items-center justify-center gap-1.5 rounded-full py-2 font-extrabold text-white"
+                          style={{
+                            background:
+                              "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+                          }}
+                        >
+                          <Download size={17} />
+                          {tu("downloadToGallery")}
+                        </a>
+                        {m.mediaExpiresAt && (
+                          <p className="mt-1.5 text-center text-[11px] font-semibold text-[var(--dim)]">
+                            {tu("mediaExpiresNote", {
+                              when: formatFullDate(m.mediaExpiresAt),
+                            })}
+                          </p>
+                        )}
+                        <p
+                          className={`mt-0.5 text-[11px] font-semibold text-[var(--dim)] ${
+                            mine ? "text-right" : ""
+                          }`}
+                        >
+                          {formatClock(m.createdAt)}
+                        </p>
+                      </div>
+                    </div>
+                  ) : m.kind === "gift" ? (
                     <div>
                       <GiftMessageCard token={token} message={m} />
                       <p
@@ -849,7 +1074,7 @@ export function Conversation({
                     </div>
                   ) : (
                     <div
-                      className={`max-w-[78%] px-3.5 py-2 text-base leading-snug shadow-sm ${
+                      className={`max-w-[78vw] px-3.5 py-2 text-base leading-snug shadow-sm sm:max-w-md ${
                         mine
                           ? "rounded-3xl rounded-br-md text-white"
                           : "rounded-3xl rounded-bl-md bg-[var(--surface)] text-[var(--text)]"
@@ -873,6 +1098,7 @@ export function Conversation({
                       </p>
                     </div>
                   )}
+                  </LongPressTrash>
                 </div>
               </div>
             );
@@ -903,6 +1129,11 @@ export function Conversation({
         {draftError && (
           <p className="pb-1 text-sm font-semibold text-red-500">{draftError}</p>
         )}
+        {mediaSending && (
+          <p className="pb-1 text-sm font-semibold text-[var(--dim)]">
+            {tu("mediaSending")}
+          </p>
+        )}
         <form
           className="flex items-end gap-1.5"
           onSubmit={(e) => {
@@ -910,6 +1141,27 @@ export function Conversation({
             submit();
           }}
         >
+          <input
+            ref={mediaFileRef}
+            type="file"
+            accept="image/*,video/*"
+            aria-label={tu("sendMediaBtn")}
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              void onMediaFile(file);
+            }}
+          />
+          <button
+            type="button"
+            aria-label={tu("sendMediaBtn")}
+            disabled={mediaSending}
+            onClick={() => mediaFileRef.current?.click()}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--accent)] disabled:opacity-50"
+          >
+            <ImagePlus size={24} />
+          </button>
           <button
             type="button"
             aria-label={tu("sendGiftBtn")}

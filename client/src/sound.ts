@@ -32,6 +32,7 @@ function tone(
   duration: number,
   type: OscillatorType,
   peak: number,
+  dest: AudioNode = ac.destination,
 ) {
   const osc = ac.createOscillator();
   const gain = ac.createGain();
@@ -41,9 +42,98 @@ function tone(
   gain.gain.setValueAtTime(0, t0);
   gain.gain.linearRampToValueAtTime(peak, t0 + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-  osc.connect(gain).connect(ac.destination);
+  osc.connect(gain).connect(dest);
   osc.start(t0);
   osc.stop(t0 + duration + 0.05);
+}
+
+// ---- Virtual ATM key beep ----------------------------------------------
+//
+// The beep a real ATM makes at every key press: one short, high,
+// steady tone (~2.1 kHz, about a tenth of a second) with a faint
+// octave harmonic on top, synthesized live — no audio file. Every
+// button of the virtual ATM plays it the moment it is pressed, so
+// the machine sounds like the real thing. Best-effort like the rest:
+// if the browser has no audio, the press simply stays silent.
+
+export function playAtmBeep(): void {
+  const ac = audioContext();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    const partial = (freq: number, peak: number, holdUntil: number) => {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      // Fast attack, steady hold, fast release — the flat envelope
+      // of a real ATM beeper, not a fading musical note.
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(peak, t0 + 0.006);
+      gain.gain.setValueAtTime(peak, t0 + holdUntil);
+      gain.gain.linearRampToValueAtTime(0, t0 + holdUntil + 0.025);
+      osc.connect(gain).connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + holdUntil + 0.05);
+    };
+    partial(2093, 0.22, 0.075);
+    partial(4186, 0.045, 0.055);
+  } catch {
+    // Audio is decorative; never let it break the press.
+  }
+}
+
+// ---- Virtual ATM receipt printer ---------------------------------------
+//
+// The paper statement feeding out of the machine after a transaction:
+// a low motor hum with short stepped paper-feed bursts, synthesized
+// live — no audio file. Best-effort like the beep.
+
+export function playAtmPrintSound(): void {
+  const ac = audioContext();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    // Motor hum under the whole print.
+    const motor = ac.createOscillator();
+    const motorGain = ac.createGain();
+    motor.type = "sawtooth";
+    motor.frequency.setValueAtTime(82, t0);
+    motor.frequency.linearRampToValueAtTime(96, t0 + 1.35);
+    motorGain.gain.setValueAtTime(0, t0);
+    motorGain.gain.linearRampToValueAtTime(0.035, t0 + 0.08);
+    motorGain.gain.setValueAtTime(0.035, t0 + 1.25);
+    motorGain.gain.linearRampToValueAtTime(0, t0 + 1.45);
+    const motorFilter = ac.createBiquadFilter();
+    motorFilter.type = "lowpass";
+    motorFilter.frequency.value = 420;
+    motor.connect(motorFilter).connect(motorGain).connect(ac.destination);
+    motor.start(t0);
+    motor.stop(t0 + 1.5);
+    // Stepped paper-feed bursts.
+    for (let i = 0; i < 7; i++) {
+      const start = t0 + 0.12 + i * 0.18;
+      const len = Math.max(1, Math.floor(ac.sampleRate * 0.09));
+      const buffer = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let j = 0; j < len; j++) data[j] = (Math.random() * 2 - 1) * 0.7;
+      const src = ac.createBufferSource();
+      src.buffer = buffer;
+      const filter = ac.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 1800;
+      filter.Q.value = 0.8;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.06, start + 0.015);
+      gain.gain.linearRampToValueAtTime(0, start + 0.09);
+      src.connect(filter).connect(gain).connect(ac.destination);
+      src.start(start);
+      src.stop(start + 0.12);
+    }
+  } catch {
+    // Audio is decorative; never let it break the transaction.
+  }
 }
 
 // ---- Incoming-call ringtones -------------------------------------------
@@ -396,7 +486,7 @@ function freq(midi: number): number {
 
 // EDM kick: a sine that drops from 160 Hz to ~48 Hz in a tenth of a
 // second — the thump under the modern-music groove.
-function kick(ac: AudioContext, startAt: number) {
+function kick(ac: AudioContext, startAt: number, dest: AudioNode) {
   const osc = ac.createOscillator();
   const gain = ac.createGain();
   const t0 = ac.currentTime + startAt;
@@ -405,13 +495,13 @@ function kick(ac: AudioContext, startAt: number) {
   osc.frequency.exponentialRampToValueAtTime(48, t0 + 0.11);
   gain.gain.setValueAtTime(0.45, t0);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
-  osc.connect(gain).connect(ac.destination);
+  osc.connect(gain).connect(dest);
   osc.start(t0);
   osc.stop(t0 + 0.2);
 }
 
 // Hi-hat: a short burst of high-passed white noise.
-function hat(ac: AudioContext, startAt: number, peak: number) {
+function hat(ac: AudioContext, startAt: number, peak: number, dest: AudioNode) {
   const duration = 0.05;
   const len = Math.max(1, Math.floor(ac.sampleRate * duration));
   const buffer = ac.createBuffer(1, len, ac.sampleRate);
@@ -426,14 +516,40 @@ function hat(ac: AudioContext, startAt: number, peak: number) {
   const t0 = ac.currentTime + startAt;
   gain.gain.setValueAtTime(peak, t0);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-  src.connect(filter).connect(gain).connect(ac.destination);
+  src.connect(filter).connect(gain).connect(dest);
   src.start(t0);
   src.stop(t0 + duration + 0.05);
 }
 
-export function playGiftSound(kind: "banknote" | "classic"): void {
+// Only one gift jingle may ever sound at a time: starting a new one
+// silences the previous, and the returned stop function silences
+// this one at once (tap to skip, effect finished, screen closed).
+let stopCurrentGiftSound: (() => void) | null = null;
+
+export function playGiftSound(kind: "banknote" | "classic"): () => void {
   const ac = audioContext();
-  if (!ac) return;
+  if (!ac) return () => {};
+  if (stopCurrentGiftSound) stopCurrentGiftSound();
+  // Every note of the jingle runs through this one master gain, so
+  // disconnecting it stops the whole sound immediately — scheduled
+  // notes included — instead of letting it play out.
+  const master = ac.createGain();
+  master.gain.value = 1;
+  master.connect(ac.destination);
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (stopCurrentGiftSound === stop) stopCurrentGiftSound = null;
+    try {
+      master.gain.cancelScheduledValues(ac.currentTime);
+      master.gain.setValueAtTime(0, ac.currentTime);
+      master.disconnect();
+    } catch {
+      // already silent
+    }
+  };
+  stopCurrentGiftSound = stop;
   try {
     // Modern music: a 4-beat pop/EDM groove at 112 BPM over the
     // I–V–vi–IV progression (C – G – Am – F) — kick on every beat,
@@ -451,12 +567,12 @@ export function playGiftSound(kind: "banknote" | "classic"): void {
       const t = i * beat;
       const chord = chords[i] ?? [];
       const root = bassRoots[i] ?? 36;
-      kick(ac, t);
-      hat(ac, t + beat / 2, 0.055);
-      tone(ac, freq(root), t, beat * 0.92, "square", 0.075);
+      kick(ac, t, master);
+      hat(ac, t + beat / 2, 0.055, master);
+      tone(ac, freq(root), t, beat * 0.92, "square", 0.075, master);
       for (const n of chord) {
-        tone(ac, freq(n), t, 0.2, "triangle", 0.07);
-        tone(ac, freq(n), t + beat / 2, 0.15, "triangle", 0.05);
+        tone(ac, freq(n), t, 0.2, "triangle", 0.07, master);
+        tone(ac, freq(n), t + beat / 2, 0.15, "triangle", 0.05, master);
       }
     }
     // Lead hook (E5 G5 C6 G5 | A5 G5 E5 D5), square lead + sine sparkle.
@@ -471,16 +587,20 @@ export function playGiftSound(kind: "banknote" | "classic"): void {
       [74, 3.5],
     ];
     for (const [n, b] of lead) {
-      tone(ac, freq(n), b * beat, 0.24, "square", 0.05);
-      tone(ac, freq(n + 12), b * beat, 0.18, "sine", 0.03);
+      tone(ac, freq(n), b * beat, 0.24, "square", 0.05, master);
+      tone(ac, freq(n + 12), b * beat, 0.18, "sine", 0.03, master);
     }
     if (kind === "banknote") {
       // Coin sparkle over the last beat — money over the music.
-      tone(ac, 2637, 3 * beat, 0.3, "sine", 0.1);
-      tone(ac, 3136, 3.25 * beat, 0.32, "sine", 0.09);
-      tone(ac, 3520, 3.5 * beat, 0.45, "sine", 0.09);
+      tone(ac, 2637, 3 * beat, 0.3, "sine", 0.1, master);
+      tone(ac, 3136, 3.25 * beat, 0.32, "sine", 0.09, master);
+      tone(ac, 3520, 3.5 * beat, 0.45, "sine", 0.09, master);
     }
   } catch {
     // Audio is decorative; never let it break the flow.
   }
+  // The jingle is finite (~2.3 s); release the master gain shortly
+  // after its last note so nothing can linger or stack up.
+  window.setTimeout(stop, 2600);
+  return stop;
 }

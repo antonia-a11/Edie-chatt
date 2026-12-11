@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 ArrowLeft,
 Check,
-ChevronDown,
 Crown,
 Eye,
 Gift,
@@ -43,20 +42,21 @@ import { Avatar } from "./ChatList";
 import { GiftMessageCard } from "./Conversation";
 import { GiftActionRow, GiftPayStep } from "./Gifts";
 import { GiftEffect } from "./GiftEffect";
+import { MessageDeleteButton } from "./DeleteMessage";
 
 const FIELDS = actionFields<typeof Actions>();
 
 /**
  * The gift catalog for a room: the Ediechatt banknote gifts with real
  * photos — the only gifts in the catalog — each at its face value. Every
- * gift carries the Vybrať / Kúpiť / Odoslať buttons like the gallery:
- * Vybrať and Kúpiť open the purchase step (payment first — every
- * payment method always shown — then the send), Odoslať sends at once
- * when the wallet covers the gift and opens the purchase step
- * otherwise. Sending goes through the existing sendRoomGift action;
+ * gift carries the Kúpiť / Poslať / Bankomat buttons like the gallery:
+ * Kúpiť opens the sheet with the big Poslať button always visible,
+ * Poslať sends at once when the ATM balance covers the gift and opens
+ * the sheet otherwise. Sending goes through the existing sendRoomGift action;
  * the gift lands in the room chat and the usual full-screen effect
- * plays. Shared by the gift section inside every room, the gift sheet
- * and the gift panel inside the room video call. A visitor who is not
+ * plays. Shared by the gift sheet opened from the gift icon in
+ * the message bar at the bottom of the room and the gift panel inside the room
+ * video call. A visitor who is not
  * a member yet first gets a join prompt, because sending into a room
  * requires membership.
  */
@@ -73,8 +73,8 @@ function RoomGiftCatalog({
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [sentName, setSentName] = useState("");
-  // The gift opened in the purchase step (Vybrať / Kúpiť on a gift
-  // card): payment first, send second — like the gallery.
+  // The gift opened in its sheet: price breakdown and the big Poslať
+  // button, always visible — like the gallery.
   const [chosenGift, setChosenGift] = useState<GiftDef | null>(null);
   const shop = useQuery({
     queryKey: ["shop", token],
@@ -100,8 +100,8 @@ function RoomGiftCatalog({
     },
   });
 
-  // "Odoslať" on a gift card sends at once when the wallet covers the
-  // gift; otherwise it opens the purchase step.
+  // "Poslať" on a gift card sends at once when the ATM balance covers
+  // the gift; otherwise it opens the sheet with the Bankomat purchase.
   const sendOrBuy = (g: GiftDef) => {
     if ((shop.data?.balanceCoins ?? 0) >= g.coins) {
       sendGift.mutate(g);
@@ -201,12 +201,10 @@ function RoomGiftCatalog({
             </div>
             <div className="mt-3">
               <GiftPayStep
-                token={token}
                 gift={chosenGift}
                 fees={shop.data?.fees}
                 balance={shop.data?.balanceCoins}
-                packs={shop.data?.packs ?? []}
-                onSend={() => sendGift.mutate(chosenGift)}
+                  onSend={() => sendGift.mutate(chosenGift)}
                 sendPending={sendGift.isPending}
                 sendAria={tu("sendGiftAria", {
                   name: giftNameFor(lang, chosenGift.id, chosenGift.name),
@@ -220,7 +218,7 @@ function RoomGiftCatalog({
         {/* All gifts in TikTok-style compact tiles, five in a row —
             only the Ediechatt banknotes — each tile with the
             picture, price in euros, coin count and the small
-            Vybrať / Kúpiť / Odoslať row. */}
+            Kúpiť / Poslať / Bankomat row. */}
         <div className="mt-4 grid grid-cols-5 gap-2">
           {(shop.data?.gifts ?? [])
             .filter((g) => g.eurCents != null)
@@ -333,60 +331,6 @@ function RoomGiftSheet({
         <RoomGiftCatalog token={token} room={room} onSent={() => onClose()} />
       </div>
     </div>
-  );
-}
-
-/**
- * The gift section that lives directly inside every room, under the room
- * header: the full gift catalog is right there in the room — no need to
- * leave for the gift gallery — and the same catalog is one tap away
- * during the room video call. Starts open; the header button collapses
- * it to give the messages more room.
- */
-function RoomGiftSection({ token, room }: { token: string; room: Room }) {
-  const { tu, t } = useSettings();
-  const [open, setOpen] = useState(true);
-  return (
-    <section
-      aria-label={tu("giftSectionAria", { name: room.name })}
-      className="glass mx-4 mt-3 rounded-3xl p-3 shadow-sm"
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-label={
-          open ? tu("hideGiftSection") : tu("showGiftSection")
-        }
-        className="flex w-full items-center gap-2.5 text-left"
-      >
-        <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
-          style={{ background: "var(--gift)" }}
-        >
-          <Gift size={20} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-extrabold leading-tight text-[var(--text)]">
-            {t("gifts")}
-          </span>
-          <span className="block text-xs font-semibold leading-tight text-[var(--dim)]">
-            {tu("giftsSectionSub")}
-          </span>
-        </span>
-        <ChevronDown
-          size={20}
-          className={`shrink-0 text-[var(--dim)] transition-transform ${
-            open ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-      {open && (
-        <div className="mt-2 max-h-[38vh] overflow-y-auto">
-          <RoomGiftCatalog token={token} room={room} />
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -1344,16 +1288,9 @@ export function RoomConversation({
         </button>
       </header>
 
+      {/* No "Poslať darček" button up here: gifts in the room are
+          sent only from the gift icon in the message bar below. */}
       <div className="mx-4 mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setGiftOpen(true)}
-          aria-label={tu("sendGiftToRoom")}
-          className="flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-extrabold text-white shadow-sm"
-          style={{ background: "var(--gift)" }}
-        >
-          <Gift size={17} /> {tu("sendGiftBtn")}
-        </button>
         <button
           type="button"
           onClick={() => followRoom.mutate()}
@@ -1401,10 +1338,6 @@ export function RoomConversation({
         </button>
       </div>
 
-      <p className="mx-4 mt-2 text-sm font-semibold text-[var(--dim)]">
-        {tu("groupCallExplain")}
-      </p>
-
       {!room.isMember && room.visibility === "public" && (
         <div className="mx-4 mt-3 flex items-center gap-3 rounded-3xl bg-[var(--surface-alt)] px-4 py-3">
           <p className="min-w-0 flex-1 text-sm font-semibold text-[var(--text)]">
@@ -1424,8 +1357,6 @@ export function RoomConversation({
           </button>
         </div>
       )}
-
-      <RoomGiftSection token={token} room={room} />
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {messagesQuery.isPending && (
@@ -1497,6 +1428,22 @@ export function RoomConversation({
                   {!mine && (
                     <Avatar name={senderName} color={room.color} size={28} />
                   )}
+                  {mine && (
+                    <MessageDeleteButton
+                      mine
+                      isGift={m.kind === "gift"}
+                      onDelete={async () => {
+                        await api.deleteRoomMessage({
+                          token,
+                          roomId: room.id,
+                          messageId: m.id,
+                        });
+                        queryClient.invalidateQueries({
+                          queryKey: ["roomMessages"],
+                        });
+                      }}
+                    />
+                  )}
                   {m.kind === "gift" ? (
                     <div>
                       <GiftMessageCard
@@ -1515,6 +1462,7 @@ export function RoomConversation({
                           mediaUrl: null,
                           mediaType: null,
                           mediaMime: null,
+                          mediaExpiresAt: null,
                           createdAt: m.createdAt,
                         }}
                       />
@@ -1551,6 +1499,22 @@ export function RoomConversation({
                         {formatClock(m.createdAt)}
                       </p>
                     </div>
+                  )}
+                  {!mine && (
+                    <MessageDeleteButton
+                      mine={false}
+                      isGift={m.kind === "gift"}
+                      onDelete={async () => {
+                        await api.deleteRoomMessage({
+                          token,
+                          roomId: room.id,
+                          messageId: m.id,
+                        });
+                        queryClient.invalidateQueries({
+                          queryKey: ["roomMessages"],
+                        });
+                      }}
+                    />
                   )}
                 </div>
               </div>

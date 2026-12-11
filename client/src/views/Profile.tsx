@@ -1,11 +1,11 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Camera, Trash2, X } from "lucide-react";
+import { Camera, Globe, Lock, Trash2, X } from "lucide-react";
 import { fileToBase64 } from "../sdk-client";
 import { api } from "../api";
 import type { CurrentUser } from "../lib";
 import { useSettings } from "../settings";
-import { Avatar } from "./ChatList";
+import { Avatar, PresenceBadge } from "./ChatList";
 import { AgeBadge } from "./Terms";
 
 // Downscales a picked photo to at most 512×512 and re-encodes it as
@@ -97,6 +97,20 @@ export function ProfilePanel({
     onError: (e) => setError(e.message),
   });
 
+  // Private / public account switch: the choice is saved on the
+  // server at once and the refreshed profile (the ["me"] query)
+  // shows the new state everywhere.
+  const setPrivacy = useMutation({
+    mutationFn: async (isPrivate: boolean) =>
+      await api.setAccountPrivacy({ token, isPrivate }),
+    onSuccess: () => {
+      setError("");
+      setNotice(t("privacySaved"));
+      refreshProfile();
+    },
+    onError: (e) => setError(e.message),
+  });
+
   if (!open) return null;
 
   const busy = savePhoto.isPending || removePhoto.isPending;
@@ -152,6 +166,7 @@ export function ProfilePanel({
               color={user.color}
               size={112}
               photoUrl={user.photoUrl}
+              online={user.online}
             />
             <button
               type="button"
@@ -170,6 +185,9 @@ export function ProfilePanel({
           <p className="mt-3 text-xl font-black text-[var(--text)]">
             {user.name}
           </p>
+          <div className="mt-1">
+            <PresenceBadge online={user.online} />
+          </div>
           <p className="mt-2 max-w-xs text-sm font-semibold text-[var(--dim)]">
             {t("photoHint")}
           </p>
@@ -201,6 +219,60 @@ export function ProfilePanel({
             >
               {t("viewTerms")}
             </button>
+          </div>
+
+          {/* Private / public account: one switch, saved on the
+              server the moment it is tapped. Private = only my
+              contacts can see and find me; public = everyone can. */}
+          <div className="mt-3 w-full rounded-2xl bg-[var(--surface-alt)] px-4 py-3 text-left">
+            <div className="flex items-center gap-3">
+              <span
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
+                style={{
+                  background:
+                    "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+                }}
+              >
+                {user.isPrivate ? <Lock size={18} /> : <Globe size={18} />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-extrabold text-[var(--text)]">
+                  {t("accountPrivacy")}
+                </span>
+                <span className="block text-sm font-semibold text-[var(--dim)]">
+                  {user.isPrivate ? t("privateAccount") : t("publicAccount")}
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={user.isPrivate}
+                aria-label={t("accountPrivacy")}
+                disabled={setPrivacy.isPending}
+                onClick={() => {
+                  setError("");
+                  setNotice("");
+                  setPrivacy.mutate(!user.isPrivate);
+                }}
+                className="relative h-8 w-14 shrink-0 rounded-full transition-colors disabled:opacity-60"
+                style={{
+                  background: user.isPrivate
+                    ? "linear-gradient(135deg,var(--accent),var(--accent-deep))"
+                    : "color-mix(in srgb, var(--dim) 45%, transparent)",
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all"
+                  style={{ left: user.isPrivate ? 26 : 4 }}
+                />
+              </button>
+            </div>
+            <p className="mt-2 text-sm font-semibold text-[var(--dim)]">
+              {user.isPrivate
+                ? t("privateAccountHint")
+                : t("publicAccountHint")}
+            </p>
           </div>
         </div>
 

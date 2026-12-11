@@ -3,11 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 ArrowLeft,
 BedDouble,
+Bell,
 Building2,
 Check,
 ChevronDown,
 Clock,
-CreditCard,
 Gift,
 KeyRound,
 Landmark,
@@ -19,11 +19,9 @@ PhoneOff,
 RefreshCcw,
 ScrollText,
 SendHorizontal,
-Smartphone,
 Trash2,
 Video,
 VideoOff,
-Wallet,
 X,
 } from "lucide-react";
 import { actionFields } from "../fields";
@@ -31,7 +29,6 @@ import type { Actions } from "../../../server/src/actions";
 import { api } from "../api";
 import {
 GiftTileVisual,
-PAYMENT_METHODS,
 banknoteDims,
 banknoteImage,
 formatCallTimer,
@@ -42,30 +39,22 @@ type CurrentUser,
 type GiftDef,
 type HotelCallParticipant,
 type HotelRoomTile,
-type PaymentMethodId,
 } from "../lib";
 import {
-  giftNameFor,
-  localeOf,
-  paymentMethodHint,
-  paymentMethodLabel,
-  translateUi,
+giftNameFor,
+localeOf,
+translateUi,
 } from "../i18n-ui";
 import { useSettings } from "../settings";
 import { Avatar } from "./ChatList";
 import { GiftMessageCard } from "./Conversation";
+import { MessageDeleteButton } from "./DeleteMessage";
 import { GiftActionRow, GiftPayStep } from "./Gifts";
 import { GiftEffect } from "./GiftEffect";
+import { openAtmMachine } from "./Atm";
 
 const FIELDS = actionFields<typeof Actions>();
 
-const METHOD_ICONS: Record<PaymentMethodId, typeof CreditCard> = {
-  card: CreditCard,
-  transfer: Landmark,
-  paypal: Wallet,
-  apple_pay: Smartphone,
-  google_pay: Smartphone,
-};
 
 function formatEndsAt(iso: string, lang: string): string {
   return `${formatFullDate(iso)} ${translateUi(lang, "hEndsAtLine", {
@@ -97,18 +86,36 @@ function formatTileEndsAt(iso: string, lang: string): string {
 export function HotelView({
   token,
   onOpenRoom,
+  paidRoom = null,
+  onPaidRoomClear,
 }: {
   token: string;
   onOpenRoom: (roomNumber: number) => void;
+  // A room just paid in the ATM: the machine hands the person back
+  // here with the code, and the code dialog opens by itself.
+  paidRoom?: { roomNumber: number; code: string; endsAt: string } | null;
+  onPaidRoomClear?: () => void;
 }) {
   const { tu, lang } = useSettings();
   const queryClient = useQueryClient();
   const [rentRoom, setRentRoom] = useState<number | null>(null);
-  const [method, setMethod] = useState<PaymentMethodId>("card");
   const [rentError, setRentError] = useState("");
   const [rented, setRented] = useState<{ code: string; endsAt: string } | null>(
     null,
   );
+  // The owner's safety rule: the freshly paid room's code stays on
+  // screen for 10 minutes only, then it disappears and the tenant
+  // uses the code they remembered (it stays valid for 24 hours).
+  const [rentedCodeHidden, setRentedCodeHidden] = useState(false);
+  useEffect(() => {
+    if (!rented) {
+      setRentedCodeHidden(false);
+      return;
+    }
+    setRentedCodeHidden(false);
+    const timer = setTimeout(() => setRentedCodeHidden(true), 10 * 60 * 1000);
+    return () => clearTimeout(timer);
+  }, [rented]);
   // The tenant must agree to the rental terms and hotel rules (shown
   // in the card under the room grid) before the pay button unlocks.
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -121,18 +128,22 @@ export function HotelView({
   const rooms = hotel.data?.rooms ?? [];
   const balance = hotel.data?.balanceCoins;
 
-  const rent = useMutation({
-    mutationFn: async (roomNumber: number) =>
-      await api.rentHotelRoom({ token, roomNumber, paymentMethod: method }),
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["hotel"] });
-      queryClient.invalidateQueries({ queryKey: ["shop"] });
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      setRentError("");
-      setRented({ code: res.code, endsAt: res.endsAt });
-    },
-    onError: (e) => setRentError(e.message),
-  });
+  // The room is paid inside the ATM (see the pay button in the rent
+  // dialog): when that payment finishes, the machine moves the
+  // person back here and this dialog opens with the room code.
+  useEffect(() => {
+    if (!paidRoom) return;
+    setRentRoom(paidRoom.roomNumber);
+    setRented({ code: paidRoom.code, endsAt: paidRoom.endsAt });
+    setRentError("");
+    queryClient.invalidateQueries({ queryKey: ["hotel"] });
+  }, [paidRoom, queryClient]);
+
+  const closeRent = () => {
+    setRentRoom(null);
+    setRented(null);
+    onPaidRoomClear?.();
+  };
 
   const openRent = (roomNumber: number) => {
     setRentRoom(roomNumber);
@@ -150,11 +161,11 @@ export function HotelView({
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-6 pt-4">
-      <section className="glass rounded-3xl p-4 shadow-sm">
+    <div className="mx-auto w-full max-w-2xl px-3 pb-3 pt-2">
+      <section className="glass lux-tile rounded-3xl px-3.5 py-3">
         <div className="flex items-start gap-3">
           <span
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white"
             style={{
               background:
                 "linear-gradient(135deg,var(--accent),var(--accent-deep))",
@@ -166,13 +177,8 @@ export function HotelView({
             <h2 className="text-lg font-black leading-tight text-[var(--text)]">
               {tu("hTitle")}
             </h2>
-            <p className="mt-1 text-sm font-semibold leading-snug text-[var(--dim)]">
-              {tu("hIntroA")}
-              <strong>{tu("hIntroBold")}</strong>
-              {tu("hIntroB")}
-            </p>
-            <p className="mt-2 flex items-center gap-1.5 text-sm font-bold text-[var(--text)]">
-              <Wallet size={16} className="text-[var(--accent)]" />
+            <p className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-[var(--text)]">
+              <Landmark size={16} className="text-[var(--accent)]" />
               {tu("hWalletLine", {
                 balance: balance ?? "…",
                 price: hotel.data?.priceCoins.toLocaleString(localeOf(lang)) ?? "3 000",
@@ -193,7 +199,7 @@ export function HotelView({
         </p>
       )}
 
-      <div className="mt-4 grid grid-cols-5 gap-2">
+      <div className="mt-2.5 grid grid-cols-5 gap-1.5">
         {rooms.map((room) => (
           <button
             key={room.number}
@@ -203,7 +209,12 @@ export function HotelView({
               room.status === "free"
                 ? tu("hTileFreeAria", { n: room.number })
                 : room.status === "mine"
-                  ? tu("hTileMineAria", { n: room.number })
+                  ? room.pendingRequests > 0
+                    ? tu("hTileMineRequestsAria", {
+                        n: room.number,
+                        count: room.pendingRequests,
+                      })
+                    : tu("hTileMineAria", { n: room.number })
                   : room.status === "invited"
                     ? tu("hTileInvitedAria", { n: room.number })
                     : room.endsAt
@@ -213,7 +224,7 @@ export function HotelView({
                         })
                       : tu("hTileReservedAria", { n: room.number })
             }
-            className={`flex aspect-square flex-col items-center justify-center gap-0.5 rounded-2xl border p-1 text-center shadow-sm ${
+            className={`relative flex h-[58px] flex-col items-center justify-center gap-0 rounded-2xl border p-1 text-center shadow-sm ${
               room.status === "mine"
                 ? "border-transparent text-white"
                 : room.status === "invited"
@@ -280,12 +291,18 @@ export function HotelView({
                 {formatTileEndsAt(room.endsAt, lang)}
               </span>
             )}
+            {room.status === "mine" && room.pendingRequests > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-full bg-red-500 px-1.5 text-[11px] font-black text-white shadow-md">
+                <Bell size={11} />
+                {room.pendingRequests}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       <div
-        className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-[var(--dim)]"
+        className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-bold text-[var(--dim)]"
         aria-label={tu("hLegendAria")}
       >
         <span className="flex items-center gap-1.5">
@@ -306,20 +323,26 @@ export function HotelView({
         </span>
       </div>
 
-      <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[var(--dim)]">
+      <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--dim)]">
         <Clock size={13} />
         {tu("hFreeNote")}
       </p>
 
+      <p className="mt-2.5 text-[13px] font-semibold leading-snug text-[var(--dim)]">
+              {tu("hIntroA")}
+              <strong>{tu("hIntroBold")}</strong>
+              {tu("hIntroB")}
+            </p>
+
       <section
         aria-label={tu("hTermsTitle")}
-        className="glass mt-4 rounded-3xl p-4 shadow-sm"
+        className="glass lux-tile mt-2.5 rounded-3xl px-3.5 py-3"
       >
         <h3 className="flex items-center gap-2 font-black text-[var(--text)]">
           <ScrollText size={19} className="shrink-0 text-[var(--accent)]" />
           {tu("hTermsTitle")}
         </h3>
-        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm font-semibold leading-snug text-[var(--dim)]">
+        <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px] font-semibold leading-snug text-[var(--dim)]">
           <li>{tu("hTerm1")}</li>
           <li>
             <strong className="text-[var(--text)]">{tu("hTerm2Bold")}</strong>
@@ -338,7 +361,7 @@ export function HotelView({
           role="dialog"
           aria-modal="true"
           aria-label={tu("hRentAria", { n: rentRoom })}
-          onClick={() => setRentRoom(null)}
+          onClick={closeRent}
         >
           <div
             className="glass max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-5 pb-safe shadow-xl sm:rounded-3xl"
@@ -356,7 +379,7 @@ export function HotelView({
               <button
                 type="button"
                 aria-label={tu("hCloseRentAria")}
-                onClick={() => setRentRoom(null)}
+                onClick={closeRent}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-alt)] text-[var(--text)]"
               >
                 <X size={20} />
@@ -370,19 +393,23 @@ export function HotelView({
                     <KeyRound size={16} /> {tu("hSecretCodeOf", { n: rentRoom })}
                   </p>
                   <p className="mt-1 text-4xl font-black tracking-[0.3em] text-[var(--text)]">
-                    {rented.code}
+                    {rentedCodeHidden ? "••••" : rented.code}
                   </p>
                   <p className="mt-2 text-sm font-semibold text-[var(--dim)]">
                     {tu("hRentedText", {
-                      date: formatEndsAt(rented.endsAt, lang),
+                      endsAt: formatEndsAt(rented.endsAt, lang),
                     })}
+                  </p>
+                  <p className="mt-2 flex items-start justify-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <Clock size={13} className="mt-0.5 shrink-0" />
+                    {tu("hCodeRememberNote")}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
                     const n = rentRoom;
-                    setRentRoom(null);
+                    closeRent();
                     onOpenRoom(n);
                   }}
                   className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-md"
@@ -396,52 +423,12 @@ export function HotelView({
               </div>
             ) : (
               <>
-                <div
-                  className="mt-4 flex flex-col gap-2"
-                  role="radiogroup"
-                  aria-label={tu("hPayMethodAria")}
-                >
-                  {PAYMENT_METHODS.map((pm) => {
-                    const MIcon = METHOD_ICONS[pm.id];
-                    const active = method === pm.id;
-                    return (
-                      <button
-                        key={pm.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => setMethod(pm.id)}
-                        className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left ${
-                          active
-                            ? "border-[var(--accent)] bg-[var(--surface-alt)]"
-                            : "border-[var(--border)]"
-                        }`}
-                      >
-                        <MIcon
-                          size={22}
-                          className="shrink-0 text-[var(--accent)]"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-extrabold text-[var(--text)]">
-                            {paymentMethodLabel(lang, pm.id)}
-                          </span>
-                          <span className="block text-xs font-semibold text-[var(--dim)]">
-                            {paymentMethodHint(lang, pm.id)}
-                          </span>
-                        </span>
-                        <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
-                            active
-                              ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                              : "border-[var(--border)] text-transparent"
-                          }`}
-                        >
-                          <Check size={14} />
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <p className="mt-4 text-sm font-semibold text-[var(--dim)]">
+                  {tu("atmPayFirstText")}
+                </p>
+                <p className="mt-2 text-sm font-bold text-[var(--text)]">
+                  {tu("hAtmReturnNote")}
+                </p>
                 <p className="mt-3 text-sm font-semibold text-[var(--dim)]">
                   {tu("hRentDeduct", {
                     price:
@@ -471,15 +458,27 @@ export function HotelView({
                 </label>
                 <button
                   type="button"
-                  disabled={rent.isPending || !termsAccepted}
-                  onClick={() => rent.mutate(rentRoom)}
-                  className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-md disabled:opacity-60"
+                  onClick={() => {
+                    if (!termsAccepted) {
+                      setRentError(tu("hAgreeFirst"));
+                      return;
+                    }
+                    setRentError("");
+                    // The whole payment happens in the ATM: PIN, buy
+                    // coins first when the balance is short, pay the
+                    // room there — and the machine then moves the
+                    // person back to the hotel with the room code.
+                    openAtmMachine("buy", {
+                      roomNumber: rentRoom,
+                      priceCoins: hotel.data?.priceCoins ?? 3000,
+                    });
+                  }}
+                  className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-4 font-extrabold text-[#ffd23f] shadow-md"
                   style={{
-                    background:
-                      "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+                    background: "linear-gradient(135deg,#16386b,#0f2a52)",
                   }}
                 >
-                  {rent.isPending ? tu("hPayingVerb") : tu("hPayBtn")}
+                  <Landmark size={20} /> {tu("hPayBtn")}
                 </button>
                 {!termsAccepted && (
                   <p className="mt-2 text-center text-xs font-semibold text-[var(--dim)]">
@@ -515,8 +514,8 @@ function HotelGiftCatalog({
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [sentName, setSentName] = useState("");
-  // The gift opened in the purchase step (Vybrať / Kúpiť on a gift
-  // card): payment first, send second — like the gallery.
+  // The gift opened in its sheet: price breakdown and the big Poslať
+  // button, always visible — like the gallery.
   const [chosenGift, setChosenGift] = useState<GiftDef | null>(null);
   const shop = useQuery({
     queryKey: ["shop", token],
@@ -541,8 +540,8 @@ function HotelGiftCatalog({
     },
   });
 
-  // "Odoslať" on a gift card sends at once when the wallet covers the
-  // gift; otherwise it opens the purchase step.
+  // "Poslať" on a gift card sends at once when the ATM balance covers
+  // the gift; otherwise it opens the sheet with the Bankomat purchase.
   const sendOrBuy = (g: GiftDef) => {
     if ((shop.data?.balanceCoins ?? 0) >= g.coins) {
       sendGift.mutate(g);
@@ -601,11 +600,9 @@ function HotelGiftCatalog({
           </div>
           <div className="mt-3">
             <GiftPayStep
-              token={token}
               gift={chosenGift}
               fees={shop.data?.fees}
               balance={shop.data?.balanceCoins}
-              packs={shop.data?.packs ?? []}
               onSend={() => sendGift.mutate(chosenGift)}
               sendPending={sendGift.isPending}
               sendAria={tu("sendGiftAria", {
@@ -620,7 +617,7 @@ function HotelGiftCatalog({
       {/* All gifts in TikTok-style compact tiles, five in a row —
           only the Ediechatt banknotes — each tile with the
           picture, price in euros, coin count and the small
-          Vybrať / Kúpiť / Odoslať row. */}
+          Kúpiť / Poslať / Bankomat row. */}
       <div className="mt-4 grid grid-cols-5 gap-2">
         {(shop.data?.gifts ?? [])
           .filter((g) => g.eurCents != null)
@@ -755,6 +752,84 @@ function HotelGiftSection({
 }
 
 /**
+ * The secret-code entry of a rented hotel room: the field where the
+ * room's 4-digit code is typed and the "Otvoriť izbu" button that
+ * opens the room with it. It is shown both when the room is occupied
+ * (the normal way in for the tenant's guests) and when the tenant has
+ * the room closed — the closed screen used to be a dead end with no
+ * field at all, so a person holding the code had nowhere to type it
+ * and nothing to press.
+ */
+function HotelCodeForm({
+  codeInput,
+  onCodeChange,
+  codeError,
+  codeInfo,
+  pending,
+  onSubmit,
+}: {
+  codeInput: string;
+  onCodeChange: (value: string) => void;
+  codeError: string;
+  codeInfo: string;
+  pending: boolean;
+  onSubmit: () => void;
+}) {
+  const { tu } = useSettings();
+  return (
+    <form
+      className="mt-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <label
+        htmlFor="hotel-code"
+        className="text-sm font-bold text-[var(--text)]"
+      >
+        {tu("hCodeLabel")}
+      </label>
+      <input
+        id="hotel-code"
+        {...FIELDS.enterHotelRoom.code}
+        value={codeInput}
+        onChange={(e) => onCodeChange(e.target.value)}
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder={tu("hCodePh")}
+        className="mt-2 h-12 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 text-center text-xl font-black tracking-[0.3em] text-[var(--text)]"
+      />
+      {codeError && (
+        <p className="mt-2 rounded-2xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
+          {codeError}
+        </p>
+      )}
+      {codeInfo && (
+        <p className="mt-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+          {codeInfo}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={pending}
+        className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-md disabled:opacity-60"
+        style={{
+          background:
+            "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+        }}
+      >
+        <KeyRound size={19} />
+        {pending ? tu("hVerifyingCode") : tu("hOpenRoomBtn")}
+      </button>
+      <p className="mt-2 text-center text-xs font-semibold text-[var(--dim)]">
+        {tu("hCodeGuestNote")}
+      </p>
+    </form>
+  );
+}
+
+/**
  * One hotel room from the inside. Who gets in is decided by the
  * server: the tenant always, invited guests while the room is open,
  * and anyone else only with the room's secret code. Inside there is
@@ -777,6 +852,7 @@ export function HotelRoomView({
   const queryClient = useQueryClient();
   const [codeInput, setCodeInput] = useState("");
   const [codeError, setCodeError] = useState("");
+  const [codeInfo, setCodeInfo] = useState("");
   const [draft, setDraft] = useState("");
   const [draftError, setDraftError] = useState("");
   const [callOpen, setCallOpen] = useState(false);
@@ -784,9 +860,27 @@ export function HotelRoomView({
   const [panelError, setPanelError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // The owner's rule: when the tenant walks into their room, the
+  // room locks itself with the tenant inside. Only the FIRST access
+  // call after opening the room view says so (enteredNow) — the
+  // polling calls that follow must not re-lock a room the tenant
+  // deliberately opened for guests.
+  const enteredRef = useRef(false);
+  useEffect(() => {
+    enteredRef.current = false;
+  }, [roomNumber]);
+
   const accessQuery = useQuery({
     queryKey: ["hotelAccess", token, roomNumber],
-    queryFn: () => api.enterHotelRoom({ token, roomNumber }),
+    queryFn: () => {
+      const first = !enteredRef.current;
+      enteredRef.current = true;
+      return api.enterHotelRoom({
+        token,
+        roomNumber,
+        enteredNow: first || undefined,
+      });
+    },
     refetchInterval: 5000,
   });
   const access = accessQuery.data;
@@ -849,9 +943,28 @@ export function HotelRoomView({
     }
   }, [messagesQuery.data, shopQuery.data]);
 
+  // The room's middle column (tenant panel, gift section and the
+  // messages) scrolls as ONE column between the fixed header and the
+  // fixed composer — before, the panel and the gift gallery were
+  // fixed-height siblings of the message list, so on a phone they
+  // pushed the messages and the composer off the bottom of the
+  // screen with no way to scroll them back into reach. On entering,
+  // the top of the column is what shows first — for the tenant that
+  // is the room controls with the code and the Otvoriť/Zatvoriť
+  // button; when a new message arrives while inside, the column
+  // scrolls to the newest message at the bottom.
+  const positionedRef = useRef(false);
+  useEffect(() => {
+    positionedRef.current = false;
+  }, [roomNumber]);
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el || !inside) return;
+    if (!positionedRef.current) {
+      positionedRef.current = true;
+      return;
+    }
+    el.scrollTop = el.scrollHeight;
   }, [messages.length, roomNumber, inside]);
 
   const enterWithCode = useMutation({
@@ -862,6 +975,18 @@ export function HotelRoomView({
       queryClient.invalidateQueries({ queryKey: ["hotel"] });
       setCodeError("");
       setCodeInput("");
+      // The code was right: it knocked on the door. The tenant now
+      // decides with "Prijať" — say plainly that the request is on
+      // its way instead of silently showing the same screen again.
+      // (A guest already on the list who knocks on a closed room
+      // gets the closed explanation instead.)
+      setCodeInfo(
+        data.myRequest === "pending"
+          ? tu("hEntryRequestSent")
+          : data.status === "closed"
+            ? tu("hCodeCorrectClosed")
+            : "",
+      );
     },
     onError: (e) => setCodeError(e.message),
   });
@@ -898,6 +1023,25 @@ export function HotelRoomView({
     onError: (e) => setPanelError(e.message),
   });
 
+  // The tenant's doorbell answer: "Prijať" puts the knocking person
+  // on the guest list and opens the room for them; declining refuses
+  // the request.
+  const respondEntry = useMutation({
+    mutationFn: async (args: { requestId: number; accept: boolean }) =>
+      await api.respondHotelEntryRequest({
+        token,
+        roomNumber,
+        requestId: args.requestId,
+        accept: args.accept,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["hotelAccess"] });
+      queryClient.invalidateQueries({ queryKey: ["hotel"] });
+      setPanelError("");
+    },
+    onError: (e) => setPanelError(e.message),
+  });
+
   const endRental = useMutation({
     mutationFn: async () => await api.endHotelRental({ token, roomNumber }),
     onSuccess: () => {
@@ -920,6 +1064,7 @@ export function HotelRoomView({
       setCodeError(tu("hCodeFirst"));
       return;
     }
+    setCodeInfo("");
     enterWithCode.mutate(codeInput.trim());
   };
 
@@ -978,50 +1123,30 @@ export function HotelRoomView({
                 })}`}
             </p>
           </div>
-          <form
-            className="mt-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitCode();
-            }}
-          >
-            <label
-              htmlFor="hotel-code"
-              className="text-sm font-bold text-[var(--text)]"
-            >
-              {tu("hCodeLabel")}
-            </label>
-            <input
-              id="hotel-code"
-              {...FIELDS.enterHotelRoom.code}
-              value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value)}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder={tu("hCodePh")}
-              className="mt-2 h-12 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 text-center text-xl font-black tracking-[0.3em] text-[var(--text)]"
-            />
-            {codeError && (
-              <p className="mt-2 rounded-2xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
-                {codeError}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={enterWithCode.isPending}
-              className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-md disabled:opacity-60"
-              style={{
-                background:
-                  "linear-gradient(135deg,var(--accent),var(--accent-deep))",
-              }}
-            >
-              <KeyRound size={19} />
-              {enterWithCode.isPending ? tu("hVerifyingCode") : tu("hOpenRoomBtn")}
-            </button>
-            <p className="mt-2 text-center text-xs font-semibold text-[var(--dim)]">
-              {tu("hCodeGuestNote")}
+          {access.myRequest === "pending" ? (
+            <p className="mt-5 rounded-2xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+              {tu("hEntryRequestSent")}
             </p>
-          </form>
+          ) : (
+            <>
+              {access.myRequest === "declined" && (
+                <p className="mt-5 rounded-2xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
+                  {tu("hEntryRequestDeclined")}
+                </p>
+              )}
+              <HotelCodeForm
+                codeInput={codeInput}
+                onCodeChange={(v) => {
+                  setCodeInput(v);
+                  setCodeInfo("");
+                }}
+                codeError={codeError}
+                codeInfo={codeInfo}
+                pending={enterWithCode.isPending}
+                onSubmit={submitCode}
+              />
+            </>
+          )}
         </div>
       </div>
     );
@@ -1037,18 +1162,44 @@ export function HotelRoomView({
         >
           <ArrowLeft size={20} /> {tu("hBackToHotel")}
         </button>
-        <div className="glass mt-6 rounded-3xl p-6 text-center shadow-sm">
-          <Lock size={40} className="mx-auto text-red-500" />
-          <p className="mt-3 text-lg font-black text-[var(--text)]">
-            {tu("hClosedTitle", { n: roomNumber })}
-          </p>
-          <p className="mt-1 text-sm font-semibold text-[var(--dim)]">
-            {tu("hClosedText")}
-            {access.endsAt &&
-              ` ${tu("hClosedUntil", {
-                date: formatEndsAt(access.endsAt, lang),
-              })}`}
-          </p>
+        <div className="glass mt-6 rounded-3xl p-6 shadow-sm">
+          <div className="text-center">
+            <Lock size={40} className="mx-auto text-red-500" />
+            <p className="mt-3 text-lg font-black text-[var(--text)]">
+              {tu("hClosedTitle", { n: roomNumber })}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-[var(--dim)]">
+              {tu("hClosedText")}
+              {access.endsAt &&
+                ` ${tu("hClosedUntil", {
+                  date: formatEndsAt(access.endsAt, lang),
+                })}`}
+            </p>
+          </div>
+          {access.myRequest === "pending" ? (
+            <p className="mt-5 rounded-2xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+              {tu("hEntryRequestSent")}
+            </p>
+          ) : (
+            <>
+              {access.myRequest === "declined" && (
+                <p className="mt-5 rounded-2xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
+                  {tu("hEntryRequestDeclined")}
+                </p>
+              )}
+              <HotelCodeForm
+                codeInput={codeInput}
+                onCodeChange={(v) => {
+                  setCodeInput(v);
+                  setCodeInfo("");
+                }}
+                codeError={codeError}
+                codeInfo={codeInfo}
+                pending={enterWithCode.isPending}
+                onSubmit={submitCode}
+              />
+            </>
+          )}
         </div>
       </div>
     );
@@ -1110,6 +1261,7 @@ export function HotelRoomView({
         </button>
       </header>
 
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
       {isTenant && (
         <section
           aria-label={tu("hTenantPanelAria")}
@@ -1118,9 +1270,15 @@ export function HotelRoomView({
           <p className="flex items-center gap-1.5 text-sm font-bold text-[var(--dim)]">
             <KeyRound size={16} /> {tu("hSecretCodeLabel")}
           </p>
-          <p className="mt-0.5 text-3xl font-black tracking-[0.3em] text-[var(--text)]">
-            {access.code}
-          </p>
+          {access.code ? (
+            <p className="mt-0.5 text-3xl font-black tracking-[0.3em] text-[var(--text)]">
+              {access.code}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs font-semibold text-[var(--dim)]">
+              {tu("hCodeHiddenNote")}
+            </p>
+          )}
           <p className="mt-1 text-xs font-semibold text-[var(--dim)]">
             {tu("hCodeShareNote")}
           </p>
@@ -1155,6 +1313,60 @@ export function HotelRoomView({
                 </li>
               ))}
             </ul>
+          )}
+
+          {access.pendingRequests.length > 0 && (
+            <>
+              <p className="mt-3 flex items-center gap-1.5 text-sm font-bold text-[var(--text)]">
+                <Bell size={16} className="text-red-500" />
+                {tu("hEntryRequestsTitle", {
+                  count: access.pendingRequests.length,
+                })}
+              </p>
+              <ul className="mt-1 flex flex-col gap-1.5">
+                {access.pendingRequests.map((r) => (
+                  <li
+                    key={r.id}
+                    className="flex items-center gap-2 rounded-2xl bg-[var(--surface-alt)] px-3 py-2"
+                  >
+                    <Avatar name={r.userName} color="blue" size={30} />
+                    <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">
+                      {r.userName}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={respondEntry.isPending}
+                      onClick={() =>
+                        respondEntry.mutate({
+                          requestId: r.id,
+                          accept: true,
+                        })
+                      }
+                      aria-label={tu("hAcceptEntryAria", { name: r.userName })}
+                      className="flex h-9 items-center gap-1 rounded-full bg-green-600 px-3 text-sm font-extrabold text-white disabled:opacity-60"
+                    >
+                      <Check size={15} /> {tu("hAcceptBtn")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={respondEntry.isPending}
+                      onClick={() =>
+                        respondEntry.mutate({
+                          requestId: r.id,
+                          accept: false,
+                        })
+                      }
+                      aria-label={tu("hDeclineEntryAria", {
+                        name: r.userName,
+                      })}
+                      className="flex h-9 items-center gap-1 rounded-full bg-red-50 px-3 text-sm font-extrabold text-red-600 disabled:opacity-60 dark:bg-red-950 dark:text-red-300"
+                    >
+                      <X size={15} /> {tu("hDeclineBtn")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
 
           {panelError && (
@@ -1233,7 +1445,7 @@ export function HotelRoomView({
         {tu("hDelete24Note")}
       </p>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <div className="px-4 py-3">
         {messagesQuery.isPending && (
           <p className="py-6 text-center font-bold text-[var(--dim)]">
             {tu("loadingMessages")}
@@ -1271,6 +1483,22 @@ export function HotelRoomView({
                   {!mine && (
                     <Avatar name={senderName} color="blue" size={28} />
                   )}
+                  {mine && (
+                    <MessageDeleteButton
+                      mine
+                      isGift={m.kind === "gift"}
+                      onDelete={async () => {
+                        await api.deleteHotelMessage({
+                          token,
+                          roomNumber,
+                          messageId: m.id,
+                        });
+                        queryClient.invalidateQueries({
+                          queryKey: ["hotelMessages"],
+                        });
+                      }}
+                    />
+                  )}
                   {m.kind === "gift" ? (
                     <div>
                       <GiftMessageCard
@@ -1289,6 +1517,7 @@ export function HotelRoomView({
                           mediaUrl: null,
                           mediaType: null,
                           mediaMime: null,
+                          mediaExpiresAt: null,
                           createdAt: m.createdAt,
                         }}
                       />
@@ -1326,11 +1555,28 @@ export function HotelRoomView({
                       </p>
                     </div>
                   )}
+                  {!mine && (
+                    <MessageDeleteButton
+                      mine={false}
+                      isGift={m.kind === "gift"}
+                      onDelete={async () => {
+                        await api.deleteHotelMessage({
+                          token,
+                          roomNumber,
+                          messageId: m.id,
+                        });
+                        queryClient.invalidateQueries({
+                          queryKey: ["hotelMessages"],
+                        });
+                      }}
+                    />
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
+      </div>
       </div>
 
       <div className="glass px-3 pt-2 pb-safe shadow-[0_-2px_12px_rgba(20,24,60,0.06)]">

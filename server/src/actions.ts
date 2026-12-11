@@ -17,7 +17,10 @@ z,
 type ActionsModule,
 type Ctx,
 } from "./sdk-server";
-import { and, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
+// Standalone: BatchItem<"sqlite"> does not type Postgres queries; the
+// ctx batch shim runs statements in order (see src/ctx.ts).
+type BatchItem<_Dialect extends string = string> = unknown;
 import * as schema from "./schema";
 
 // ---------------------------------------------------------------------------
@@ -122,10 +125,12 @@ const AVATAR_COLORS = [
 //   minus 3.50 EUR in coins. (The ledger also carries the founder's
 //   agreed share of partner-company sales in the Obchod section.)
 // - Cashing out (converting coins to money sent to a bank account) is
-//   paid by the person cashing out: a 1.50 EUR transfer fee plus a
-//   0.49 EUR SMS notification ("Váš prevod bol odoslaný.") — 1.99 EUR
-//   in total, deducted from the payout (see requestPayout). These
-//   cash-out fees are unchanged by the gift pricing.
+//   paid by the person cashing out: a 1.58 EUR transfer fee plus a
+//   0.49 EUR SMS notification ("Ediechatt: váš prevod prebehol
+//   úspešne na váš účet.") — 2.07 EUR in total, deducted from the
+//   payout (see requestPayout). Both fees are credited to the
+//   founder's company account (the owner revenue ledger) at the same
+//   moment, exactly like the 3.50 EUR gift share.
 const COINS_PER_EUR = 100;
 // No fee is ever added ON TOP of a gift's price: the buyer pays the
 // price alone. The founder's flat 3.50 EUR share of every gift comes
@@ -164,12 +169,53 @@ const MEDIA_VIDEO_MIMES = [
   "video/quicktime",
 ] as const;
 
-// Cash-out fees, in euro cents.
-const PAYOUT_TRANSFER_FEE_EUR_CENTS = 150;
+// Cash-out fees, in euro cents: the ATM charges a flat 1.58 EUR for
+// the transfer to the user's bank account and 0.49 EUR for the SMS
+// notification that follows it (sent within a minute of the transfer
+// in real operation; in the trial operation the SMS text is shown
+// in-app only, terms section 5). Both fees land in the founder's
+// company account (the commissions ledger) with every payout.
+const PAYOUT_TRANSFER_FEE_EUR_CENTS = 158;
 const PAYOUT_SMS_FEE_EUR_CENTS = 49;
 const PAYOUT_FEE_EUR_CENTS =
   PAYOUT_TRANSFER_FEE_EUR_CENTS + PAYOUT_SMS_FEE_EUR_CENTS;
-const PAYOUT_SMS_TEXT = "Váš prevod bol odoslaný.";
+const PAYOUT_SMS_TEXT =
+  "Ediechatt: váš prevod prebehol úspešne na váš účet.";
+
+// ATM fees, as the founder set them:
+// - At EVERY ATM transaction the machine automatically deducts
+//   10 coins (0.10 EUR at 100 coins = 1 EUR) and credits them to
+//   the founder's company account (the commissions ledger) at the
+//   same moment. The transaction's paper statement comes out of
+//   the cash-withdrawal slot and lands as a message in the user's
+//   private "Ediechatt Bankomat" chat.
+// - A printed account statement (výpis účtu / stav účtu) is only
+//   on request: when the person voluntarily asks the ATM to print
+//   it, they pay 100 virtual coins to the founder.
+// - Checking the balance (stav účtu / zostatok) on screen is free.
+const ATM_RECEIPT_FEE_EUR_CENTS = 10;
+const ATM_RECEIPT_FEE_COINS =
+  (ATM_RECEIPT_FEE_EUR_CENTS / 100) * COINS_PER_EUR;
+const ATM_STATEMENT_FEE_COINS = 100;
+
+// Darčekové balíčky (gift packages) — the ONLY way to send coins to
+// another person's ATM account, as the founder set it: not a free
+// amount and not a gift from the gallery, but one of six beautifully
+// wrapped little boxes. The sender pays the box's price from their
+// ATM balance; the recipient is credited the box's contents into
+// their ATM at once. The difference between price and contents is
+// the founder's share — č. 1: 1 000 coins, č. 2: 1 500, č. 3:
+// 2 500, č. 4: 5 000, č. 5: 10 000, č. 6: 20 000 — recorded in his
+// company account (the commissions ledger) at the same moment,
+// like every other ATM fee.
+const ATM_GIFT_PACKAGES = [
+  { id: "balicek-1", number: 1, coins: 2000, priceCoins: 3000 },
+  { id: "balicek-2", number: 2, coins: 5000, priceCoins: 6500 },
+  { id: "balicek-3", number: 3, coins: 10000, priceCoins: 12500 },
+  { id: "balicek-4", number: 4, coins: 20000, priceCoins: 25000 },
+  { id: "balicek-5", number: 5, coins: 50000, priceCoins: 60000 },
+  { id: "balicek-6", number: 6, coins: 100000, priceCoins: 120000 },
+] as const;
 
 // The founder's share of a gift's price, in euro cents: the founder
 // gets a flat 3.50 EUR from EVERY gift — no percentages. It is taken
@@ -287,8 +333,8 @@ const SESSION_DAYS = 30;
 // to verify age, under GDPR Art. 6(1)(b) and (c)). The current terms
 // version; when it changes, everyone must accept the new version
 // through the age gate again.
-const TERMS_VERSION = "18plus-v11-2026-12-10";
-const TERMS_EFFECTIVE_LABEL = "10. decembra 2026";
+const TERMS_VERSION = "18plus-v16-2026-12-11";
+const TERMS_EFFECTIVE_LABEL = "11. decembra 2026";
 void TERMS_EFFECTIVE_LABEL;
 
 // Parses a "YYYY-MM-DD" date of birth; returns null when the string is
@@ -371,14 +417,21 @@ function isAdultConfirmed(user: UserRow): boolean {
 }
 
 // The founder of Edie chatt — the operator named in the terms of use
-// (Anton Schmid, ediechatt@gmail.com). Only the founder manages the
-// Obchod section's partner companies and their products, because he
-// is the one who closes the deals with the companies.
+// (Anton Schmid). Only the founder manages the Obchod section's
+// partner companies and their products, sees the owner revenue and
+// the fraud overview, because he is the one who closes the deals
+// with the companies. The founder is recognised by his account
+// e-mail only, never by the display name: a name is free text anyone
+// can type at registration, so matching "Anton Schmid" would hand
+// founder rights to any stranger who registers under that name —
+// and it never matched the founder's own account.
+const FOUNDER_EMAILS = new Set([
+  "ediechatt@gmail.com",
+  "antonioschmid1107@gmail.com",
+]);
+
 function isFounderUser(user: UserRow): boolean {
-  return (
-    foldName(user.name) === "anton schmid" ||
-    user.email.trim().toLowerCase() === "ediechatt@gmail.com"
-  );
+  return FOUNDER_EMAILS.has(user.email.trim().toLowerCase());
 }
 
 function requireFounder(user: UserRow, message?: string): void {
@@ -426,9 +479,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_LOCK_MS = 15 * 60 * 1000;
-const TOPUP_DAILY_CAP_EUR_CENTS = 50_000; // 500 € of coin packs per day
-const GIFT_DAILY_CAP_COINS = 100_000; // 1 000 € of gifts per day
-const SHOP_CONVERT_DAILY_CAP_COINS = 100_000; // 1 000 € converted per day
+const TOPUP_DAILY_CAP_EUR_CENTS = 500_000; // 5 000 € of coin packs per day (raised 11 Dec 2026 at the founder's request)
+const GIFT_DAILY_CAP_COINS = 1_000_000; // 10 000 € of gifts per day (raised with the top-up limit so bought coins can actually be sent)
+const SHOP_CONVERT_DAILY_CAP_COINS = 1_000_000; // 10 000 € converted per day
 const PAYOUT_DAILY_MAX = 3;
 const PAYOUT_COOLDOWN_MS = 10 * 60 * 1000;
 const MESSAGE_RATE_LIMIT = 60; // messages per minute, anti-spam
@@ -510,7 +563,15 @@ async function coinsSpentLastDay(
   ctx: Ctx,
   userId: number,
   kinds: Array<
-    "gift" | "gift_received" | "topup" | "payout" | "hotel" | "shop"
+    | "gift"
+    | "gift_received"
+    | "topup"
+    | "payout"
+    | "hotel"
+    | "shop"
+    | "transfer"
+    | "transfer_received"
+    | "receipt_fee"
   >,
 ): Promise<number> {
   const db = ctx.db<typeof schema>();
@@ -594,6 +655,22 @@ async function hashPassword(
 
 type UserRow = typeof schema.users.$inferSelect;
 
+// Presence: a user counts as online while the app has seen them
+// within this window. Every authenticated action refreshes
+// lastSeenAt (throttled to one write a minute), and the signed-in
+// app polls every few seconds, so an open app keeps its user online
+// and a closed one drops to offline once the window passes. Logout
+// clears lastSeenAt at once.
+const ONLINE_WINDOW_MS = 120_000;
+const PRESENCE_TOUCH_MS = 60_000;
+
+function isOnline(u: { lastSeenAt: Date | null }): boolean {
+  return (
+    u.lastSeenAt != null &&
+    Date.now() - u.lastSeenAt.getTime() < ONLINE_WINDOW_MS
+  );
+}
+
 async function createSession(ctx: Ctx, userId: number): Promise<string> {
   const db = ctx.db<typeof schema>();
   const token = randomHex(32);
@@ -618,6 +695,21 @@ async function requireUser(ctx: Ctx, token: string): Promise<UserRow> {
       await db.delete(schema.sessions).where(eq(schema.sessions.token, token));
     }
     throw new Error("Nie si prihlásený. Prihlás sa a skús to znova.");
+  }
+  // Presence heartbeat: any authenticated action proves the user is
+  // here right now. The write is throttled — a stamp fresher than a
+  // minute is left alone, so polling does not hammer the database.
+  const now = Date.now();
+  if (
+    !row.user.lastSeenAt ||
+    now - row.user.lastSeenAt.getTime() > PRESENCE_TOUCH_MS
+  ) {
+    const seen = new Date(now);
+    await db
+      .update(schema.users)
+      .set({ lastSeenAt: seen })
+      .where(eq(schema.users.id, row.user.id));
+    return { ...row.user, lastSeenAt: seen };
   }
   return row.user;
 }
@@ -649,6 +741,8 @@ async function publicUser(ctx: Ctx, u: UserRow) {
     needsAdultConfirmation: !adult,
     termsVersion: u.termsVersion ?? null,
     currentTermsVersion: TERMS_VERSION,
+    online: isOnline(u),
+    isPrivate: u.isPrivate === 1,
   };
 }
 
@@ -876,6 +970,52 @@ async function requireNotBlocked(
   }
 }
 
+// The other direction of a block: when the person behind the contact
+// blocked ME, I must not reach them either — a block that only stops
+// the blocker from writing protects nobody. Refused without saying
+// why, exactly like a blocked call ("Používateľ nie je dostupný."),
+// so the blocked person is not told they were blocked.
+type ModerationKind = "block" | "restrict" | "remove";
+
+// Which profile-moderation kinds `userId` has set against
+// `targetUserId` from that person's profile panel.
+async function moderationKinds(
+  ctx: Ctx,
+  userId: number,
+  targetUserId: number,
+): Promise<Set<ModerationKind>> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.profileModeration)
+    .where(
+      and(
+        eq(schema.profileModeration.userId, userId),
+        eq(schema.profileModeration.targetUserId, targetUserId),
+      ),
+    );
+  return new Set(rows.map((r) => r.kind));
+}
+
+async function requireNotBlockedByRecipient(
+  ctx: Ctx,
+  sender: UserRow,
+  contact: { id: number; name: string },
+): Promise<void> {
+  const recipient = await findUserForContact(ctx, contact, sender.id);
+  if (!recipient) return;
+  // Profile moderation: a person who blocked or restricted me from
+  // my profile cannot be written to, gifted or called by me.
+  const kinds = await moderationKinds(ctx, recipient.id, sender.id);
+  if (kinds.has("block") || kinds.has("restrict")) {
+    throw new Error("Používateľ nie je dostupný.");
+  }
+  const myContact = await findContactForUser(ctx, sender);
+  if (myContact && (await isBlocked(ctx, recipient.id, myContact.id))) {
+    throw new Error("Používateľ nie je dostupný.");
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Real 1:1 call signaling helpers
 // ---------------------------------------------------------------------------
@@ -983,13 +1123,241 @@ async function conversationContactIds(
   return [contact.id, mine.id];
 }
 
+// Which rows of the merged pair thread belong to THIS conversation.
+// The contact standing for me collects replies from EVERYONE who
+// wrote to me, so merging it unfiltered leaks other people's
+// messages into every chat I open (and into every chat-list
+// preview). Under the other person's contact, rows from me, from
+// them, and legacy rows without a sender user belong here; under my
+// own contact, only rows the other person sent me do.
+async function conversationMessageFilter(
+  ctx: Ctx,
+  me: UserRow,
+  contact: { id: number; name: string },
+): Promise<
+  (m: { contactId: number; senderUserId: number | null }) => boolean
+> {
+  const other = await findUserForContact(ctx, contact, me.id);
+  if (!other) return () => true;
+  const mine = await findContactForUser(ctx, me);
+  if (!mine || mine.id === contact.id) return () => true;
+  return (m) =>
+    m.contactId === mine.id
+      ? m.senderUserId === other.id
+      : m.senderUserId == null ||
+        m.senderUserId === me.id ||
+        m.senderUserId === other.id;
+}
+
+// ---------------------------------------------------------------------------
+// Deleting messages (chat, room, hotel)
+// ---------------------------------------------------------------------------
+//
+// Every message, photo/video and banknote gift card in every chat
+// carries a trash button. Deleting one's OWN message removes it for
+// everybody (the payment records of a gift — transactions, the
+// founder's share, coin balances — live in their own tables and are
+// never touched). Deleting somebody ELSE's message hides it only
+// from the deleter's own view ("delete for me"), like Messenger;
+// the other person keeps seeing it.
+
+type MessageScope = "chat" | "room" | "hotel";
+
+// Ids of messages in one scope that this user deleted for themselves.
+async function hiddenMessageIds(
+  ctx: Ctx,
+  scope: MessageScope,
+  userId: number,
+): Promise<Set<number>> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select({ messageId: schema.messageHidden.messageId })
+    .from(schema.messageHidden)
+    .where(
+      and(
+        eq(schema.messageHidden.scope, scope),
+        eq(schema.messageHidden.userId, userId),
+      ),
+    );
+  return new Set(rows.map((r) => r.messageId));
+}
+
+async function hideMessageForUser(
+  ctx: Ctx,
+  scope: MessageScope,
+  messageId: number,
+  userId: number,
+): Promise<void> {
+  const db = ctx.db<typeof schema>();
+  const existing = await db
+    .select({ id: schema.messageHidden.id })
+    .from(schema.messageHidden)
+    .where(
+      and(
+        eq(schema.messageHidden.scope, scope),
+        eq(schema.messageHidden.messageId, messageId),
+        eq(schema.messageHidden.userId, userId),
+      ),
+    )
+    .limit(1);
+  if (existing.length === 0) {
+    await db.insert(schema.messageHidden).values({ scope, messageId, userId });
+  }
+}
+
+// When a message row itself is deleted, its "hidden for me" marks go
+// with it so no orphan rows pile up.
+async function clearHiddenMarks(
+  ctx: Ctx,
+  scope: MessageScope,
+  messageId: number,
+): Promise<void> {
+  const db = ctx.db<typeof schema>();
+  await db
+    .delete(schema.messageHidden)
+    .where(
+      and(
+        eq(schema.messageHidden.scope, scope),
+        eq(schema.messageHidden.messageId, messageId),
+      ),
+    );
+}
+
+
+// ---------------------------------------------------------------------------
+// The trash bin (kôš)
+// ---------------------------------------------------------------------------
+// Deleting a message, photo/video or gift card from a 1:1 chat moves
+// it into the deleter's trash bin instead of erasing it on the spot.
+// The bin empties itself: every item is purged for good 24 hours
+// after it was deleted — lazily whenever the bin is read or a new
+// item lands in it, and hourly by the scheduled purgeExpiredTrash
+// action, so nothing stays in the bin longer than a day.
+
+const TRASH_TTL_MS = 24 * 60 * 60 * 1000;
+
+// A photo/video sent into a 1:1 chat from the sender's own gallery
+// can be downloaded by the other person for 24 hours; after that
+// the system deletes it from the chat automatically, bytes included.
+const CHAT_MEDIA_TTL_MS = 24 * 60 * 60 * 1000;
+
+async function purgeExpiredChatMedia(ctx: Ctx): Promise<number> {
+  const db = ctx.db<typeof schema>();
+  const cutoff = new Date(Date.now() - CHAT_MEDIA_TTL_MS);
+  const rows = await db
+    .select()
+    .from(schema.messages)
+    .where(
+      and(
+        eq(schema.messages.kind, "media"),
+        lt(schema.messages.createdAt, cutoff),
+      ),
+    );
+  for (const row of rows) {
+    if (row.mediaBlobKey) {
+      try {
+        await ctx.blobs.delete(row.mediaBlobKey);
+      } catch {
+        // bytes already gone — the row still goes
+      }
+    }
+    await db
+      .delete(schema.messages)
+      .where(eq(schema.messages.id, row.id));
+  }
+  return rows.length;
+}
+
+// Purges trash items whose 24 hours are up (all users, or one user's
+// when userId is given). A purged item's photo bytes are deleted
+// only when the original message row is gone — somebody else's
+// photo deleted "for me" still belongs to their chat.
+async function purgeExpiredTrash(
+  ctx: Ctx,
+  userId?: number,
+): Promise<number> {
+  const db = ctx.db<typeof schema>();
+  const now = new Date();
+  const expired = await db
+    .select()
+    .from(schema.messageTrash)
+    .where(
+      userId != null
+        ? and(
+            eq(schema.messageTrash.userId, userId),
+            lt(schema.messageTrash.expiresAt, now),
+          )
+        : lt(schema.messageTrash.expiresAt, now),
+    );
+  for (const item of expired) {
+    if (item.mediaBlobKey) {
+      const original = await db
+        .select({ id: schema.messages.id })
+        .from(schema.messages)
+        .where(eq(schema.messages.id, item.messageId))
+        .limit(1);
+      if (original.length === 0) {
+        try {
+          await ctx.blobs.delete(item.mediaBlobKey);
+        } catch {
+          // Bytes already gone — the trash row still goes.
+        }
+      }
+    }
+    await db
+      .delete(schema.messageTrash)
+      .where(eq(schema.messageTrash.id, item.id));
+  }
+  return expired.length;
+}
+
+// Moves a deleted chat message into the deleter's trash bin as a
+// snapshot that expires in 24 hours.
+async function moveMessageToTrash(
+  ctx: Ctx,
+  userId: number,
+  row: {
+    id: number;
+    contactId: number;
+    senderName: string | null;
+    kind: "text" | "gift" | "media";
+    body: string;
+    giftName: string | null;
+    mediaBlobKey: string | null;
+    mediaType: "photo" | "video" | null;
+  },
+): Promise<void> {
+  const db = ctx.db<typeof schema>();
+  await purgeExpiredTrash(ctx, userId);
+  const contactRows = await db
+    .select({ name: schema.contacts.name })
+    .from(schema.contacts)
+    .where(eq(schema.contacts.id, row.contactId))
+    .limit(1);
+  const now = new Date();
+  await db.insert(schema.messageTrash).values({
+    userId,
+    scope: "chat",
+    messageId: row.id,
+    contactName: contactRows[0]?.name ?? null,
+    senderName: row.senderName,
+    kind: row.kind,
+    body: row.body,
+    giftName: row.giftName,
+    mediaBlobKey: row.mediaBlobKey,
+    mediaType: row.mediaType,
+    deletedAt: now,
+    expiresAt: new Date(now.getTime() + TRASH_TTL_MS),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Connection request helpers
 // ---------------------------------------------------------------------------
 
 // How the signed-in user stands with another registered user:
-// - "friends": a request between them was accepted (or a shared contact
-//   for that person already exists) — they can chat, call and gift.
+// - "friends": a request between the two of them was accepted —
+//   they can chat, call and gift.
 // - "request_sent": my request is still waiting for their answer.
 // - "request_received": their request is waiting for my answer.
 // - "none": no request yet (or the last one was declined).
@@ -1034,7 +1402,7 @@ async function loadRelations(
     } else if (r.status === "pending") {
       candidate =
         r.requesterUserId === me.id
-          ? { relation: "request_sent", requestId: null }
+          ? { relation: "request_sent", requestId: r.id }
           : { relation: "request_received", requestId: r.id };
     }
     const current = result.get(otherId);
@@ -1051,8 +1419,13 @@ async function loadRelations(
 
 // Maps registered users to the people-list shape: the shared contact
 // for each person (when one exists) plus the relation described above.
-// An existing contact always counts as "friends" — pairs who were
-// added before requests existed keep working untouched.
+// The relation comes from the requests between the two people ONLY:
+// a shared contact standing for someone proves some pair connected
+// with them once, not that I did — counting it as "friends" for
+// everyone let any stranger see (and instantly "connect" with) even
+// a private account as soon as one other person had accepted them.
+// The contact id is handed out only to actual friends, so a stranger
+// cannot open the chat from the search result either.
 async function peopleWithRelations(
   ctx: Ctx,
   me: UserRow,
@@ -1067,24 +1440,96 @@ async function peopleWithRelations(
   }
   const relations = await loadRelations(ctx, me);
   const photos = await photoUrlsByUserId(ctx, users);
+  const myModeration = await db
+    .select()
+    .from(schema.profileModeration)
+    .where(eq(schema.profileModeration.userId, me.id));
+  const moderationByTarget = new Map<number, Set<ModerationKind>>();
+  for (const row of myModeration) {
+    const set = moderationByTarget.get(row.targetUserId) ?? new Set();
+    set.add(row.kind);
+    moderationByTarget.set(row.targetUserId, set);
+  }
+  const introByRequest = new Map<number, string[]>();
+  const pendingIds = [...relations.values()]
+    .map((r) => r.requestId)
+    .filter((id): id is number => id != null);
+  if (pendingIds.length > 0) {
+    const introRows = await db
+      .select()
+      .from(schema.friendRequestMessages)
+      .where(inArray(schema.friendRequestMessages.requestId, pendingIds))
+      .orderBy(asc(schema.friendRequestMessages.id));
+    for (const row of introRows) {
+      const list = introByRequest.get(row.requestId) ?? [];
+      list.push(row.body);
+      introByRequest.set(row.requestId, list);
+    }
+  }
   return users.map((u) => {
-    const contactId = contactIdByName.get(foldName(u.name)) ?? null;
     const rel = relations.get(u.id);
-    const relation: Relation =
-      rel?.relation === "friends" || contactId != null
-        ? "friends"
-        : (rel?.relation ?? "none");
+    const relation: Relation = rel?.relation ?? "none";
+    const contactId =
+      relation === "friends"
+        ? (contactIdByName.get(foldName(u.name)) ?? null)
+        : null;
     return {
       id: u.id,
       name: u.name,
       color: u.color,
       photoUrl: photos.get(u.id) ?? null,
+      online: isOnline(u),
       contactId,
       relation,
       requestId:
         relation === "request_received" ? (rel?.requestId ?? null) : null,
+      requestMessages:
+        rel?.requestId != null
+          ? (introByRequest.get(rel.requestId) ?? [])
+          : [],
+      blockedByMe: moderationByTarget.get(u.id)?.has("block") ?? false,
+      restrictedByMe:
+        moderationByTarget.get(u.id)?.has("restrict") ?? false,
     };
   });
+}
+
+// At most this many introductory messages may be written with a
+// connection request before the other person accepts it.
+const REQUEST_MESSAGE_LIMIT = 3;
+
+// On acceptance the introductory messages move into the new chat
+// (under the contact standing for the person they were written to,
+// exactly like a normal sent message) and the request copies are
+// erased. On decline they are erased without ever reaching a chat.
+async function settleRequestMessages(
+  ctx: Ctx,
+  request: { id: number; requesterUserId: number; requesterName: string },
+  chatContactId: number | null,
+): Promise<void> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.friendRequestMessages)
+    .where(eq(schema.friendRequestMessages.requestId, request.id))
+    .orderBy(asc(schema.friendRequestMessages.id));
+  if (chatContactId != null) {
+    for (const row of rows) {
+      await db.insert(schema.messages).values({
+        contactId: chatContactId,
+        sender: "me",
+        senderUserId: request.requesterUserId,
+        senderName: request.requesterName,
+        kind: "text",
+        body: row.body,
+      });
+    }
+  }
+  if (rows.length > 0) {
+    await db
+      .delete(schema.friendRequestMessages)
+      .where(eq(schema.friendRequestMessages.requestId, request.id));
+  }
 }
 
 async function requireCallSession(
@@ -1440,6 +1885,14 @@ const HOTEL_RENT_MS = 48 * 60 * 60 * 1000;
 // Everything said inside a hotel room disappears 24 hours after it
 // was written; video calls in the room are never recorded at all.
 const HOTEL_MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
+// The owner's door rules (11 Dec 2026): after paying, the code is
+// shown to the tenant only during the first 10 minutes — then it
+// disappears from the screen for safety and the tenant uses the code
+// they remembered. The code itself stays valid for 24 hours from
+// the start of the rental and can be used again and again within
+// those 24 hours; the rental itself still runs its 48 hours.
+const HOTEL_CODE_DISPLAY_MS = 10 * 60 * 1000;
+const HOTEL_CODE_VALID_MS = 24 * 60 * 60 * 1000;
 
 // Opening codes rotate with every booking: each room runs its own
 // reservations automatically — it takes the payment, verifies the
@@ -1500,6 +1953,55 @@ function parseHotelGuests(rental: HotelRentalRow): HotelGuest[] {
   }
 }
 
+type HotelEntryRequestRow = typeof schema.hotelEntryRequests.$inferSelect;
+
+// The user's own latest entry request for one rental: "pending" while
+// the tenant has not decided yet, "declined" after a refusal, "none"
+// when they never knocked. An accepted requester is on the guest list
+// instead, so "accepted" never surfaces as a request state here.
+async function hotelMyRequestStatus(
+  ctx: Ctx,
+  rental: HotelRentalRow,
+  userId: number,
+): Promise<"none" | "pending" | "declined"> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.hotelEntryRequests)
+    .where(
+      and(
+        eq(schema.hotelEntryRequests.rentalId, rental.id),
+        eq(schema.hotelEntryRequests.requesterUserId, userId),
+      ),
+    )
+    .orderBy(desc(schema.hotelEntryRequests.id))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return "none";
+  return row.status === "pending" ? "pending" : "declined";
+}
+
+// Pending entry requests of one rental, oldest first — the tenant's
+// doorbell list: who is knocking on the door with the code and waits
+// for the tenant's "Prijať".
+async function loadPendingHotelRequests(
+  ctx: Ctx,
+  rental: HotelRentalRow,
+): Promise<HotelEntryRequestRow[]> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.hotelEntryRequests)
+    .where(
+      and(
+        eq(schema.hotelEntryRequests.rentalId, rental.id),
+        eq(schema.hotelEntryRequests.status, "pending"),
+      ),
+    )
+    .orderBy(desc(schema.hotelEntryRequests.id));
+  return rows.reverse();
+}
+
 // Wipes everything that happened inside one hotel room: chat messages,
 // call presence and call signals. Used when a rental ends or expires,
 // so the next tenant always starts with a clean room.
@@ -1517,6 +2019,9 @@ async function wipeHotelRoomContent(
   await db
     .delete(schema.hotelCallSignals)
     .where(eq(schema.hotelCallSignals.roomNumber, roomNumber));
+  await db
+    .delete(schema.hotelEntryRequests)
+    .where(eq(schema.hotelEntryRequests.roomNumber, roomNumber));
 }
 
 // Returns the active rental of a hotel room, or null when the room is
@@ -1702,6 +2207,462 @@ function maskIban(iban: string): string {
 }
 
 // ---------------------------------------------------------------------------
+// Printed ATM statement (výpis / doklad)
+// ---------------------------------------------------------------------------
+//
+// After every completed ATM transaction the machine issues one real
+// statement: it comes out as paper from the cash-withdrawal slot on screen and the same
+// statement is stored here, so it lands as a message in the user's
+// private "Ediechatt Bankomat" chat (listAtmReceipts), where the
+// user can download/save it or delete it. At every transaction the
+// ATM automatically deducts 10 coins for the founder; a printed
+// account statement requested voluntarily costs 100 coins. The fee
+// is deducted from the user's ATM balance, written into their
+// history and credited to the founder's company account in the
+// same step. Checking the balance is free.
+
+type AtmReceiptRow = typeof schema.atmReceipts.$inferSelect;
+
+function atmReceiptNumber(id: number): string {
+  return `ED-${String(id).padStart(6, "0")}`;
+}
+
+function publicAtmReceipt(row: AtmReceiptRow) {
+  return {
+    id: row.id,
+    number: atmReceiptNumber(row.id),
+    kind: row.kind,
+    title: row.title,
+    detail: row.detail,
+    coinsDelta: row.coinsDelta,
+    eurCents: row.eurCents,
+    feeCoins: row.feeCoins,
+    feeEurCents: row.feeEurCents,
+    balanceAfterCoins: row.balanceAfterCoins,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+async function issueAtmReceipt(
+  ctx: Ctx,
+  user: UserRow,
+  args: {
+    kind: "buy" | "payout" | "transfer" | "statement";
+    title: string;
+    detail: string;
+    coinsDelta: number;
+    eurCents: number | null;
+    // The founder's fee deducted with this statement: 10 coins
+    // automatically at every transaction, 100 coins when the
+    // person voluntarily requests a printed account statement.
+    feeCoins?: number;
+  },
+): Promise<{ receipt: ReturnType<typeof publicAtmReceipt>; balanceCoins: number }> {
+  const feeCoins = args.feeCoins ?? ATM_RECEIPT_FEE_COINS;
+  const feeEurCents = feeCoins; // 100 coins = 1 EUR = 100 cents
+  const isStatement = args.kind === "statement";
+  const db = ctx.db<typeof schema>();
+  const balanceCoins = await debitBalance(ctx, user.id, feeCoins);
+  if (balanceCoins == null) {
+    throw new Error(
+      isStatement
+        ? `Na vytlačenie výpisu účtu (${feeCoins} mincí) nemáš dosť mincí v bankomate. Stav účtu si môžeš pozrieť zadarmo v sekcii Zostatok.`
+        : `Na poplatok za transakciu v bankomate (${eurLabel(feeEurCents)}, ${feeCoins} mincí) nemáš dosť mincí v bankomate.`,
+    );
+  }
+  const inserted = await db
+    .insert(schema.atmReceipts)
+    .values({
+      userId: user.id,
+      kind: args.kind,
+      title: args.title,
+      detail: args.detail,
+      coinsDelta: args.coinsDelta,
+      eurCents: args.eurCents,
+      feeCoins,
+      feeEurCents,
+      balanceAfterCoins: balanceCoins,
+    })
+    .returning();
+  const row = inserted[0];
+  if (!row) throw new Error("Výpis z bankomatu sa nepodarilo vytvoriť.");
+  const number = atmReceiptNumber(row.id);
+  await db.batch([
+    db.insert(schema.transactions).values({
+      userId: user.id,
+      kind: "receipt_fee",
+      label: isStatement
+        ? `Poplatok za výpis účtu z bankomatu ${number}`
+        : `Poplatok za transakciu v bankomate ${number}`,
+      coinsDelta: -feeCoins,
+      eurCents: feeEurCents,
+    }),
+    // The fee goes to the founder, credited to his company account
+    // (the owner revenue ledger) at the same moment.
+    db.insert(schema.commissions).values({
+      giftId: isStatement ? "vypis-uctu-poplatok" : "transakcia-poplatok",
+      giftName: isStatement
+        ? "Poplatok za výpis účtu z bankomatu"
+        : "Poplatok za transakciu v bankomate",
+      buyerUserId: user.id,
+      buyerName: user.name,
+      contactId: null,
+      contactName: user.name,
+      buyerFeeEurCents: feeEurCents,
+      recipientFeeEurCents: 0,
+      totalEurCents: feeEurCents,
+      coinsCharged: feeCoins,
+    }),
+  ]);
+  return { receipt: publicAtmReceipt(row), balanceCoins };
+}
+
+// ---------------------------------------------------------------------------
+// Shared money operations (gift gallery + virtual ATM)
+// ---------------------------------------------------------------------------
+//
+// The coin purchase and the cash-out payout each exist exactly once,
+// here, and run only through the virtual ATM actions (atmBuyCoins /
+// atmRequestPayout, consent- and PIN-verified): everything in
+// Ediechatt is paid through the bankomat, so there is no other
+// purchase or payout action.
+
+// Buys one coin pack for the user: enforces the daily purchase cap,
+// credits the wallet, records the purchase and issues the printed
+// ATM statement for it (the 0.10 EUR receipt fee is deducted from
+// the balance). Returns the balance after the fee and the receipt.
+async function doBuyCoins(
+  ctx: Ctx,
+  user: UserRow,
+  packId: string,
+  paymentMethod: PaymentMethod,
+): Promise<{
+  balanceCoins: number;
+  receipt: ReturnType<typeof publicAtmReceipt>;
+}> {
+  const pack = PACKS.find((p) => p.id === packId);
+  if (!pack) throw new Error("Balíček mincí sa nenašiel.");
+  // Fraud protection: a daily cap on coin purchases, so a
+  // taken-over account cannot run up unlimited purchases in a day.
+  const db = ctx.db<typeof schema>();
+  const topupRows = await db
+    .select()
+    .from(schema.transactions)
+    .where(
+      and(
+        eq(schema.transactions.userId, user.id),
+        eq(schema.transactions.kind, "topup"),
+        gte(schema.transactions.createdAt, new Date(Date.now() - DAY_MS)),
+      ),
+    );
+  const topupTodayEurCents = topupRows.reduce(
+    (sum, r) => sum + (r.eurCents ?? 0),
+    0,
+  );
+  if (topupTodayEurCents + pack.eurCents > TOPUP_DAILY_CAP_EUR_CENTS) {
+    await logSecurityEvent(ctx, {
+      userId: user.id,
+      userName: user.name,
+      kind: "limit_blocked",
+      detail: `Server zastavil nákup mincí za ${eurLabel(pack.eurCents)} — denný bezpečnostný limit nákupov (${eurLabel(TOPUP_DAILY_CAP_EUR_CENTS)}) by bol prekročený; dnes už boli nákupy za ${eurLabel(topupTodayEurCents)}.`,
+    });
+    throw new Error(
+      `Denný bezpečnostný limit nákupu mincí je ${eurLabel(TOPUP_DAILY_CAP_EUR_CENTS)} (ochrana proti podvodom a zneužitiu účtu). Dnes si už nakúpil za ${eurLabel(topupTodayEurCents)} — ďalší balíček si môžeš kúpiť zajtra.`,
+    );
+  }
+  const methodLabel = PAYMENT_METHODS[paymentMethod];
+  await creditBalance(ctx, user.id, pack.coins);
+  await db.insert(schema.transactions).values({
+    userId: user.id,
+    kind: "topup",
+    label: `Nákup mincí — ${pack.label} · ${methodLabel}`,
+    coinsDelta: pack.coins,
+    eurCents: pack.eurCents,
+  });
+  return issueAtmReceipt(ctx, user, {
+    kind: "buy",
+    title: "Nákup mincí",
+    detail: [
+      `Balíček: ${pack.coins.toLocaleString("sk-SK")} mincí`,
+      `Platobná metóda: ${methodLabel}`,
+      `Cena balíčka: ${eurLabel(pack.eurCents)}`,
+    ].join("\n"),
+    coinsDelta: pack.coins,
+    eurCents: pack.eurCents,
+  });
+}
+
+// Converts the user's coins into a payout to their saved bank
+// account: enforces the bank-account, minimum, cooldown and daily
+// payout rules, deducts the coins and the transfer + SMS fees, and
+// records the payout, its transaction and its security event.
+async function doRequestPayout(
+  ctx: Ctx,
+  user: UserRow,
+  coins: number,
+): Promise<{
+  payoutId: number;
+  eurCents: number;
+  balanceCoins: number;
+  receipt: ReturnType<typeof publicAtmReceipt>;
+}> {
+  const db = ctx.db<typeof schema>();
+  const bankRows = await db
+    .select()
+    .from(schema.bankDetails)
+    .where(eq(schema.bankDetails.userId, user.id));
+  const bank = bankRows[0];
+  if (!bank) {
+    throw new Error(
+      "Najprv si ulož bankový účet, na ktorý ti pošleme peniaze.",
+    );
+  }
+  if (coins < MIN_PAYOUT_COINS) {
+    throw new Error(
+      `Minimálna výplata je ${MIN_PAYOUT_COINS} mincí (${MIN_PAYOUT_COINS / COINS_PER_EUR} €).`,
+    );
+  }
+  // Fraud protection on payouts: at most PAYOUT_DAILY_MAX payouts
+  // per 24 hours and a cooldown between two payouts, so a
+  // taken-over account cannot be emptied in a burst.
+  const myPayouts = await db
+    .select()
+    .from(schema.payouts)
+    .where(eq(schema.payouts.userId, user.id))
+    .orderBy(desc(schema.payouts.id));
+  const lastPayout = myPayouts[0];
+  if (
+    lastPayout &&
+    Date.now() - lastPayout.createdAt.getTime() < PAYOUT_COOLDOWN_MS
+  ) {
+    const waitMin = Math.max(
+      1,
+      Math.ceil(
+        (PAYOUT_COOLDOWN_MS - (Date.now() - lastPayout.createdAt.getTime())) /
+          60_000,
+      ),
+    );
+    throw new Error(
+      `Medzi dvoma výplatami musí byť z bezpečnostných dôvodov prestávka ${PAYOUT_COOLDOWN_MS / 60_000} minút (ochrana proti podvodom). Ďalšiu výplatu môžeš požiadať o ${waitMin} min.`,
+    );
+  }
+  const payoutsToday = myPayouts.filter(
+    (p) => Date.now() - p.createdAt.getTime() < DAY_MS,
+  ).length;
+  if (payoutsToday >= PAYOUT_DAILY_MAX) {
+    await logSecurityEvent(ctx, {
+      userId: user.id,
+      userName: user.name,
+      kind: "limit_blocked",
+      detail: `Server zastavil ďalšiu výplatu — denný bezpečnostný limit výplat (${PAYOUT_DAILY_MAX} za 24 hodín) bol dosiahnutý.`,
+    });
+    throw new Error(
+      `Denný bezpečnostný limit výplat je ${PAYOUT_DAILY_MAX} výplaty za 24 hodín (ochrana proti podvodom a zneužitiu účtu). Ďalšiu výplatu môžeš požiadať zajtra.`,
+    );
+  }
+  const balance = await getBalance(ctx, user.id);
+  // The balance must also cover the 0.10 EUR fee for the printed
+  // statement the ATM issues after the withdrawal.
+  if (balance < coins + ATM_RECEIPT_FEE_COINS) {
+    throw new Error(
+      `Nedostatok mincí: chceš vybrať ${coins} mincí a poplatok za výpis je ${ATM_RECEIPT_FEE_COINS} mincí (${eurLabel(ATM_RECEIPT_FEE_EUR_CENTS)}), spolu ${coins + ATM_RECEIPT_FEE_COINS}, v bankomate máš ${balance}.`,
+    );
+  }
+  const grossEurCents = Math.round((coins / COINS_PER_EUR) * 100);
+  // The cash-out fees are the payer's: the ATM charges 1.58 EUR for
+  // the transfer to the user's account plus 0.49 EUR for the SMS
+  // notification that follows it. What lands on the account is the
+  // rest; both fees are credited to the founder's company account
+  // below, in the same ledger as the 3.50 EUR gift share.
+  const eurCents = grossEurCents - PAYOUT_FEE_EUR_CENTS;
+  if (eurCents <= 0) {
+    throw new Error(
+      `Suma je príliš nízka — poplatky za výplatu sú spolu ${eurLabel(PAYOUT_FEE_EUR_CENTS)} (prevod ${eurLabel(PAYOUT_TRANSFER_FEE_EUR_CENTS)} + SMS ${eurLabel(PAYOUT_SMS_FEE_EUR_CENTS)}).`,
+    );
+  }
+  const debitedBalance = await debitBalance(ctx, user.id, coins);
+  if (debitedBalance == null) {
+    throw new Error(
+      "Zostatok bankomatu sa práve zmenil inou operáciou — skús to prosím znova.",
+    );
+  }
+  const inserted = await db
+    .insert(schema.payouts)
+    .values({
+      userId: user.id,
+      coinsAmount: coins,
+      eurCents,
+      ibanLast4: bank.iban.slice(-4),
+    })
+    .returning({ id: schema.payouts.id });
+  const row = inserted[0];
+  if (!row) throw new Error("Výplatu sa nepodarilo vytvoriť.");
+  await db.insert(schema.transactions).values({
+    userId: user.id,
+    kind: "payout",
+    label: `Výplata na účet •••• ${bank.iban.slice(-4)} (po odpočítaní poplatkov ${eurLabel(PAYOUT_FEE_EUR_CENTS)}: prevod ${eurLabel(PAYOUT_TRANSFER_FEE_EUR_CENTS)} + SMS ${eurLabel(PAYOUT_SMS_FEE_EUR_CENTS)} „${PAYOUT_SMS_TEXT}")`,
+    coinsDelta: -coins,
+    eurCents,
+  });
+  // The ATM's fees go to the founder: the 1.58 EUR transfer fee and
+  // the 0.49 EUR SMS fee are credited to the founder's company
+  // account (the owner revenue ledger) at the same moment as the
+  // payout, exactly like the flat 3.50 EUR from every gift.
+  await db.insert(schema.commissions).values({
+    giftId: "vyplata-poplatky",
+    giftName: "Poplatky za výplatu — prevod + SMS",
+    buyerUserId: user.id,
+    buyerName: user.name,
+    contactId: null,
+    contactName: user.name,
+    buyerFeeEurCents: PAYOUT_TRANSFER_FEE_EUR_CENTS,
+    recipientFeeEurCents: PAYOUT_SMS_FEE_EUR_CENTS,
+    totalEurCents: PAYOUT_FEE_EUR_CENTS,
+    coinsCharged: coins,
+  });
+  await logSecurityEvent(ctx, {
+    userId: user.id,
+    userName: user.name,
+    kind: "payout_requested",
+    detail: `Požiadaná výplata ${eurLabel(eurCents)} na účet •••• ${bank.iban.slice(-4)}. Ak si to nebol ty, okamžite kontaktuj majiteľa.`,
+  });
+  const issued = await issueAtmReceipt(ctx, user, {
+    kind: "payout",
+    title: "Výber na bankový účet",
+    detail: [
+      `Účet: ${maskIban(bank.iban)}`,
+      `Vybrané mince: ${coins.toLocaleString("sk-SK")}`,
+      `Hrubá suma: ${eurLabel(grossEurCents)}`,
+      `Poplatok za prevod: −${eurLabel(PAYOUT_TRANSFER_FEE_EUR_CENTS)}`,
+      `Poplatok za SMS: −${eurLabel(PAYOUT_SMS_FEE_EUR_CENTS)}`,
+      `Na účet: ${eurLabel(eurCents)}`,
+    ].join("\n"),
+    coinsDelta: -coins,
+    eurCents,
+  });
+  return {
+    payoutId: row.id,
+    eurCents,
+    balanceCoins: issued.balanceCoins,
+    receipt: issued.receipt,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Virtual ATM helpers
+// ---------------------------------------------------------------------------
+//
+// The ATM PIN is a 4-digit code the user creates for themselves right
+// after registration (together with saving their real bank account).
+// It is stored only as a PBKDF2 hash with a per-user salt — the same
+// hashing as account passwords. Every ATM operation verifies the PIN
+// again on the server; the client never gains any lasting "unlocked"
+// right. After ATM_MAX_PIN_FAILURES (3) wrong entries in a row the
+// ATM blocks the card, so the 4-digit code cannot be guessed. A
+// blocked card is unblocked only by the owner verifying the IBAN
+// they saved when creating the ATM account together with a selfie
+// showing their real bank card (unblockAtmCard); failed
+// verifications are rate-limited the same way.
+const ATM_MAX_PIN_FAILURES = 3;
+const ATM_MAX_UNBLOCK_FAILURES = 5;
+const ATM_UNBLOCK_LOCK_MS = 60 * 60_000;
+
+type AtmRow = typeof schema.atmAccounts.$inferSelect;
+
+async function getAtmRow(
+  ctx: Ctx,
+  userId: number,
+): Promise<AtmRow | null> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.atmAccounts)
+    .where(eq(schema.atmAccounts.userId, userId));
+  return rows[0] ?? null;
+}
+
+// The voluntary ATM consent (terms section 18): using the virtual
+// ATM is every registered user's own free decision. The consent row
+// is written only when the user expressly agrees on the ATM consent
+// screen; without it every ATM operation is refused here, on the
+// server, no matter what the client shows.
+async function hasAtmConsent(ctx: Ctx, userId: number): Promise<boolean> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select({ userId: schema.atmConsents.userId })
+    .from(schema.atmConsents)
+    .where(eq(schema.atmConsents.userId, userId));
+  return rows.length > 0;
+}
+
+async function requireAtmConsent(ctx: Ctx, user: UserRow): Promise<void> {
+  if (!(await hasAtmConsent(ctx, user.id))) {
+    throw new Error(
+      "Služby virtuálneho bankomatu Ediechatt používaš dobrovoľne. Najprv na obrazovke bankomatu vyjadri súhlas s podmienkami používania bankomatu (podmienky, bod 18).",
+    );
+  }
+}
+
+// Verifies the ATM PIN for one operation. Throws a Slovak error when
+// no PIN exists yet, while the card is blocked, or when the PIN is
+// wrong (counting the failure; the third wrong entry in a row blocks
+// the card until the IBAN + selfie verification unblocks it). A
+// correct PIN clears the failure counter.
+async function requireAtmPin(
+  ctx: Ctx,
+  user: UserRow,
+  pin: string,
+): Promise<void> {
+  const db = ctx.db<typeof schema>();
+  const row = await getAtmRow(ctx, user.id);
+  if (!row) {
+    throw new Error(
+      "Najprv si vytvor PIN kód bankomatu — bankomat sa nastavuje hneď po registrácii, alebo v sekcii Bankomat.",
+    );
+  }
+  if (row.cardBlocked === 1) {
+    throw new Error(
+      "Tvoja bankomatová karta je zablokovaná po 3 nesprávnych PIN kódoch. Odblokuj ju overením čísla účtu (IBAN) a selfie so svojou skutočnou kartou.",
+    );
+  }
+  const ok = (await hashPassword(pin, row.pinSalt)) === row.pinHash;
+  if (!ok) {
+    const failures = row.failedAttempts + 1;
+    if (failures >= ATM_MAX_PIN_FAILURES) {
+      await db
+        .update(schema.atmAccounts)
+        .set({ failedAttempts: 0, cardBlocked: 1, lockedUntil: null })
+        .where(eq(schema.atmAccounts.userId, user.id));
+      await logSecurityEvent(ctx, {
+        userId: user.id,
+        userName: user.name,
+        kind: "limit_blocked",
+        detail: `Bankomatová karta bola po ${ATM_MAX_PIN_FAILURES} nesprávnych PIN kódoch zablokovaná. Odblokovanie je možné overením IBAN a selfie so skutočnou kartou.`,
+      });
+      throw new Error(
+        `Nesprávny PIN kód. Bankomat kartu po ${ATM_MAX_PIN_FAILURES} nesprávnych pokusoch zablokoval. Odblokuj ju overením čísla účtu (IBAN) a selfie so svojou skutočnou kartou.`,
+      );
+    }
+    await db
+      .update(schema.atmAccounts)
+      .set({ failedAttempts: failures })
+      .where(eq(schema.atmAccounts.userId, user.id));
+    const left = ATM_MAX_PIN_FAILURES - failures;
+    throw new Error(
+      left === 1
+        ? "Nesprávny PIN kód. Ostáva posledný pokus — po ňom bankomat kartu zablokuje."
+        : `Nesprávny PIN kód. Ostávajú ${left} pokusy, potom bankomat kartu zablokuje.`,
+    );
+  }
+  if (row.failedAttempts !== 0 || row.lockedUntil != null) {
+    await db
+      .update(schema.atmAccounts)
+      .set({ failedAttempts: 0, lockedUntil: null })
+      .where(eq(schema.atmAccounts.userId, user.id));
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Shared shapes
 // ---------------------------------------------------------------------------
 
@@ -1723,6 +2684,10 @@ const userShape = z.object({
   needsAdultConfirmation: z.boolean(),
   termsVersion: z.string().nullable(),
   currentTermsVersion: z.string(),
+  // Presence and privacy: whether the user is online right now, and
+  // whether their account is private (only contacts can find them).
+  online: z.boolean(),
+  isPrivate: z.boolean(),
 });
 
 // The 18+ confirmation fields shared by registration and the age gate.
@@ -1758,6 +2723,9 @@ const contactShape = z.object({
   lastMessageAt: z.string().nullable(),
   // True when the signed-in user has blocked this contact.
   blocked: z.boolean(),
+  // Presence of the registered person this contact stands for
+  // (matched by name, like the photo): true while they are online.
+  online: z.boolean(),
 });
 
 // A contact the signed-in user has blocked.
@@ -1780,6 +2748,8 @@ const personShape = z.object({
   name: z.string(),
   color: z.string(),
   photoUrl: z.string().nullable(),
+  // True while this person is online in Edie chatt right now.
+  online: z.boolean(),
   contactId: z.number().nullable(),
   relation: z.enum([
     "none",
@@ -1788,6 +2758,13 @@ const personShape = z.object({
     "friends",
   ]),
   requestId: z.number().nullable(),
+  // The up-to-3 introductory messages written with the pending
+  // request between the two people (mine when I sent the request,
+  // theirs when they sent it to me); empty otherwise.
+  requestMessages: z.array(z.string()),
+  // Profile moderation I set against this person from their profile.
+  blockedByMe: z.boolean(),
+  restrictedByMe: z.boolean(),
 });
 
 // A pending connection request waiting for the signed-in user's answer.
@@ -1797,7 +2774,12 @@ const friendRequestShape = z.object({
   requesterName: z.string(),
   requesterColor: z.string(),
   requesterPhotoUrl: z.string().nullable(),
+  // True while the person who sent the request is online.
+  requesterOnline: z.boolean(),
   createdAt: z.string(),
+  // The up-to-3 introductory messages the requester wrote with
+  // this request, oldest first.
+  messages: z.array(z.string()),
 });
 
 const messageShape = z.object({
@@ -1805,7 +2787,7 @@ const messageShape = z.object({
   sender: z.enum(["me", "contact"]),
   senderUserId: z.number().nullable(),
   senderName: z.string().nullable(),
-  kind: z.enum(["text", "gift"]),
+  kind: z.enum(["text", "gift", "media"]),
   body: z.string(),
   giftId: z.string().nullable(),
   giftName: z.string().nullable(),
@@ -1818,6 +2800,9 @@ const messageShape = z.object({
   mediaType: z.enum(["photo", "video"]).nullable(),
   mediaMime: z.string().nullable(),
   createdAt: z.string(),
+  // Chat photo/video only: when the system deletes it from the chat
+  // (24 hours after sending) — download it before then.
+  mediaExpiresAt: z.string().nullable(),
 });
 
 // An incoming (ringing) 1:1 call addressed to the signed-in user.
@@ -1908,7 +2893,7 @@ const roomMessageShape = z.object({
   id: z.number(),
   senderUserId: z.number().nullable(),
   senderName: z.string().nullable(),
-  kind: z.enum(["text", "gift"]),
+  kind: z.enum(["text", "gift", "media"]),
   body: z.string(),
   giftId: z.string().nullable(),
   giftName: z.string().nullable(),
@@ -1924,13 +2909,17 @@ const hotelRoomShape = z.object({
   number: z.number(),
   status: z.enum(["free", "mine", "invited", "occupied"]),
   endsAt: z.string().nullable(),
+  // People knocking on the door of a room I rent (code entered,
+  // waiting for my "Prijať") — drives the badge that lights up on
+  // my room's square. Always 0 for rooms I do not rent.
+  pendingRequests: z.number(),
 });
 
 const hotelMessageShape = z.object({
   id: z.number(),
   senderUserId: z.number().nullable(),
   senderName: z.string().nullable(),
-  kind: z.enum(["text", "gift"]),
+  kind: z.enum(["text", "gift", "media"]),
   body: z.string(),
   giftId: z.string().nullable(),
   giftName: z.string().nullable(),
@@ -1997,6 +2986,91 @@ const marketplaceResponse = z.object({
 const shopOkResponse = z.object({ ok: z.literal(true) });
 const shopDeliveredResponse = z.object({
   status: z.literal("delivered"),
+});
+
+// The virtual ATM's account view (after the PIN check): the coin
+// balance, its value in EUR and in every currency of Edie chatt's
+// in-app table (the value in the currency of the user's country is
+// derived from the same fixed rates as the Obchod section), the saved
+// bank account the ATM pays out to, the coin packs for Nákup, the
+// cash-out fees, and the Príjem list — gifts and transfers that
+// landed in the ATM — with the all-time received total.
+// One printed ATM statement (výpis) as it lands in the user's
+// private "Ediechatt Bankomat" chat and comes out as paper from the
+// cash-withdrawal slot.
+const atmReceiptShape = z.object({
+  id: z.number(),
+  number: z.string(),
+  kind: z.enum(["buy", "payout", "transfer", "statement"]),
+  title: z.string(),
+  detail: z.string(),
+  coinsDelta: z.number(),
+  eurCents: z.number().nullable(),
+  feeCoins: z.number(),
+  feeEurCents: z.number(),
+  balanceAfterCoins: z.number(),
+  createdAt: z.string(),
+});
+
+const atmAccountResponse = z.object({
+  balanceCoins: z.number(),
+  balanceEurCents: z.number(),
+  values: z.array(
+    z.object({
+      code: z.string(),
+      exponent: z.number(),
+      ratePerEur: z.number(),
+      amountMinor: z.number(),
+    }),
+  ),
+  bank: z
+    .object({
+      holderName: z.string(),
+      bankName: z.string().nullable(),
+      ibanMasked: z.string(),
+      ibanLast4: z.string(),
+    })
+    .nullable(),
+  packs: z.array(
+    z.object({
+      id: z.string(),
+      coins: z.number(),
+      eurCents: z.number(),
+      label: z.string(),
+    }),
+  ),
+  // The six darčekové balíčky offered under Prevod — the only way
+  // to send coins to another person's ATM account.
+  giftPackages: z.array(
+    z.object({
+      id: z.string(),
+      number: z.number(),
+      coins: z.number(),
+      priceCoins: z.number(),
+    }),
+  ),
+  fees: z.object({
+    payoutTransferFeeEurCents: z.number(),
+    payoutSmsFeeEurCents: z.number(),
+    payoutFeeEurCents: z.number(),
+    payoutSmsText: z.string(),
+    minPayoutCoins: z.number(),
+    // The founder's flat fee for the printed statement issued after
+    // every ATM transaction (0.10 EUR = 10 coins).
+    receiptFeeEurCents: z.number(),
+    receiptFeeCoins: z.number(),
+    statementFeeCoins: z.number(),
+  }),
+  income: z.array(
+    z.object({
+      id: z.number(),
+      kind: z.enum(["gift_received", "transfer_received"]),
+      label: z.string(),
+      coinsDelta: z.number(),
+      createdAt: z.string(),
+    }),
+  ),
+  incomeTotalCoins: z.number(),
 });
 
 // ---------------------------------------------------------------------------
@@ -2298,9 +3372,22 @@ export const Actions = {
     response: z.object({ ok: z.literal(true) }),
     async handler(ctx, args): Promise<{ ok: true }> {
       const db = ctx.db<typeof schema>();
+      const sessions = await db
+        .select()
+        .from(schema.sessions)
+        .where(eq(schema.sessions.token, args.token));
       await db
         .delete(schema.sessions)
         .where(eq(schema.sessions.token, args.token));
+      // Signing out means offline at once — clear the presence stamp
+      // instead of letting it go stale over the next two minutes.
+      const session = sessions[0];
+      if (session) {
+        await db
+          .update(schema.users)
+          .set({ lastSeenAt: null })
+          .where(eq(schema.users.id, session.userId));
+      }
       ctx.invalidateQueries();
       return { ok: true };
     },
@@ -2324,6 +3411,22 @@ export const Actions = {
       const row = rows[0];
       if (!row || row.expiresAt.getTime() <= Date.now()) {
         return { user: null };
+      }
+      // Same presence heartbeat as requireUser, so even a screen that
+      // only reloads the profile keeps its user shown as online.
+      const now = Date.now();
+      if (
+        !row.user.lastSeenAt ||
+        now - row.user.lastSeenAt.getTime() > PRESENCE_TOUCH_MS
+      ) {
+        const seen = new Date(now);
+        await db
+          .update(schema.users)
+          .set({ lastSeenAt: seen })
+          .where(eq(schema.users.id, row.user.id));
+        return {
+          user: await publicUser(ctx, { ...row.user, lastSeenAt: seen }),
+        };
       }
       return { user: await publicUser(ctx, row.user) };
     },
@@ -2395,6 +3498,27 @@ export const Actions = {
     },
   }),
 
+  setAccountPrivacy: defineAction({
+    description:
+      "Switches the signed-in user's account between public and private. A public account can be found by everyone in the name search and the people list; a private account is visible there only to people already connected to the user (contacts and standing requests), and strangers cannot send it a connection request.",
+    request: z.object({
+      token: tokenField,
+      isPrivate: z.boolean(),
+    }),
+    response: z.object({ user: userShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const value = args.isPrivate ? 1 : 0;
+      await db
+        .update(schema.users)
+        .set({ isPrivate: value })
+        .where(eq(schema.users.id, me.id));
+      ctx.invalidateQueries();
+      return { user: await publicUser(ctx, { ...me, isPrivate: value }) };
+    },
+  }),
+
   listContacts: defineAction({
     description:
       "Lists all contacts with the latest message preview in each conversation, most recently active first.",
@@ -2411,19 +3535,48 @@ export const Actions = {
       const blockedIds = new Set(myBlocks.map((b) => b.contactId));
       const allUsers = await db.select().from(schema.users);
       const photosByName = await photoUrlsByName(ctx, allUsers);
+      // Presence of the registered person behind each contact,
+      // matched by folded name exactly like the profile photo.
+      const userByName = new Map<string, UserRow>();
+      for (const u of allUsers) {
+        const key = foldName(u.name);
+        if (!userByName.has(key)) userByName.set(key, u);
+      }
+      const hiddenChat = await hiddenMessageIds(ctx, "chat", me.id);
+      const removedRows = await db
+        .select()
+        .from(schema.profileModeration)
+        .where(
+          and(
+            eq(schema.profileModeration.userId, me.id),
+            eq(schema.profileModeration.kind, "remove"),
+          ),
+        );
+      const removedUserIds = new Set(removedRows.map((r) => r.targetUserId));
       const result: z.infer<typeof contactShape>[] = [];
       for (const c of contacts) {
+        // The contact standing for me is not a chat partner — never
+        // list myself in my own chat list (or call picker).
+        if (foldName(c.name) === foldName(me.name)) continue;
+        // A profile I removed (odstrániť profil) leaves my chat list.
+        const contactUser = userByName.get(foldName(c.name));
+        if (contactUser && removedUserIds.has(contactUser.id)) continue;
         // The preview is the newest message of the whole pair
         // conversation (see conversationContactIds), so a reply the
-        // other person wrote under my contact also shows here.
+        // other person wrote under my contact also shows here — but
+        // only THAT person's rows, never a third person's reply that
+        // also landed under my contact.
         const contactIds = await conversationContactIds(ctx, me, c);
+        const belongsHere = await conversationMessageFilter(ctx, me, c);
         const msgs = await db
           .select()
           .from(schema.messages)
           .where(inArray(schema.messages.contactId, contactIds))
           .orderBy(desc(schema.messages.id))
-          .limit(1);
-        const last = msgs[0];
+          .limit(100);
+        const last = msgs.find(
+          (m) => belongsHere(m) && !hiddenChat.has(m.id),
+        );
         result.push({
           id: c.id,
           name: c.name,
@@ -2432,10 +3585,18 @@ export const Actions = {
           lastMessage: last
             ? last.kind === "gift"
               ? `Darček: ${last.giftName ?? ""}`
-              : last.body
+              : last.kind === "media"
+                ? last.mediaType === "video"
+                  ? "Video"
+                  : "Fotka"
+                : last.body
             : null,
           lastMessageAt: last ? last.createdAt.toISOString() : null,
           blocked: blockedIds.has(c.id),
+          online: (() => {
+            const cu = userByName.get(foldName(c.name));
+            return cu ? isOnline(cu) : false;
+          })(),
         });
       }
       result.sort((a, b) => {
@@ -2464,7 +3625,18 @@ export const Actions = {
       const matched = allUsers
         .filter((u) => u.id !== me.id && foldName(u.name).includes(needle))
         .slice(0, 20);
-      return { people: await peopleWithRelations(ctx, me, matched) };
+      const people = await peopleWithRelations(ctx, me, matched);
+      // Private accounts are invisible to strangers: only people who
+      // are already connected to them (or have a request standing
+      // either way) can find them here.
+      const privateById = new Map(
+        allUsers.map((u) => [u.id, u.isPrivate === 1]),
+      );
+      return {
+        people: people.filter(
+          (p) => !privateById.get(p.id) || p.relation !== "none",
+        ),
+      };
     },
   }),
 
@@ -2481,7 +3653,17 @@ export const Actions = {
         .filter((u) => u.id !== me.id)
         .sort((a, b) => a.name.localeCompare(b.name, "sk"))
         .slice(0, 50);
-      return { people: await peopleWithRelations(ctx, me, others) };
+      const people = await peopleWithRelations(ctx, me, others);
+      // Private accounts show only to people already connected to
+      // them — the same rule as the name search.
+      const privateById = new Map(
+        allUsers.map((u) => [u.id, u.isPrivate === 1]),
+      );
+      return {
+        people: people.filter(
+          (p) => !privateById.get(p.id) || p.relation !== "none",
+        ),
+      };
     },
   }),
 
@@ -2514,6 +3696,28 @@ export const Actions = {
         .where(eq(schema.users.id, args.userId));
       const target = targetRows[0];
       if (!target) throw new Error("Človek sa nenašiel.");
+      const theirModeration = await moderationKinds(ctx, target.id, me.id);
+      if (theirModeration.has("block") || theirModeration.has("restrict")) {
+        throw new Error("Používateľ nie je dostupný.");
+      }
+      const myModeration = await moderationKinds(ctx, me.id, target.id);
+      if (myModeration.has("block")) {
+        throw new Error(
+          "Túto osobu máš zablokovanú. Najprv ju odblokuj na jej profile.",
+        );
+      }
+      // Asking again after removing the profile brings it back.
+      if (myModeration.has("remove")) {
+        await db
+          .delete(schema.profileModeration)
+          .where(
+            and(
+              eq(schema.profileModeration.userId, me.id),
+              eq(schema.profileModeration.targetUserId, target.id),
+              eq(schema.profileModeration.kind, "remove"),
+            ),
+          );
+      }
       const between = await db
         .select()
         .from(schema.friendRequests)
@@ -2529,12 +3733,14 @@ export const Actions = {
             ),
           ),
         );
-      // Already connected — make sure both sides have the contact
-      // standing for the other person and say so.
-      const existingContact = await findContactForUser(ctx, target);
-      if (between.some((r) => r.status === "accepted") || existingContact) {
-        const contact =
-          existingContact ?? (await findOrCreateContactForUser(ctx, target));
+      // Already connected (a request between the two of us was
+      // accepted) — make sure both sides have the contact standing
+      // for the other person and say so. A shared contact standing
+      // for the target alone never counts: it may exist because
+      // somebody ELSE connected with them, and treating it as my
+      // connection bypassed both the request and private accounts.
+      if (between.some((r) => r.status === "accepted")) {
+        const contact = await findOrCreateContactForUser(ctx, target);
         await findOrCreateContactForUser(ctx, me);
         return { status: "friends", contactId: contact.id };
       }
@@ -2556,9 +3762,23 @@ export const Actions = {
           .set({ status: "accepted", respondedAt: new Date() })
           .where(eq(schema.friendRequests.id, theirPending.id));
         const contact = await findOrCreateContactForUser(ctx, target);
-        await findOrCreateContactForUser(ctx, me);
+        const myContact = await findOrCreateContactForUser(ctx, me);
+        // Intro messages sit under the addressee's contact, exactly
+        // like a normal message the requester sent into that chat,
+        // so both sides see them in the merged conversation.
+        await settleRequestMessages(ctx, theirPending, myContact.id);
         ctx.invalidateQueries();
         return { status: "friends", contactId: contact.id };
+      }
+      // A private account cannot be approached by a stranger: every
+      // pre-existing relationship between the two returned above, so
+      // reaching this point means there is none — refuse the new
+      // request. (The private user can still send requests out, and
+      // their contacts are unaffected.)
+      if (target.isPrivate === 1) {
+        throw new Error(
+          "Tento účet je súkromný — vidia ho len jeho kontakty.",
+        );
       }
       await db.insert(schema.friendRequests).values({
         requesterUserId: me.id,
@@ -2592,7 +3812,26 @@ export const Actions = {
         .orderBy(desc(schema.friendRequests.id));
       const allUsers = await db.select().from(schema.users);
       const colorById = new Map(allUsers.map((u) => [u.id, u.color]));
+      const userById = new Map(allUsers.map((u) => [u.id, u]));
       const photos = await photoUrlsByUserId(ctx, allUsers);
+      const introByRequest = new Map<number, string[]>();
+      if (rows.length > 0) {
+        const introRows = await db
+          .select()
+          .from(schema.friendRequestMessages)
+          .where(
+            inArray(
+              schema.friendRequestMessages.requestId,
+              rows.map((r) => r.id),
+            ),
+          )
+          .orderBy(asc(schema.friendRequestMessages.id));
+        for (const row of introRows) {
+          const list = introByRequest.get(row.requestId) ?? [];
+          list.push(row.body);
+          introByRequest.set(row.requestId, list);
+        }
+      }
       return {
         requests: rows.map((r) => ({
           id: r.id,
@@ -2600,7 +3839,12 @@ export const Actions = {
           requesterName: r.requesterName,
           requesterColor: colorById.get(r.requesterUserId) ?? "blue",
           requesterPhotoUrl: photos.get(r.requesterUserId) ?? null,
+          requesterOnline: (() => {
+            const ru = userById.get(r.requesterUserId);
+            return ru ? isOnline(ru) : false;
+          })(),
           createdAt: r.createdAt.toISOString(),
+          messages: introByRequest.get(r.id) ?? [],
         })),
       };
     },
@@ -2676,11 +3920,232 @@ export const Actions = {
           // them by name right away too: in this app a person is
           // reached through the contact named after them.
           contact = await findOrCreateContactForUser(ctx, requester);
-          await findOrCreateContactForUser(ctx, me);
+          const myContact = await findOrCreateContactForUser(ctx, me);
+          // The 3 introductory messages land in the new chat, under
+          // my contact like a normal message sent to me.
+          await settleRequestMessages(ctx, req, myContact.id);
         }
+      } else {
+        // Declined: the introductory messages are erased.
+        await settleRequestMessages(ctx, req, null);
       }
       ctx.invalidateQueries();
       return { ok: true, contact };
+    },
+  }),
+
+  sendRequestMessage: defineAction({
+    description:
+      "Writes one introductory message together with the signed-in user's pending connection request to another registered user. At most 3 such messages may be written before the other person accepts; they read them with the request, and on acceptance the messages move into the new chat. After acceptance the two are saved as friends/contacts and write normally in the chat instead.",
+    request: z.object({
+      token: tokenField,
+      userId: z.number().int().positive(),
+      body: z.string().trim().min(1).max(2000),
+    }),
+    response: z.object({
+      ok: z.literal(true),
+      sent: z.number(),
+      remaining: z.number(),
+    }),
+    async handler(
+      ctx,
+      args,
+    ): Promise<{ ok: true; sent: number; remaining: number }> {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.friendRequests)
+        .where(
+          and(
+            eq(schema.friendRequests.requesterUserId, me.id),
+            eq(schema.friendRequests.addresseeUserId, args.userId),
+            eq(schema.friendRequests.status, "pending"),
+          ),
+        );
+      const req = rows[0];
+      if (!req) {
+        throw new Error(
+          "Najprv pošli žiadosť tlačidlom Poslať žiadosť, potom môžeš napísať správu.",
+        );
+      }
+      const theirModeration = await moderationKinds(ctx, args.userId, me.id);
+      if (theirModeration.has("block") || theirModeration.has("restrict")) {
+        throw new Error("Používateľ nie je dostupný.");
+      }
+      const existing = await db
+        .select()
+        .from(schema.friendRequestMessages)
+        .where(eq(schema.friendRequestMessages.requestId, req.id));
+      if (existing.length >= REQUEST_MESSAGE_LIMIT) {
+        throw new Error(
+          "Už si napísal 3 správy. Ďalšie budeš môcť písať, keď osoba žiadosť prijme.",
+        );
+      }
+      await db.insert(schema.friendRequestMessages).values({
+        requestId: req.id,
+        senderUserId: me.id,
+        body: args.body,
+      });
+      ctx.invalidateQueries();
+      const sent = existing.length + 1;
+      return { ok: true, sent, remaining: REQUEST_MESSAGE_LIMIT - sent };
+    },
+  }),
+
+  moderateProfile: defineAction({
+    description:
+      "Profile moderation from another person's profile panel: block (zablokovať) stops them writing, calling, gifting and sending requests to me and ends any friendship/request between us; restrict (obmedziť) stops them writing, calling, gifting and sending requests while the profile stays visible; remove (odstrániť profil) takes the person out of my friends and chat list without deleting their account. unblock/unrestrict undo block/restrict.",
+    request: z.object({
+      token: tokenField,
+      userId: z.number().int().positive(),
+      action: z.enum(["block", "unblock", "restrict", "unrestrict", "remove"]),
+    }),
+    response: z.object({
+      ok: z.literal(true),
+      blocked: z.boolean(),
+      restricted: z.boolean(),
+    }),
+    async handler(
+      ctx,
+      args,
+    ): Promise<{ ok: true; blocked: boolean; restricted: boolean }> {
+      const me = await requireUser(ctx, args.token);
+      if (args.userId === me.id) {
+        throw new Error("Vlastný profil sa takto upraviť nedá.");
+      }
+      const db = ctx.db<typeof schema>();
+      const targetRows = await db
+        .select()
+        .from(schema.users)
+        .where(eq(schema.users.id, args.userId));
+      const target = targetRows[0];
+      if (!target) throw new Error("Človek sa nenašiel.");
+      const setKind = async (kind: ModerationKind, on: boolean) => {
+        if (on) {
+          const kinds = await moderationKinds(ctx, me.id, target.id);
+          if (!kinds.has(kind)) {
+            await db.insert(schema.profileModeration).values({
+              userId: me.id,
+              targetUserId: target.id,
+              kind,
+            });
+          }
+        } else {
+          await db
+            .delete(schema.profileModeration)
+            .where(
+              and(
+                eq(schema.profileModeration.userId, me.id),
+                eq(schema.profileModeration.targetUserId, target.id),
+                eq(schema.profileModeration.kind, kind),
+              ),
+            );
+        }
+      };
+      const endRelationship = async () => {
+        const between = await db
+          .select()
+          .from(schema.friendRequests)
+          .where(
+            or(
+              and(
+                eq(schema.friendRequests.requesterUserId, me.id),
+                eq(schema.friendRequests.addresseeUserId, target.id),
+              ),
+              and(
+                eq(schema.friendRequests.requesterUserId, target.id),
+                eq(schema.friendRequests.addresseeUserId, me.id),
+              ),
+            ),
+          );
+        for (const r of between) {
+          await settleRequestMessages(ctx, r, null);
+          await db
+            .delete(schema.friendRequests)
+            .where(eq(schema.friendRequests.id, r.id));
+        }
+      };
+      if (args.action === "block") {
+        await setKind("block", true);
+        await endRelationship();
+        // Also the classic contact block, so every existing check
+        // (chat, gifts, calls) stops them right away.
+        const contact = await findContactForUser(ctx, target);
+        if (contact && !(await isBlocked(ctx, me.id, contact.id))) {
+          await db.insert(schema.blocks).values({
+            userId: me.id,
+            contactId: contact.id,
+          });
+        }
+      } else if (args.action === "unblock") {
+        await setKind("block", false);
+        const contact = await findContactForUser(ctx, target);
+        if (contact) {
+          await db
+            .delete(schema.blocks)
+            .where(
+              and(
+                eq(schema.blocks.userId, me.id),
+                eq(schema.blocks.contactId, contact.id),
+              ),
+            );
+        }
+      } else if (args.action === "restrict") {
+        await setKind("restrict", true);
+      } else if (args.action === "unrestrict") {
+        await setKind("restrict", false);
+      } else {
+        await setKind("remove", true);
+        await endRelationship();
+      }
+      const kinds = await moderationKinds(ctx, me.id, target.id);
+      ctx.invalidateQueries();
+      return {
+        ok: true,
+        blocked: kinds.has("block"),
+        restricted: kinds.has("restrict"),
+      };
+    },
+  }),
+
+  reportUser: defineAction({
+    description:
+      "Reports another registered user's profile (nahlásiť) for breaking the community rules, with a reason and an optional note; the report is stored for the app owner to review.",
+    request: z.object({
+      token: tokenField,
+      userId: z.number().int().positive(),
+      reason: z.enum(["spam", "harassment", "scam", "inappropriate", "other"]),
+      details: z.string().trim().max(500).optional(),
+    }),
+    response: z.object({ ok: z.literal(true), reportId: z.number() }),
+    async handler(ctx, args): Promise<{ ok: true; reportId: number }> {
+      const me = await requireUser(ctx, args.token);
+      if (args.userId === me.id) {
+        throw new Error("Vlastný profil nahlásiť nemôžeš.");
+      }
+      const db = ctx.db<typeof schema>();
+      const targetRows = await db
+        .select()
+        .from(schema.users)
+        .where(eq(schema.users.id, args.userId));
+      const target = targetRows[0];
+      if (!target) throw new Error("Človek sa nenašiel.");
+      const inserted = await db
+        .insert(schema.userReports)
+        .values({
+          reporterUserId: me.id,
+          reporterName: me.name,
+          targetUserId: target.id,
+          targetName: target.name,
+          reason: args.reason,
+          details: args.details ? args.details : null,
+        })
+        .returning({ id: schema.userReports.id });
+      const row = inserted[0];
+      if (!row) throw new Error("Nahlásenie sa nepodarilo odoslať.");
+      ctx.invalidateQueries();
+      return { ok: true, reportId: row.id };
     },
   }),
 
@@ -2704,33 +4169,40 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const existing = await db.select().from(schema.contacts);
       const key = foldName(args.name);
-      const dupe = existing.find((c) => foldName(c.name) === key);
-      if (dupe) {
-        const dupeUser = (await db.select().from(schema.users)).find(
-          (u) => foldName(u.name) === key,
-        );
-        return {
-          contact: {
-            id: dupe.id,
-            name: dupe.name,
-            color: dupe.color,
-            photoUrl: dupeUser
-              ? await photoUrlForKey(ctx, dupeUser.photoBlobKey)
-              : null,
-          },
-        };
+      if (key === foldName(me.name)) {
+        throw new Error("Sám seba si ako kontakt pridať nemôžeš.");
       }
       // A registered person joins through a request they accept, not by
       // being added directly — otherwise anyone could open a chat with
-      // anybody without them agreeing.
+      // anybody without them agreeing. This check comes FIRST: when a
+      // shared contact for them already exists (somebody else
+      // connected with them), returning it here handed the chat to
+      // any stranger without a request. Only an accepted request
+      // between the two of us makes the existing contact mine to open.
       const allUsers = await db.select().from(schema.users);
       const registered = allUsers.find(
         (u) => u.id !== me.id && foldName(u.name) === key,
       );
       if (registered) {
-        throw new Error(
-          `${registered.name} je v Edie chatt — pošli mu žiadosť tlačidlom „Poslať žiadosť" a keď ju prijme, môžete si písať, volať a posielať darčeky.`,
-        );
+        const relations = await loadRelations(ctx, me);
+        if (relations.get(registered.id)?.relation !== "friends") {
+          throw new Error(
+            `${registered.name} je v Edie chatt — pošli mu žiadosť tlačidlom „Poslať žiadosť" a keď ju prijme, môžete si písať, volať a posielať darčeky.`,
+          );
+        }
+      }
+      const dupe = existing.find((c) => foldName(c.name) === key);
+      if (dupe) {
+        return {
+          contact: {
+            id: dupe.id,
+            name: dupe.name,
+            color: dupe.color,
+            photoUrl: registered
+              ? await photoUrlForKey(ctx, registered.photoBlobKey)
+              : null,
+          },
+        };
       }
       const color =
         AVATAR_COLORS[existing.length % AVATAR_COLORS.length] ?? "blue";
@@ -2758,21 +4230,123 @@ export const Actions = {
     }),
     response: z.object({ ok: z.literal(true) }),
     async handler(ctx, args): Promise<{ ok: true }> {
-      await requireUser(ctx, args.token);
+      const me = await requireUser(ctx, args.token);
       const db = ctx.db<typeof schema>();
-      await requireContact(ctx, args.contactId);
-      await db
-        .delete(schema.messages)
-        .where(eq(schema.messages.contactId, args.contactId));
-      await db
-        .delete(schema.calls)
-        .where(eq(schema.calls.contactId, args.contactId));
-      await db
-        .delete(schema.blocks)
-        .where(eq(schema.blocks.contactId, args.contactId));
-      await db
-        .delete(schema.contacts)
-        .where(eq(schema.contacts.id, args.contactId));
+      const contact = await requireContact(ctx, args.contactId);
+      // Everything that points at this contact must go with it, or
+      // the final contact delete breaks on a foreign key — that is
+      // exactly what used to happen with anyone the user had ever
+      // called: the messages were already deleted, the contact
+      // stayed, and the app showed "Something went wrong". Call
+      // sessions point at the contact from BOTH sides (the dialed
+      // contact and the caller's own contact), and their signals,
+      // invites, participants and group signals point at the
+      // session, so those children go first. Reports point at the
+      // contact too. Payment records (transactions, the founder's
+      // commissions, coin balances) carry no such link and stay,
+      // exactly as when a single gift message is deleted.
+      const other = await findUserForContact(ctx, contact, me.id);
+      const mine = other ? await findContactForUser(ctx, me) : null;
+      // The whole conversation: the rows under this contact plus
+      // the other person's replies, which live under MY contact
+      // (see conversationContactIds) — leaving those behind would
+      // resurrect half the chat if the person were added again.
+      const messageRows = await db
+        .select({ id: schema.messages.id })
+        .from(schema.messages)
+        .where(
+          other && mine && mine.id !== contact.id
+            ? or(
+                eq(schema.messages.contactId, contact.id),
+                and(
+                  eq(schema.messages.contactId, mine.id),
+                  eq(schema.messages.senderUserId, other.id),
+                ),
+              )
+            : eq(schema.messages.contactId, contact.id),
+        );
+      const messageIds = messageRows.map((r) => r.id);
+      const sessionRows = await db
+        .select({ id: schema.callSessions.id })
+        .from(schema.callSessions)
+        .where(
+          or(
+            eq(schema.callSessions.contactId, contact.id),
+            eq(schema.callSessions.callerContactId, contact.id),
+          ),
+        );
+      const sessionIds = sessionRows.map((r) => r.id);
+      // One batch: either the contact and everything tied to it
+      // disappears together, or nothing does — never again the
+      // half-deleted state (messages gone, contact still listed).
+      const statements: BatchItem<"sqlite">[] = [];
+      if (sessionIds.length > 0) {
+        statements.push(
+          db
+            .delete(schema.callSignals)
+            .where(inArray(schema.callSignals.sessionId, sessionIds)),
+          db
+            .delete(schema.callInvites)
+            .where(inArray(schema.callInvites.sessionId, sessionIds)),
+          db
+            .delete(schema.callParticipants)
+            .where(inArray(schema.callParticipants.sessionId, sessionIds)),
+          db
+            .delete(schema.callGroupSignals)
+            .where(inArray(schema.callGroupSignals.sessionId, sessionIds)),
+          db
+            .delete(schema.callSessions)
+            .where(inArray(schema.callSessions.id, sessionIds)),
+        );
+      }
+      if (messageIds.length > 0) {
+        statements.push(
+          db
+            .delete(schema.messageHidden)
+            .where(
+              and(
+                eq(schema.messageHidden.scope, "chat"),
+                inArray(schema.messageHidden.messageId, messageIds),
+              ),
+            ),
+          db
+            .delete(schema.messages)
+            .where(inArray(schema.messages.id, messageIds)),
+        );
+      }
+      statements.push(
+        db
+          .delete(schema.calls)
+          .where(eq(schema.calls.contactId, contact.id)),
+        db
+          .delete(schema.blocks)
+          .where(eq(schema.blocks.contactId, contact.id)),
+        db
+          .delete(schema.reports)
+          .where(eq(schema.reports.contactId, contact.id)),
+        // A paid own-media gift keeps its purchase record; only the
+        // pointer at the deleted contact is cleared.
+        db
+          .update(schema.mediaGiftPurchases)
+          .set({ sentContactId: null })
+          .where(eq(schema.mediaGiftPurchases.sentContactId, contact.id)),
+        db
+          .delete(schema.contacts)
+          .where(eq(schema.contacts.id, contact.id)),
+      );
+      const [first, ...rest] = statements;
+      if (!first) {
+        throw new Error(
+          "Kontakt sa nepodarilo odstrániť. Skús to prosím znova.",
+        );
+      }
+      try {
+        await db.batch([first, ...rest]);
+      } catch {
+        throw new Error(
+          "Kontakt sa nepodarilo odstrániť. Skús to prosím znova.",
+        );
+      }
       ctx.invalidateQueries();
       return { ok: true };
     },
@@ -2925,16 +4499,24 @@ export const Actions = {
       const me = await requireUser(ctx, args.token);
       const db = ctx.db<typeof schema>();
       const contact = await requireContact(ctx, args.contactId);
+      // Photos/videos older than 24 hours leave the chat by
+      // themselves before the list is read.
+      await purgeExpiredChatMedia(ctx);
       // Merge the pair's two threads (see conversationContactIds):
       // my messages to this person sit under their contact, their
       // replies to me under mine — both belong to one conversation.
       const contactIds = await conversationContactIds(ctx, me, contact);
-      const rows = await db
+      const belongsHere = await conversationMessageFilter(ctx, me, contact);
+      const fetched = await db
         .select()
         .from(schema.messages)
         .where(inArray(schema.messages.contactId, contactIds))
         .orderBy(desc(schema.messages.id))
-        .limit(args.limit);
+        .limit(1000);
+      const hidden = await hiddenMessageIds(ctx, "chat", me.id);
+      const rows = fetched
+        .filter((m) => belongsHere(m) && !hidden.has(m.id))
+        .slice(0, args.limit);
       rows.reverse();
       const messages = await Promise.all(
         rows.map(async (m) => ({
@@ -2962,6 +4544,10 @@ export const Actions = {
           mediaType: m.mediaType ?? null,
           mediaMime: m.mediaMime ?? null,
           createdAt: m.createdAt.toISOString(),
+          mediaExpiresAt:
+            m.kind === "media"
+              ? new Date(m.createdAt.getTime() + CHAT_MEDIA_TTL_MS).toISOString()
+              : null,
         })),
       );
       return { messages };
@@ -2980,8 +4566,9 @@ export const Actions = {
     async handler(ctx, args) {
       const user = await requireUser(ctx, args.token);
       const db = ctx.db<typeof schema>();
-      await requireContact(ctx, args.contactId);
+      const contact = await requireContact(ctx, args.contactId);
       await requireNotBlocked(ctx, user.id, args.contactId);
+      await requireNotBlockedByRecipient(ctx, user, contact);
       // Anti-spam protection: one account can send at most
       // MESSAGE_RATE_LIMIT messages per minute across all chats.
       const recentMessages = await db
@@ -3016,6 +4603,236 @@ export const Actions = {
       if (!row) throw new Error("Správu sa nepodarilo odoslať.");
       ctx.invalidateQueries();
       return { id: row.id };
+    },
+  }),
+
+  sendChatMedia: defineAction({
+    description:
+      "Sends a photo or video from the signed-in user's own phone gallery into a 1:1 chat. The other person can download it into their own gallery for 24 hours; after 24 hours the system deletes the photo/video from the chat automatically.",
+    request: z.object({
+      token: tokenField,
+      contactId: z.number().int().positive(),
+      mediaType: z.enum(["photo", "video"]),
+      mimeType: z.string().trim().min(1).max(80),
+      dataBase64: z.string().min(1).max(24_000_000),
+    }),
+    response: z.object({ id: z.number(), mediaExpiresAt: z.string() }),
+    async handler(ctx, args) {
+      const user = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const contact = await requireContact(ctx, args.contactId);
+      await requireNotBlocked(ctx, user.id, args.contactId);
+      await requireNotBlockedByRecipient(ctx, user, contact);
+      const isVideo = args.mediaType === "video";
+      const allowedMimes: readonly string[] = isVideo
+        ? MEDIA_VIDEO_MIMES
+        : MEDIA_PHOTO_MIMES;
+      if (!allowedMimes.includes(args.mimeType)) {
+        throw new Error(
+          isVideo
+            ? "Toto video sa nepodarilo prečítať. Skús video vo formáte MP4, WebM alebo MOV."
+            : "Túto fotku sa nepodarilo prečítať. Skús fotku vo formáte JPG, PNG alebo WebP.",
+        );
+      }
+      let bytes: Uint8Array;
+      try {
+        bytes = base64ToBytes(args.dataBase64);
+      } catch {
+        throw new Error(
+          isVideo
+            ? "Video sa nepodarilo prečítať. Skús iné video."
+            : "Fotku sa nepodarilo prečítať. Skús iný obrázok.",
+        );
+      }
+      const maxBytes = isVideo ? MEDIA_VIDEO_MAX_BYTES : MEDIA_PHOTO_MAX_BYTES;
+      if (bytes.length === 0 || bytes.length > maxBytes) {
+        throw new Error(
+          isVideo
+            ? "Video je príliš veľké. Vyber video do 15 MB."
+            : "Fotka je príliš veľká. Vyber fotku do 4 MB.",
+        );
+      }
+      const key = `chat-media/user-${user.id}-${Date.now()}-${randomHex(4)}`;
+      await ctx.blobs.put(key, bytes, { contentType: args.mimeType });
+      const inserted = await db
+        .insert(schema.messages)
+        .values({
+          contactId: args.contactId,
+          sender: "me",
+          senderUserId: user.id,
+          senderName: user.name,
+          kind: "media",
+          body: "",
+          mediaBlobKey: key,
+          mediaType: args.mediaType,
+          mediaMime: args.mimeType,
+        })
+        .returning({ id: schema.messages.id, createdAt: schema.messages.createdAt });
+      const row = inserted[0];
+      if (!row) throw new Error("Fotku/video sa nepodarilo odoslať.");
+      ctx.invalidateQueries();
+      return {
+        id: row.id,
+        mediaExpiresAt: new Date(
+          row.createdAt.getTime() + CHAT_MEDIA_TTL_MS,
+        ).toISOString(),
+      };
+    },
+  }),
+
+  purgeExpiredChatMedia: defineAction({
+    description:
+      "Scheduled hourly: deletes every chat photo/video older than 24 hours from the chats, bytes included, so media nobody downloaded in time disappears by itself.",
+    request: z.object({}),
+    response: z.object({ ok: z.literal(true), removed: z.number() }),
+    async handler(ctx): Promise<{ ok: true; removed: number }> {
+      const removed = await purgeExpiredChatMedia(ctx);
+      if (removed > 0) ctx.invalidateQueries();
+      return { ok: true, removed };
+    },
+  }),
+
+  deleteMessage: defineAction({
+    description:
+      "Deletes a message, photo/video or banknote gift card from a 1:1 chat and moves it into the signed-in user's trash bin (kôš), which empties itself 24 hours after each deletion: the sender's own message is removed for both sides, somebody else's message is removed only from the signed-in user's own view. Gift payment records and coin balances are never touched.",
+    request: z.object({
+      token: tokenField,
+      messageId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const user = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.messages)
+        .where(eq(schema.messages.id, args.messageId))
+        .limit(1);
+      const row = rows[0];
+      if (!row) throw new Error("Správa sa nenašla.");
+      // Own message (a legacy pre-account row written as "me" counts
+      // as own too — before, those rows showed the trash button but
+      // the server refused them, so deleting looked broken):
+      // remove it for both sides. Text, own photo/video and the
+      // banknote gift card alike; the gift's payment records live
+      // in transactions/commissions and stay untouched.
+      const mine =
+        row.senderUserId === user.id ||
+        (row.senderUserId == null && row.sender === "me");
+      // Whatever is deleted lands in the deleter's trash bin first
+      // and is purged for good 24 hours later.
+      await moveMessageToTrash(ctx, user.id, row);
+      if (!mine) {
+        // Somebody else's message/photo/banknote: delete it only
+        // from my own view; the other person keeps seeing it.
+        await hideMessageForUser(ctx, "chat", row.id, user.id);
+        ctx.invalidateQueries();
+        return { ok: true };
+      }
+      await db
+        .delete(schema.messages)
+        .where(eq(schema.messages.id, args.messageId));
+      await clearHiddenMarks(ctx, "chat", row.id);
+      // The photo bytes stay while the item sits in the trash bin;
+      // the 24-hour purge deletes them with the trash row.
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  listTrash: defineAction({
+    description:
+      "Lists the signed-in user's trash bin (kôš): the messages, photos/videos and gift cards they deleted from 1:1 chats, newest first. Items older than 24 hours are purged before the list is read — the bin empties itself every 24 hours — and each item carries the moment it will be purged.",
+    request: z.object({ token: tokenField }),
+    response: z.object({
+      items: z.array(
+        z.object({
+          id: z.number(),
+          contactName: z.string().nullable(),
+          senderName: z.string().nullable(),
+          kind: z.enum(["text", "gift", "media"]),
+          body: z.string(),
+          giftName: z.string().nullable(),
+          mediaUrl: z.string().nullable(),
+          mediaType: z.enum(["photo", "video"]).nullable(),
+          deletedAt: z.string(),
+          expiresAt: z.string(),
+        }),
+      ),
+    }),
+    async handler(ctx, args) {
+      const user = await requireUser(ctx, args.token);
+      await purgeExpiredTrash(ctx, user.id);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.messageTrash)
+        .where(eq(schema.messageTrash.userId, user.id))
+        .orderBy(desc(schema.messageTrash.id))
+        .limit(200);
+      const items = await Promise.all(
+        rows.map(async (r) => ({
+          id: r.id,
+          contactName: r.contactName,
+          senderName: r.senderName,
+          kind: r.kind,
+          body: r.body,
+          giftName: r.giftName,
+          mediaUrl: await photoUrlForKey(ctx, r.mediaBlobKey),
+          mediaType: r.mediaType ?? null,
+          deletedAt: r.deletedAt.toISOString(),
+          expiresAt: r.expiresAt.toISOString(),
+        })),
+      );
+      return { items };
+    },
+  }),
+
+  emptyTrash: defineAction({
+    description:
+      "Empties the signed-in user's trash bin (kôš) right away instead of waiting for the automatic 24-hour purge: every deleted message, photo/video and gift card in the bin is erased for good, with its photo bytes when the original message is gone.",
+    request: z.object({ token: tokenField }),
+    response: z.object({ ok: z.literal(true), removed: z.number() }),
+    async handler(ctx, args): Promise<{ ok: true; removed: number }> {
+      const user = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.messageTrash)
+        .where(eq(schema.messageTrash.userId, user.id));
+      for (const item of rows) {
+        if (item.mediaBlobKey) {
+          const original = await db
+            .select({ id: schema.messages.id })
+            .from(schema.messages)
+            .where(eq(schema.messages.id, item.messageId))
+            .limit(1);
+          if (original.length === 0) {
+            try {
+              await ctx.blobs.delete(item.mediaBlobKey);
+            } catch {
+              // Bytes already gone — the trash row still goes.
+            }
+          }
+        }
+      }
+      await db
+        .delete(schema.messageTrash)
+        .where(eq(schema.messageTrash.userId, user.id));
+      ctx.invalidateQueries();
+      return { ok: true, removed: rows.length };
+    },
+  }),
+
+  purgeExpiredTrash: defineAction({
+    description:
+      "Scheduled hourly: empties every user's trash bin (kôš) of the items whose 24 hours are up, erasing the deleted messages, photos/videos and gift cards for good. Takes no arguments and touches nothing that is still inside its 24 hours.",
+    request: z.object({}),
+    response: z.object({ ok: z.literal(true), removed: z.number() }),
+    async handler(ctx): Promise<{ ok: true; removed: number }> {
+      const removed = await purgeExpiredTrash(ctx);
+      if (removed > 0) ctx.invalidateQueries();
+      return { ok: true, removed };
     },
   }),
 
@@ -3104,70 +4921,6 @@ export const Actions = {
     },
   }),
 
-  buyCoins: defineAction({
-    description:
-      "Buys a coin pack with the chosen payment method (card, bank transfer, PayPal, Apple Pay or Google Pay): adds its coins to the signed-in user's wallet and records the purchase in their transaction history. The payment step is simulated in-app — no real payment gateway is connected and no real money is charged (terms section 5). Adults only (18+): the server refuses users without a confirmed 18+ status and accepted current terms.",
-    request: z.object({
-      token: tokenField,
-      packId: z.string().min(1),
-      paymentMethod: z.enum([
-        "card",
-        "transfer",
-        "paypal",
-        "apple_pay",
-        "google_pay",
-      ]),
-    }),
-    response: z.object({ balanceCoins: z.number() }),
-    async handler(ctx, args) {
-      const user = await requireUser(ctx, args.token);
-      requireAdultConfirmed(user);
-      const pack = PACKS.find((p) => p.id === args.packId);
-      if (!pack) throw new Error("Balíček mincí sa nenašiel.");
-      // Fraud protection: a daily cap on coin purchases, so a
-      // taken-over account cannot run up unlimited purchases in a day.
-      const db = ctx.db<typeof schema>();
-      const topupRows = await db
-        .select()
-        .from(schema.transactions)
-        .where(
-          and(
-            eq(schema.transactions.userId, user.id),
-            eq(schema.transactions.kind, "topup"),
-            gte(
-              schema.transactions.createdAt,
-              new Date(Date.now() - DAY_MS),
-            ),
-          ),
-        );
-      const topupTodayEurCents = topupRows.reduce(
-        (sum, r) => sum + (r.eurCents ?? 0),
-        0,
-      );
-      if (topupTodayEurCents + pack.eurCents > TOPUP_DAILY_CAP_EUR_CENTS) {
-        await logSecurityEvent(ctx, {
-          userId: user.id,
-          userName: user.name,
-          kind: "limit_blocked",
-          detail: `Server zastavil nákup mincí za ${eurLabel(pack.eurCents)} — denný bezpečnostný limit nákupov (${eurLabel(TOPUP_DAILY_CAP_EUR_CENTS)}) by bol prekročený; dnes už boli nákupy za ${eurLabel(topupTodayEurCents)}.`,
-        });
-        throw new Error(
-          `Denný bezpečnostný limit nákupu mincí je ${eurLabel(TOPUP_DAILY_CAP_EUR_CENTS)} (ochrana proti podvodom a zneužitiu účtu). Dnes si už nakúpil za ${eurLabel(topupTodayEurCents)} — ďalší balíček si môžeš kúpiť zajtra.`,
-        );
-      }
-      const methodLabel = PAYMENT_METHODS[args.paymentMethod as PaymentMethod];
-      const balance = await creditBalance(ctx, user.id, pack.coins);
-      await db.insert(schema.transactions).values({
-        userId: user.id,
-        kind: "topup",
-        label: `Nákup mincí — ${pack.label} · ${methodLabel}`,
-        coinsDelta: pack.coins,
-        eurCents: pack.eurCents,
-      });
-      ctx.invalidateQueries();
-      return { balanceCoins: balance };
-    },
-  }),
 
   sendGift: defineAction({
     description:
@@ -3189,14 +4942,15 @@ export const Actions = {
       if (!gift) throw new Error("Darček sa nenašiel.");
       const contact = await requireContact(ctx, args.contactId);
       await requireNotBlocked(ctx, user.id, args.contactId);
+      await requireNotBlockedByRecipient(ctx, user, contact);
       const feeCoins = giftFeeCoins(gift);
       const totalCoins = gift.coins + feeCoins;
       const balance = await getBalance(ctx, user.id);
       if (balance < totalCoins) {
         throw new Error(
           feeCoins > 0
-            ? `Nedostatok mincí: spolu potrebuješ ${totalCoins} mincí (darček ${gift.coins} + poplatky ${feeCoins}), v peňaženke máš ${balance}. Najprv si dokúp mince v galérii darčekov.`
-            : `Nedostatok mincí: potrebuješ ${totalCoins} mincí (cena ${eurLabel(gift.coins)}), v peňaženke máš ${balance}. Najprv si dokúp mince v galérii darčekov.`,
+            ? `Nedostatok mincí: spolu potrebuješ ${totalCoins} mincí (darček ${gift.coins} + poplatky ${feeCoins}), v bankomate máš ${balance}. Najprv si dokúp mince v bankomate (Nákup).`
+            : `Nedostatok mincí: potrebuješ ${totalCoins} mincí (cena ${eurLabel(gift.coins)}), v bankomate máš ${balance}. Najprv si dokúp mince v bankomate (Nákup).`,
         );
       }
       await enforceGiftDailyCap(ctx, user, totalCoins);
@@ -3204,7 +4958,7 @@ export const Actions = {
       const newBalance = await debitBalance(ctx, user.id, totalCoins);
       if (newBalance == null) {
         throw new Error(
-          "Zostatok peňaženky sa práve zmenil inou operáciou — skús to prosím znova.",
+          "Zostatok bankomatu sa práve zmenil inou operáciou — skús to prosím znova.",
         );
       }
       const inserted = await db
@@ -3332,7 +5086,7 @@ export const Actions = {
       const balance = await getBalance(ctx, user.id);
       if (balance < priceCoins) {
         throw new Error(
-          `Nedostatok mincí: ${isVideo ? "video darček" : "foto darček"} stojí ${priceCoins.toLocaleString("sk-SK")} mincí (${eurLabel(priceCoins)}), v peňaženke máš ${balance}. Najprv si dokúp mince v galérii darčekov.`,
+          `Nedostatok mincí: ${isVideo ? "video darček" : "foto darček"} stojí ${priceCoins.toLocaleString("sk-SK")} mincí (${eurLabel(priceCoins)}), v bankomate máš ${balance}. Najprv si dokúp mince v bankomate (Nákup).`,
         );
       }
       await enforceGiftDailyCap(ctx, user, priceCoins);
@@ -3344,7 +5098,7 @@ export const Actions = {
       const newBalance = await debitBalance(ctx, user.id, priceCoins);
       if (newBalance == null) {
         throw new Error(
-          "Zostatok peňaženky sa práve zmenil inou operáciou — skús to prosím znova.",
+          "Zostatok bankomatu sa práve zmenil inou operáciou — skús to prosím znova.",
         );
       }
       const inserted = await db
@@ -3412,6 +5166,7 @@ export const Actions = {
       }
       const contact = await requireContact(ctx, args.contactId);
       await requireNotBlocked(ctx, user.id, args.contactId);
+      await requireNotBlockedByRecipient(ctx, user, contact);
       const isVideo = purchase.mediaType === "video";
       const inserted = await db
         .insert(schema.messages)
@@ -3524,7 +5279,7 @@ export const Actions = {
 
   getOwnerRevenue: defineAction({
     description:
-      "Founder only: returns the app owner's revenue overview: the totals and latest entries of the owner revenue ledger. New entries come from the founder's flat 3.50 EUR share of every purchased gift and from the founder's agreed share of partner-company sales in the Obchod section. The owner's earnings are the founder's private business data, so no other user can read them.",
+      "Founder only: returns the app owner's revenue overview — the founder's company account: the totals and latest entries of the owner revenue ledger. Entries come from the founder's flat 3.50 EUR share of every purchased gift (deducted from the gift's price by the ATM automatically), from the payout fees the ATM charges on every cash-out (1.58 EUR transfer fee + 0.49 EUR SMS fee), from the 10 coins the ATM automatically deducts at every transaction and the 100 coins for a printed account statement requested voluntarily, from the difference between price and contents of every darčekový balíček sent through the ATM (č. 1: 1 000 coins, č. 2: 1 500, č. 3: 2 500, č. 4: 5 000, č. 5: 10 000, č. 6: 20 000), and from the founder's agreed share of partner-company sales in the Obchod section. The owner's earnings are the founder's private business data, so no other user can read them.",
     request: z.object({
       token: tokenField,
       limit: z.number().int().positive().max(100).default(50),
@@ -3683,125 +5438,6 @@ export const Actions = {
     },
   }),
 
-  requestPayout: defineAction({
-    description:
-      "Converts the signed-in user's own coins into a payout record: deducts the coins from their wallet and records a payout to their saved account. The payout is simulated in-app — no real bank transfer is made and the SMS notification is shown in-app only (terms section 5). Adults only (18+): the server refuses users without a confirmed 18+ status and accepted current terms. The person cashing out pays the transfer fee (1.50 EUR) and the SMS notification fee (0.49 EUR, text \"Váš prevod bol odoslaný.\") — 1.99 EUR in total, deducted from the payout amount recorded. The payout record shows as processing for 5 minutes, then as paid. Fraud protection (terms section 15): at most 3 payouts per 24 hours with a 10-minute cooldown between two payouts, and every payout is written to the account's security log.",
-    request: z.object({
-      token: tokenField,
-      coins: z.number().int().positive().max(10000000),
-    }),
-    response: z.object({
-      payoutId: z.number(),
-      eurCents: z.number(),
-      balanceCoins: z.number(),
-    }),
-    async handler(ctx, args) {
-      const user = await requireUser(ctx, args.token);
-      requireAdultConfirmed(user);
-      const db = ctx.db<typeof schema>();
-      const bankRows = await db
-        .select()
-        .from(schema.bankDetails)
-        .where(eq(schema.bankDetails.userId, user.id));
-      const bank = bankRows[0];
-      if (!bank) {
-        throw new Error(
-          "Najprv si ulož bankový účet, na ktorý ti pošleme peniaze.",
-        );
-      }
-      if (args.coins < MIN_PAYOUT_COINS) {
-        throw new Error(
-          `Minimálna výplata je ${MIN_PAYOUT_COINS} mincí (${MIN_PAYOUT_COINS / COINS_PER_EUR} €).`,
-        );
-      }
-      // Fraud protection on payouts: at most PAYOUT_DAILY_MAX payouts
-      // per 24 hours and a cooldown between two payouts, so a
-      // taken-over account cannot be emptied in a burst.
-      const myPayouts = await db
-        .select()
-        .from(schema.payouts)
-        .where(eq(schema.payouts.userId, user.id))
-        .orderBy(desc(schema.payouts.id));
-      const lastPayout = myPayouts[0];
-      if (
-        lastPayout &&
-        Date.now() - lastPayout.createdAt.getTime() < PAYOUT_COOLDOWN_MS
-      ) {
-        const waitMin = Math.max(
-          1,
-          Math.ceil(
-            (PAYOUT_COOLDOWN_MS -
-              (Date.now() - lastPayout.createdAt.getTime())) /
-              60_000,
-          ),
-        );
-        throw new Error(
-          `Medzi dvoma výplatami musí byť z bezpečnostných dôvodov prestávka ${PAYOUT_COOLDOWN_MS / 60_000} minút (ochrana proti podvodom). Ďalšiu výplatu môžeš požiadať o ${waitMin} min.`,
-        );
-      }
-      const payoutsToday = myPayouts.filter(
-        (p) => Date.now() - p.createdAt.getTime() < DAY_MS,
-      ).length;
-      if (payoutsToday >= PAYOUT_DAILY_MAX) {
-        await logSecurityEvent(ctx, {
-          userId: user.id,
-          userName: user.name,
-          kind: "limit_blocked",
-          detail: `Server zastavil ďalšiu výplatu — denný bezpečnostný limit výplat (${PAYOUT_DAILY_MAX} za 24 hodín) bol dosiahnutý.`,
-        });
-        throw new Error(
-          `Denný bezpečnostný limit výplat je ${PAYOUT_DAILY_MAX} výplaty za 24 hodín (ochrana proti podvodom a zneužitiu účtu). Ďalšiu výplatu môžeš požiadať zajtra.`,
-        );
-      }
-      const balance = await getBalance(ctx, user.id);
-      if (balance < args.coins) {
-        throw new Error(
-          `Nedostatok mincí: chceš vybrať ${args.coins}, v peňaženke máš ${balance}.`,
-        );
-      }
-      const grossEurCents = Math.round((args.coins / COINS_PER_EUR) * 100);
-      // The cash-out fees are the payer's: transfer 1.50 EUR + SMS
-      // notification 0.49 EUR. What lands on the account is the rest.
-      const eurCents = grossEurCents - PAYOUT_FEE_EUR_CENTS;
-      if (eurCents <= 0) {
-        throw new Error(
-          `Suma je príliš nízka — poplatky za výplatu sú spolu ${eurLabel(PAYOUT_FEE_EUR_CENTS)} (prevod ${eurLabel(PAYOUT_TRANSFER_FEE_EUR_CENTS)} + SMS ${eurLabel(PAYOUT_SMS_FEE_EUR_CENTS)}).`,
-        );
-      }
-      const newBalance = await debitBalance(ctx, user.id, args.coins);
-      if (newBalance == null) {
-        throw new Error(
-          "Zostatok peňaženky sa práve zmenil inou operáciou — skús to prosím znova.",
-        );
-      }
-      const inserted = await db
-        .insert(schema.payouts)
-        .values({
-          userId: user.id,
-          coinsAmount: args.coins,
-          eurCents,
-          ibanLast4: bank.iban.slice(-4),
-        })
-        .returning({ id: schema.payouts.id });
-      const row = inserted[0];
-      if (!row) throw new Error("Výplatu sa nepodarilo vytvoriť.");
-      await db.insert(schema.transactions).values({
-        userId: user.id,
-        kind: "payout",
-        label: `Výplata na účet •••• ${bank.iban.slice(-4)} (po odpočítaní poplatkov ${eurLabel(PAYOUT_FEE_EUR_CENTS)}: prevod + SMS „${PAYOUT_SMS_TEXT}")`,
-        coinsDelta: -args.coins,
-        eurCents,
-      });
-      await logSecurityEvent(ctx, {
-        userId: user.id,
-        userName: user.name,
-        kind: "payout_requested",
-        detail: `Požiadaná výplata ${eurLabel(eurCents)} na účet •••• ${bank.iban.slice(-4)}. Ak si to nebol ty, okamžite kontaktuj majiteľa.`,
-      });
-      ctx.invalidateQueries();
-      return { payoutId: row.id, eurCents, balanceCoins: newBalance };
-    },
-  }),
 
   listPayouts: defineAction({
     description:
@@ -3860,7 +5496,17 @@ export const Actions = {
       transactions: z.array(
         z.object({
           id: z.number(),
-          kind: z.enum(["topup", "gift", "gift_received", "payout", "hotel", "shop"]),
+          kind: z.enum([
+            "topup",
+            "gift",
+            "gift_received",
+            "payout",
+            "hotel",
+            "shop",
+            "transfer",
+            "transfer_received",
+            "receipt_fee",
+          ]),
           label: z.string(),
           coinsDelta: z.number(),
           eurCents: z.number().nullable(),
@@ -5105,12 +6751,16 @@ export const Actions = {
       const room = await requireRoom(ctx, args.roomId);
       await requireRoomReadAccess(ctx, room, user);
       const db = ctx.db<typeof schema>();
-      const rows = await db
+      const fetched = await db
         .select()
         .from(schema.roomMessages)
         .where(eq(schema.roomMessages.roomId, room.id))
         .orderBy(desc(schema.roomMessages.id))
-        .limit(args.limit);
+        .limit(1000);
+      const hidden = await hiddenMessageIds(ctx, "room", user.id);
+      const rows = fetched
+        .filter((m) => !hidden.has(m.id))
+        .slice(0, args.limit);
       rows.reverse();
       return {
         messages: rows.map((m) => ({
@@ -5160,6 +6810,46 @@ export const Actions = {
     },
   }),
 
+  deleteRoomMessage: defineAction({
+    description:
+      "Deletes a message or banknote gift card from the room chat: the sender's own message is removed for everyone in the room, somebody else's message is removed only from the signed-in user's own view. Gift payment records and coin balances are never touched.",
+    request: z.object({
+      token: tokenField,
+      roomId: z.number().int().positive(),
+      messageId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const user = await requireUser(ctx, args.token);
+      const room = await requireRoom(ctx, args.roomId);
+      await requireRoomReadAccess(ctx, room, user);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.roomMessages)
+        .where(
+          and(
+            eq(schema.roomMessages.id, args.messageId),
+            eq(schema.roomMessages.roomId, room.id),
+          ),
+        )
+        .limit(1);
+      const row = rows[0];
+      if (!row) throw new Error("Správa sa nenašla.");
+      if (row.senderUserId !== user.id) {
+        await hideMessageForUser(ctx, "room", row.id, user.id);
+        ctx.invalidateQueries();
+        return { ok: true };
+      }
+      await db
+        .delete(schema.roomMessages)
+        .where(eq(schema.roomMessages.id, row.id));
+      await clearHiddenMarks(ctx, "room", row.id);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
   sendRoomGift: defineAction({
     description:
       "Buys a gift with the signed-in user's coins and sends it into a room as a gift card, with the same pricing as gifts everywhere in the app: every gift is an Ediechatt play banknote and costs exactly its face value, nothing is added on top of any price, and the founder's flat 3.50 EUR share of every gift is recorded in the owner revenue ledger. Fails when the balance is too low.",
@@ -5186,8 +6876,8 @@ export const Actions = {
       if (balance < totalCoins) {
         throw new Error(
           feeCoins > 0
-            ? `Nedostatok mincí: spolu potrebuješ ${totalCoins} mincí (darček ${gift.coins} + poplatky ${feeCoins}), v peňaženke máš ${balance}. Najprv si dokúp mince v galérii darčekov.`
-            : `Nedostatok mincí: potrebuješ ${totalCoins} mincí (cena ${eurLabel(gift.coins)}), v peňaženke máš ${balance}. Najprv si dokúp mince v galérii darčekov.`,
+            ? `Nedostatok mincí: spolu potrebuješ ${totalCoins} mincí (darček ${gift.coins} + poplatky ${feeCoins}), v bankomate máš ${balance}. Najprv si dokúp mince v bankomate (Nákup).`
+            : `Nedostatok mincí: potrebuješ ${totalCoins} mincí (cena ${eurLabel(gift.coins)}), v bankomate máš ${balance}. Najprv si dokúp mince v bankomate (Nákup).`,
         );
       }
       await enforceGiftDailyCap(ctx, user, totalCoins);
@@ -5195,7 +6885,7 @@ export const Actions = {
       const newBalance = await debitBalance(ctx, user.id, totalCoins);
       if (newBalance == null) {
         throw new Error(
-          "Zostatok peňaženky sa práve zmenil inou operáciou — skús to prosím znova.",
+          "Zostatok bankomatu sa práve zmenil inou operáciou — skús to prosím znova.",
         );
       }
       const inserted = await db
@@ -5458,10 +7148,20 @@ export const Actions = {
       for (let n = 1; n <= HOTEL_ROOM_COUNT; n++) {
         const rental = await loadActiveHotelRental(ctx, n);
         if (!rental) {
-          rooms.push({ number: n, status: "free", endsAt: null });
+          rooms.push({
+            number: n,
+            status: "free",
+            endsAt: null,
+            pendingRequests: 0,
+          });
           continue;
         }
         const role = hotelRoleFor(rental, user.id);
+        let pendingRequests = 0;
+        if (role === "tenant") {
+          const pending = await loadPendingHotelRequests(ctx, rental);
+          pendingRequests = pending.length;
+        }
         rooms.push({
           number: n,
           status:
@@ -5471,6 +7171,7 @@ export const Actions = {
                 ? "invited"
                 : "occupied",
           endsAt: rental.expiresAt.toISOString(),
+          pendingRequests,
         });
       }
       return {
@@ -5485,17 +7186,10 @@ export const Actions = {
 
   rentHotelRoom: defineAction({
     description:
-      "Books one free hotel room for 48 hours for the fixed price of 30 EUR, charged from the signed-in user's coin wallet (3 000 coins) after they pick a payment method — the same simulated in-app payment step as coin purchases; no real payment gateway is connected. The room runs the booking automatically: it takes the payment, verifies it was received (the coins are actually deducted), and only then generates a brand-new secret opening code for this one rental and hands it to the tenant. When the 48 hours end, the room closes itself, the code stops working and the next booking gets a new code. Adults only (18+), like every paid function. Fails when the room is already rented or the balance is too low.",
+      "Books one free hotel room for 48 hours for the fixed price of 30 EUR, paid through the virtual ATM: charged from the signed-in user's ATM coin balance (3 000 coins bought in the ATM first); no real payment gateway is connected. The room runs the booking automatically: it takes the payment, verifies it was received (the coins are actually deducted), and only then generates a brand-new secret opening code for this one rental and hands it to the tenant. When the 48 hours end, the room closes itself, the code stops working and the next booking gets a new code. Adults only (18+), like every paid function. Fails when the room is already rented or the balance is too low.",
     request: z.object({
       token: tokenField,
       roomNumber: z.number().int().min(1).max(HOTEL_ROOM_COUNT),
-      paymentMethod: z.enum([
-        "card",
-        "transfer",
-        "paypal",
-        "apple_pay",
-        "google_pay",
-      ]),
     }),
     response: z.object({
       code: z.string(),
@@ -5516,7 +7210,7 @@ export const Actions = {
       const balance = await getBalance(ctx, user.id);
       if (balance < HOTEL_PRICE_COINS) {
         throw new Error(
-          `Nedostatok mincí: prenájom stojí ${HOTEL_PRICE_COINS} mincí (30 €), v peňaženke máš ${balance}. Najprv si dokúp mince v galérii darčekov.`,
+          `Nedostatok mincí: prenájom stojí ${HOTEL_PRICE_COINS} mincí (30 €), v bankomate máš ${balance}. Najprv si dokúp mince v bankomate (Nákup).`,
         );
       }
       const db = ctx.db<typeof schema>();
@@ -5529,7 +7223,7 @@ export const Actions = {
       const newBalance = await debitBalance(ctx, user.id, HOTEL_PRICE_COINS);
       if (newBalance == null) {
         throw new Error(
-          "Zostatok peňaženky sa práve zmenil inou operáciou — skús to prosím znova.",
+          "Zostatok bankomatu sa práve zmenil inou operáciou — skús to prosím znova.",
         );
       }
       const code = generateHotelCode();
@@ -5543,11 +7237,10 @@ export const Actions = {
         startedAt: now,
         expiresAt,
       });
-      const methodLabel = PAYMENT_METHODS[args.paymentMethod as PaymentMethod];
       await db.insert(schema.transactions).values({
         userId: user.id,
         kind: "hotel",
-        label: `Hotel — prenájom izby č. ${args.roomNumber} na 48 hodín · ${methodLabel}`,
+        label: `Hotel — prenájom izby č. ${args.roomNumber} na 48 hodín · zaplatené cez bankomat`,
         coinsDelta: -HOTEL_PRICE_COINS,
         eurCents: HOTEL_PRICE_EUR_CENTS,
       });
@@ -5562,20 +7255,40 @@ export const Actions = {
 
   enterHotelRoom: defineAction({
     description:
-      "Checks the signed-in user's right to be in one hotel room and reports the room's state. The tenant always gets in (and sees the room's secret code, the guest list and whether the room is closed). An invited guest gets in unless the tenant closed the room. Anyone else gets in only with the room's correct secret code — entering with the code adds them to the tenant's guest list, so the tenant sees who is inside and can remove them. A wrong code is refused.",
+      "Checks the signed-in user's right to be in one hotel room and reports the room's state. The tenant always gets in: entering locks the room with the tenant inside (the entry call carries enteredNow), and the tenant sees the guest list, the pending entry requests and — only during the first 10 minutes after paying — the room's secret code. An invited guest gets in unless the tenant closed the room. Anyone else knocks with the room's secret code (valid 24 hours from the rental's start): the correct code files an entry request and only the tenant's acceptance (respondHotelEntryRequest) puts the requester on the guest list. A wrong code is refused.",
     request: z.object({
       token: tokenField,
       roomNumber: z.number().int().min(1).max(HOTEL_ROOM_COUNT),
       code: z.string().trim().max(10).optional(),
+      // True only on the first call after the tenant opens the room
+      // view: that entry locks the room with the tenant inside. The
+      // tenant's own polling calls omit it, so they never re-lock a
+      // room they deliberately opened for guests.
+      enteredNow: z.boolean().optional(),
     }),
     response: z.object({
       status: z.enum(["free", "tenant", "guest", "occupied", "closed"]),
       endsAt: z.string().nullable(),
       tenantName: z.string().nullable(),
       closed: z.boolean(),
-      // The room's secret code — only ever returned to its tenant.
+      // The room's secret code — only ever returned to its tenant,
+      // and only during the first 10 minutes after the rental
+      // started; after that it is gone from the screen for safety.
       code: z.string().nullable(),
       guests: z.array(hotelGuestShape),
+      // The caller's own entry request for this rental: "pending"
+      // while the tenant has not answered, "declined" after a
+      // refusal, "none" when they never knocked with the code.
+      myRequest: z.enum(["none", "pending", "declined"]),
+      // People knocking on the door right now — only the tenant
+      // ever receives this list.
+      pendingRequests: z.array(
+        z.object({
+          id: z.number(),
+          userId: z.number(),
+          userName: z.string(),
+        }),
+      ),
     }),
     async handler(ctx, args) {
       const user = await requireUser(ctx, args.token);
@@ -5588,6 +7301,43 @@ export const Actions = {
           closed: false,
           code: null,
           guests: [],
+          myRequest: "none" as const,
+          pendingRequests: [],
+        };
+      }
+      const db = ctx.db<typeof schema>();
+      const role = hotelRoleFor(rental, user.id);
+      if (role === "tenant") {
+        // The owner's rule: when the tenant walks into their room,
+        // the room locks itself with the tenant inside. Only the
+        // entry call locks it — polling must not undo the tenant
+        // pressing "Otvoriť miestnosť" for their guests.
+        let closedNow = rental.closed;
+        if (args.enteredNow === true && !rental.closed) {
+          await db
+            .update(schema.hotelRentals)
+            .set({ closed: true })
+            .where(eq(schema.hotelRentals.id, rental.id));
+          closedNow = true;
+          ctx.invalidateQueries();
+        }
+        const pending = await loadPendingHotelRequests(ctx, rental);
+        return {
+          status: "tenant" as const,
+          endsAt: rental.expiresAt.toISOString(),
+          tenantName: rental.tenantName,
+          closed: closedNow,
+          code:
+            Date.now() - rental.startedAt.getTime() < HOTEL_CODE_DISPLAY_MS
+              ? hotelCodeForRental(rental)
+              : null,
+          guests: parseHotelGuests(rental),
+          myRequest: "none" as const,
+          pendingRequests: pending.map((r) => ({
+            id: r.id,
+            userId: r.requesterUserId,
+            userName: r.requesterName,
+          })),
         };
       }
       const base = {
@@ -5595,42 +7345,116 @@ export const Actions = {
         tenantName: rental.tenantName,
         closed: rental.closed,
         guests: parseHotelGuests(rental),
+        pendingRequests: [] as {
+          id: number;
+          userId: number;
+          userName: string;
+        }[],
       };
-      const role = hotelRoleFor(rental, user.id);
-      if (role === "tenant") {
-        return {
-          ...base,
-          status: "tenant" as const,
-          code: hotelCodeForRental(rental),
-        };
-      }
       if (role === "guest") {
         return {
           ...base,
           status: rental.closed ? ("closed" as const) : ("guest" as const),
           code: null,
+          myRequest: "none" as const,
         };
       }
-      // Not the tenant and not invited: the secret code is the key.
-      // The tenant sharing the code IS the permission to enter.
+      // Not the tenant and not on the guest list: the secret code is
+      // the door key — but the code only KNOCKS. The tenant decides
+      // with "Prijať" who actually walks in (owner's rule), so a
+      // correct code files an entry request instead of letting the
+      // person straight in.
       if (args.code != null && args.code !== "") {
         if (args.code !== hotelCodeForRental(rental)) {
           throw new Error("Nesprávny kód. Skontroluj kód a skús to znova.");
         }
-        if (rental.closed) {
-          return { ...base, status: "closed" as const, code: null };
+        if (Date.now() - rental.startedAt.getTime() > HOTEL_CODE_VALID_MS) {
+          throw new Error(
+            "Tento kód už neplatí — hotelový kód platí 24 hodín od prenájmu izby.",
+          );
         }
+        const mine = await hotelMyRequestStatus(ctx, rental, user.id);
+        if (mine !== "pending") {
+          await db.insert(schema.hotelEntryRequests).values({
+            roomNumber: args.roomNumber,
+            rentalId: rental.id,
+            requesterUserId: user.id,
+            requesterName: user.name,
+            status: "pending",
+          });
+          ctx.invalidateQueries();
+        }
+        return {
+          ...base,
+          status: rental.closed ? ("closed" as const) : ("occupied" as const),
+          code: null,
+          myRequest: "pending" as const,
+        };
+      }
+      return {
+        ...base,
+        status: rental.closed ? ("closed" as const) : ("occupied" as const),
+        code: null,
+        myRequest: await hotelMyRequestStatus(ctx, rental, user.id),
+      };
+    },
+  }),
+
+  respondHotelEntryRequest: defineAction({
+    description:
+      "The tenant answers one pending entry request to their hotel room. Accepting adds the requester to the room's guest list and opens the room, so the accepted person can walk in and video-call with the tenant right away. Declining refuses the request; the person may knock again with the code.",
+    request: z.object({
+      token: tokenField,
+      roomNumber: z.number().int().min(1).max(HOTEL_ROOM_COUNT),
+      requestId: z.number().int().positive(),
+      accept: z.boolean(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const user = await requireUser(ctx, args.token);
+      const rental = await loadActiveHotelRental(ctx, args.roomNumber);
+      if (!rental || rental.tenantUserId !== user.id) {
+        throw new Error(
+          "Na žiadosti o vstup môže odpovedať len prenajímateľ izby.",
+        );
+      }
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.hotelEntryRequests)
+        .where(eq(schema.hotelEntryRequests.id, args.requestId));
+      const request = rows[0];
+      if (
+        !request ||
+        request.rentalId !== rental.id ||
+        request.status !== "pending"
+      ) {
+        throw new Error("Táto žiadosť o vstup už nečaká na odpoveď.");
+      }
+      await db
+        .update(schema.hotelEntryRequests)
+        .set({
+          status: args.accept ? "accepted" : "declined",
+          decidedAt: new Date(),
+        })
+        .where(eq(schema.hotelEntryRequests.id, request.id));
+      if (args.accept) {
         const guests = parseHotelGuests(rental);
-        guests.push({ userId: user.id, userName: user.name });
-        const db = ctx.db<typeof schema>();
+        if (!guests.some((g) => g.userId === request.requesterUserId)) {
+          guests.push({
+            userId: request.requesterUserId,
+            userName: request.requesterName,
+          });
+        }
+        // Letting the person in opens the door: the room unlocks so
+        // the accepted guest can actually walk in right away.
         await db
           .update(schema.hotelRentals)
-          .set({ guestsJson: JSON.stringify(guests) })
+          .set({ guestsJson: JSON.stringify(guests), closed: false })
           .where(eq(schema.hotelRentals.id, rental.id));
-        ctx.invalidateQueries();
-        return { ...base, guests, status: "guest" as const, code: null };
       }
-      return { ...base, status: "occupied" as const, code: null };
+      ctx.invalidateQueries();
+      return { ok: true };
     },
   }),
 
@@ -5648,12 +7472,16 @@ export const Actions = {
       await requireHotelAccess(ctx, args.roomNumber, user);
       await purgeOldHotelMessages(ctx, args.roomNumber);
       const db = ctx.db<typeof schema>();
-      const rows = await db
+      const fetched = await db
         .select()
         .from(schema.hotelMessages)
         .where(eq(schema.hotelMessages.roomNumber, args.roomNumber))
         .orderBy(desc(schema.hotelMessages.id))
-        .limit(args.limit);
+        .limit(1000);
+      const hidden = await hiddenMessageIds(ctx, "hotel", user.id);
+      const rows = fetched
+        .filter((m) => !hidden.has(m.id))
+        .slice(0, args.limit);
       rows.reverse();
       return {
         messages: rows.map((m) => ({
@@ -5703,6 +7531,45 @@ export const Actions = {
     },
   }),
 
+  deleteHotelMessage: defineAction({
+    description:
+      "Deletes a message or banknote gift card from a hotel room chat: the sender's own message is removed for everyone in the room, somebody else's message is removed only from the signed-in user's own view. Only the tenant and invited guests may delete, and gift payment records and coin balances are never touched.",
+    request: z.object({
+      token: tokenField,
+      roomNumber: z.number().int().min(1).max(HOTEL_ROOM_COUNT),
+      messageId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const user = await requireUser(ctx, args.token);
+      await requireHotelAccess(ctx, args.roomNumber, user);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.hotelMessages)
+        .where(
+          and(
+            eq(schema.hotelMessages.id, args.messageId),
+            eq(schema.hotelMessages.roomNumber, args.roomNumber),
+          ),
+        )
+        .limit(1);
+      const row = rows[0];
+      if (!row) throw new Error("Správa sa nenašla.");
+      if (row.senderUserId !== user.id) {
+        await hideMessageForUser(ctx, "hotel", row.id, user.id);
+        ctx.invalidateQueries();
+        return { ok: true };
+      }
+      await db
+        .delete(schema.hotelMessages)
+        .where(eq(schema.hotelMessages.id, row.id));
+      await clearHiddenMarks(ctx, "hotel", row.id);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
   sendHotelGift: defineAction({
     description:
       "Buys a gift from the gift gallery inside a hotel room with the signed-in user's coins and sends it into the room as a gift card, with the same pricing as gifts everywhere else in the app: every gift is an Ediechatt play banknote and costs exactly its face value, nothing is added on top of any price, and the founder's flat 3.50 EUR share of every gift is recorded in the owner revenue ledger. Only the room's tenant and invited guests can send, and not while the tenant has the room closed. The gift card is deleted automatically after 24 hours, like everything in a hotel room. Fails when the balance is too low.",
@@ -5729,8 +7596,8 @@ export const Actions = {
       if (balance < totalCoins) {
         throw new Error(
           feeCoins > 0
-            ? `Nedostatok mincí: spolu potrebuješ ${totalCoins} mincí (darček ${gift.coins} + poplatky ${feeCoins}), v peňaženke máš ${balance}. Najprv si dokúp mince v galérii darčekov.`
-            : `Nedostatok mincí: potrebuješ ${totalCoins} mincí (cena ${eurLabel(gift.coins)}), v peňaženke máš ${balance}. Najprv si dokúp mince v galérii darčekov.`,
+            ? `Nedostatok mincí: spolu potrebuješ ${totalCoins} mincí (darček ${gift.coins} + poplatky ${feeCoins}), v bankomate máš ${balance}. Najprv si dokúp mince v bankomate (Nákup).`
+            : `Nedostatok mincí: potrebuješ ${totalCoins} mincí (cena ${eurLabel(gift.coins)}), v bankomate máš ${balance}. Najprv si dokúp mince v bankomate (Nákup).`,
         );
       }
       await enforceGiftDailyCap(ctx, user, totalCoins);
@@ -5738,7 +7605,7 @@ export const Actions = {
       const newBalance = await debitBalance(ctx, user.id, totalCoins);
       if (newBalance == null) {
         throw new Error(
-          "Zostatok peňaženky sa práve zmenil inou operáciou — skús to prosím znova.",
+          "Zostatok bankomatu sa práve zmenil inou operáciou — skús to prosím znova.",
         );
       }
       const inserted = await db
@@ -6188,7 +8055,7 @@ export const Actions = {
       const balance = await getBalance(ctx, user.id);
       if (balance < args.coins) {
         throw new Error(
-          `Nedostatok mincí: chceš premeniť ${args.coins}, v peňaženke máš ${balance}.`,
+          `Nedostatok mincí: chceš premeniť ${args.coins}, v bankomate máš ${balance}.`,
         );
       }
       // Coins equal euro cents at the base rate (100 coins = 1 EUR).
@@ -6199,7 +8066,7 @@ export const Actions = {
       const newCoinBalance = await debitBalance(ctx, user.id, args.coins);
       if (newCoinBalance == null) {
         throw new Error(
-          "Zostatok peňaženky sa práve zmenil inou operáciou — skús to prosím znova.",
+          "Zostatok bankomatu sa práve zmenil inou operáciou — skús to prosím znova.",
         );
       }
       const newShopBalance = await creditShopBalanceMinor(
@@ -6847,6 +8714,670 @@ export const Actions = {
           createdAt: e.createdAt.toISOString(),
         })),
       };
+    },
+  }),
+
+  // -------------------------------------------------------------------------
+  // Virtuálny bankomat (virtual ATM)
+  // -------------------------------------------------------------------------
+
+  getAtmSetup: defineAction({
+    description:
+      "Reports whether the signed-in user has finished setting up their virtual ATM: whether they have voluntarily consented to the ATM terms (terms section 18 — using the ATM is every registered user's own free decision), whether their real bank account (holder name, IBAN, bank) is saved and whether they have created their own 4-digit ATM PIN. Right after registration the app shows the full-screen ATM, which first asks for the voluntary consent, then for the bank account and then for the PIN creation; this action tells it which steps are still missing, and whether the ATM card is currently blocked after 3 wrong PIN entries (then the app shows the IBAN + selfie unblock verification instead of the PIN screen).",
+    request: z.object({ token: tokenField }),
+    response: z.object({
+      bankSaved: z.boolean(),
+      pinSet: z.boolean(),
+      consented: z.boolean(),
+      cardBlocked: z.boolean(),
+    }),
+    async handler(ctx, args) {
+      const user = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const bankRows = await db
+        .select({ userId: schema.bankDetails.userId })
+        .from(schema.bankDetails)
+        .where(eq(schema.bankDetails.userId, user.id));
+      const atm = await getAtmRow(ctx, user.id);
+      const consented = await hasAtmConsent(ctx, user.id);
+      return {
+        bankSaved: bankRows.length > 0,
+        pinSet: atm != null,
+        consented,
+        cardBlocked: atm?.cardBlocked === 1,
+      };
+    },
+  }),
+
+  acceptAtmTerms: defineAction({
+    description:
+      "Records the signed-in user's voluntary consent to use the virtual ATM Ediechatt and to all of its terms of use (terms section 18, including the founder's reserved ownership right — nobody may copy, imitate or otherwise use the virtual ATM Ediechatt without the founder's consent). Using the ATM is every registered user's own free decision: the consent screen offers using it or not using it, and only an express agreement lands here. Without this consent the server refuses every ATM operation. Adults only (18+), like every money function.",
+    request: z.object({ token: tokenField }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      const db = ctx.db<typeof schema>();
+      const existing = await hasAtmConsent(ctx, user.id);
+      if (!existing) {
+        await db.insert(schema.atmConsents).values({
+          userId: user.id,
+          termsVersion: TERMS_VERSION,
+        });
+      }
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  createAtmPin: defineAction({
+    description:
+      "Creates the signed-in user's own 4-digit PIN for the virtual ATM. The user picks the PIN themselves; the server stores only a PBKDF2 hash of it with a per-user salt, never the PIN itself. A PIN can be created only once — the action refuses when one already exists. Adults only (18+), like every money function.",
+    request: z.object({
+      token: tokenField,
+      pin: z
+        .string()
+        .regex(/^\d{4}$/, "PIN kód musí mať presne 4 číslice."),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      await requireAtmConsent(ctx, user);
+      const existing = await getAtmRow(ctx, user.id);
+      if (existing) {
+        throw new Error(
+          "PIN kód bankomatu už máš vytvorený. Zadaj ho na obrazovke bankomatu.",
+        );
+      }
+      const salt = randomHex(16);
+      const pinHash = await hashPassword(args.pin, salt);
+      const db = ctx.db<typeof schema>();
+      await db.insert(schema.atmAccounts).values({
+        userId: user.id,
+        pinHash,
+        pinSalt: salt,
+        failedAttempts: 0,
+        lockedUntil: null,
+      });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  verifyAtmPin: defineAction({
+    description:
+      "Checks the 4-digit PIN the user typed into the virtual ATM. On success it returns the current coin balance, so the ATM can open on the balance right away. A wrong PIN is counted server-side; after 3 wrong attempts in a row the ATM blocks the card (protection against guessing the 4-digit code), and it can be unblocked only by verifying the IBAN saved at ATM setup together with a selfie showing the real bank card.",
+    request: z.object({
+      token: tokenField,
+      pin: z
+        .string()
+        .regex(/^\d{4}$/, "PIN kód musí mať presne 4 číslice."),
+    }),
+    response: z.object({ ok: z.literal(true), balanceCoins: z.number() }),
+    async handler(
+      ctx,
+      args,
+    ): Promise<{ ok: true; balanceCoins: number }> {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      await requireAtmConsent(ctx, user);
+      await requireAtmPin(ctx, user, args.pin);
+      const balanceCoins = await getBalance(ctx, user.id);
+      return { ok: true, balanceCoins };
+    },
+  }),
+
+  changeAtmPin: defineAction({
+    description:
+      "Changes the signed-in user's own 4-digit ATM PIN inside the virtual ATM: the current PIN is verified server-side first (a wrong current PIN counts toward the 3-attempt card block, exactly like a wrong PIN at the machine), then the new PIN replaces it — stored only as a PBKDF2 hash with a fresh salt, never in plain text. Adults only (18+), like every money function.",
+    request: z.object({
+      token: tokenField,
+      currentPin: z
+        .string()
+        .regex(/^\d{4}$/, "PIN kód musí mať presne 4 číslice."),
+      newPin: z
+        .string()
+        .regex(/^\d{4}$/, "PIN kód musí mať presne 4 číslice."),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      await requireAtmConsent(ctx, user);
+      await requireAtmPin(ctx, user, args.currentPin);
+      if (args.newPin === args.currentPin) {
+        throw new Error(
+          "Nový PIN kód je rovnaký ako doterajší. Zvoľ si iný PIN kód.",
+        );
+      }
+      const salt = randomHex(16);
+      const pinHash = await hashPassword(args.newPin, salt);
+      const db = ctx.db<typeof schema>();
+      await db
+        .update(schema.atmAccounts)
+        .set({ pinHash, pinSalt: salt, failedAttempts: 0 })
+        .where(eq(schema.atmAccounts.userId, user.id));
+      await logSecurityEvent(ctx, {
+        userId: user.id,
+        userName: user.name,
+        kind: "bank_details_changed",
+        detail: "PIN kód virtuálneho bankomatu bol zmenený.",
+      });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  unblockAtmCard: defineAction({
+    description:
+      "Unblocks the signed-in user's ATM card after it was blocked by 3 wrong PIN entries. The owner verifies the IBAN they saved when creating the ATM account and sends a selfie (camera photo) showing their real bank card; the server checks the IBAN against the saved account and checks the photo really shows a person's face together with a physical bank card. Only when both pass does the ATM unblock the account. The selfie is checked and discarded — it is never stored. Failed verifications are counted and pause unblocking after 5 failures. Adults only (18+).",
+    request: z.object({
+      token: tokenField,
+      iban: z.string().trim().min(15).max(42),
+      selfie: z.object({
+        dataBase64: z.string().min(1).max(3_000_000),
+        mimeType: z.string().min(1).max(60),
+      }),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      await requireAtmConsent(ctx, user);
+      const db = ctx.db<typeof schema>();
+      const row = await getAtmRow(ctx, user.id);
+      if (!row) {
+        throw new Error(
+          "Najprv si vytvor PIN kód bankomatu — bankomat sa nastavuje hneď po registrácii, alebo v sekcii Bankomat.",
+        );
+      }
+      if (row.cardBlocked !== 1) {
+        throw new Error("Tvoja bankomatová karta nie je zablokovaná.");
+      }
+      const now = Date.now();
+      if (row.unblockLockedUntil && row.unblockLockedUntil.getTime() > now) {
+        const minutes = Math.max(
+          1,
+          Math.ceil((row.unblockLockedUntil.getTime() - now) / 60_000),
+        );
+        throw new Error(
+          `Odblokovanie karty je po opakovanom neúspešnom overení pozastavené. Skús to znova o ${minutes} min.`,
+        );
+      }
+      if (
+        args.selfie.mimeType !== "image/jpeg" &&
+        args.selfie.mimeType !== "image/png"
+      ) {
+        throw new Error(
+          "Selfie sa nepodarilo prečítať. Odfotografuj sa prosím znova fotoaparátom.",
+        );
+      }
+      // One failed verification (wrong IBAN or a selfie that does not
+      // show the person with their real card) counts toward the
+      // pause, so neither the IBAN nor the photo check can be probed
+      // endlessly.
+      const failVerification = async (message: string): Promise<never> => {
+        const failures = row.unblockFailedAttempts + 1;
+        if (failures >= ATM_MAX_UNBLOCK_FAILURES) {
+          await db
+            .update(schema.atmAccounts)
+            .set({
+              unblockFailedAttempts: 0,
+              unblockLockedUntil: new Date(now + ATM_UNBLOCK_LOCK_MS),
+            })
+            .where(eq(schema.atmAccounts.userId, user.id));
+          await logSecurityEvent(ctx, {
+            userId: user.id,
+            userName: user.name,
+            kind: "limit_blocked",
+            detail:
+              "Odblokovanie bankomatovej karty bolo po opakovanom neúspešnom overení IBAN a selfie pozastavené na 60 minút.",
+          });
+          throw new Error(
+            `${message} Odblokovanie karty je teraz z bezpečnostných dôvodov pozastavené na 60 minút.`,
+          );
+        }
+        await db
+          .update(schema.atmAccounts)
+          .set({ unblockFailedAttempts: failures })
+          .where(eq(schema.atmAccounts.userId, user.id));
+        throw new Error(message);
+      };
+      const bankRows = await db
+        .select()
+        .from(schema.bankDetails)
+        .where(eq(schema.bankDetails.userId, user.id));
+      const bank = bankRows[0];
+      const normalizeIban = (v: string) =>
+        v.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+      if (!bank || normalizeIban(args.iban) !== normalizeIban(bank.iban)) {
+        await failVerification(
+          "Číslo účtu (IBAN) sa nezhoduje s účtom, ktorý si zadal pri vytvorení účtu v bankomate. Skontroluj ho a skús znova.",
+        );
+      }
+      let check: { faceVisible: boolean; cardVisible: boolean };
+      try {
+        check = await ctx.inference.complete(
+          "Look at this photo, sent to unblock a virtual ATM card. Answer two things only: (1) faceVisible — is a real person's face clearly visible in the photo, as in a selfie? (2) cardVisible — is a real physical bank payment card (a plastic debit or credit card) clearly visible in the photo, held or shown to the camera? A card drawn on screen, a picture of a card on another screen, or a banknote does not count as a physical bank card.",
+          {
+            schema: z.object({
+              faceVisible: z.boolean(),
+              cardVisible: z.boolean(),
+            }),
+            images: [
+              {
+                dataBase64: args.selfie.dataBase64,
+                mimeType: args.selfie.mimeType as "image/jpeg" | "image/png",
+                filename: "selfie.jpg",
+                caption:
+                  "Selfie sent to unblock the ATM card; it should show the person's face and their real bank card.",
+              },
+            ],
+          },
+        );
+      } catch {
+        throw new Error(
+          "Overenie selfie sa nepodarilo. Skús to prosím znova o chvíľu.",
+        );
+      }
+      if (!check.faceVisible || !check.cardVisible) {
+        await failVerification(
+          !check.faceVisible && !check.cardVisible
+            ? "Na selfie nevidieť tvoju tvár ani skutočnú bankovú kartu. Odfotografuj sa tak, aby bolo vidieť tvoju tvár aj kartu v ruke."
+            : !check.faceVisible
+              ? "Na selfie nevidieť tvoju tvár. Odfotografuj sa tak, aby bolo vidieť tvoju tvár aj skutočnú kartu."
+              : "Na selfie nevidieť skutočnú bankovú kartu. Drž svoju skutočnú kartu vedľa tváre a odfotografuj sa znova.",
+        );
+      }
+      await db
+        .update(schema.atmAccounts)
+        .set({
+          cardBlocked: 0,
+          failedAttempts: 0,
+          lockedUntil: null,
+          unblockFailedAttempts: 0,
+          unblockLockedUntil: null,
+        })
+        .where(eq(schema.atmAccounts.userId, user.id));
+      await logSecurityEvent(ctx, {
+        userId: user.id,
+        userName: user.name,
+        kind: "bank_details_changed",
+        detail:
+          "Bankomatová karta bola odblokovaná overením IBAN a selfie so skutočnou kartou.",
+      });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  getAtmAccount: defineAction({
+    description:
+      "The virtual ATM's account view, PIN-verified: the user's purchased-coin balance and account state, the coin value in EUR and converted into every currency of Edie chatt's in-app table (so the value shows in the currency of the user's country too), the saved bank account (masked IBAN), the coin packs offered under Nákup, the cash-out fees, and the Príjem list — the gifts and coin transfers that landed in the user's ATM — with the all-time received total. A gift lands in the recipient's ATM automatically the moment it is sent (sendGift credits their wallet), so received gifts appear here without any extra step.",
+    request: z.object({
+      token: tokenField,
+      pin: z
+        .string()
+        .regex(/^\d{4}$/, "PIN kód musí mať presne 4 číslice."),
+    }),
+    response: atmAccountResponse,
+    async handler(
+      ctx,
+      args,
+    ): Promise<z.infer<typeof atmAccountResponse>> {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      await requireAtmConsent(ctx, user);
+      await requireAtmPin(ctx, user, args.pin);
+      const db = ctx.db<typeof schema>();
+      const balanceCoins = await getBalance(ctx, user.id);
+      // 100 coins = 1 EUR, so the balance in euro cents is the coin
+      // count itself; every other currency converts from it at the
+      // app's fixed in-app rate (the Obchod table).
+      const balanceEurCents = balanceCoins;
+      const values = SHOP_CURRENCIES.map((def) => ({
+        code: def.code,
+        exponent: def.exponent,
+        ratePerEur: def.ratePerEur,
+        amountMinor: eurCentsToMinor(balanceEurCents, def),
+      }));
+      const bankRows = await db
+        .select()
+        .from(schema.bankDetails)
+        .where(eq(schema.bankDetails.userId, user.id));
+      const bank = bankRows[0];
+      const incomeRows = await db
+        .select()
+        .from(schema.transactions)
+        .where(
+          and(
+            eq(schema.transactions.userId, user.id),
+            inArray(schema.transactions.kind, [
+              "gift_received",
+              "transfer_received",
+            ]),
+          ),
+        )
+        .orderBy(desc(schema.transactions.id));
+      const incomeTotalCoins = incomeRows.reduce(
+        (sum, r) => sum + r.coinsDelta,
+        0,
+      );
+      return {
+        balanceCoins,
+        balanceEurCents,
+        values,
+        bank: bank
+          ? {
+              holderName: bank.holderName,
+              bankName: bank.bankName,
+              ibanMasked: maskIban(bank.iban),
+              ibanLast4: bank.iban.slice(-4),
+            }
+          : null,
+        packs: PACKS,
+        giftPackages: ATM_GIFT_PACKAGES.map((p) => ({ ...p })),
+        fees: {
+          payoutTransferFeeEurCents: PAYOUT_TRANSFER_FEE_EUR_CENTS,
+          payoutSmsFeeEurCents: PAYOUT_SMS_FEE_EUR_CENTS,
+          payoutFeeEurCents: PAYOUT_FEE_EUR_CENTS,
+          payoutSmsText: PAYOUT_SMS_TEXT,
+          minPayoutCoins: MIN_PAYOUT_COINS,
+          receiptFeeEurCents: ATM_RECEIPT_FEE_EUR_CENTS,
+          receiptFeeCoins: ATM_RECEIPT_FEE_COINS,
+          statementFeeCoins: ATM_STATEMENT_FEE_COINS,
+        },
+        income: incomeRows.slice(0, 30).map((r) => ({
+          id: r.id,
+          kind:
+            r.kind === "transfer_received"
+              ? ("transfer_received" as const)
+              : ("gift_received" as const),
+          label: r.label,
+          coinsDelta: r.coinsDelta,
+          createdAt: r.createdAt.toISOString(),
+        })),
+        incomeTotalCoins,
+      };
+    },
+  }),
+
+  atmBuyCoins: defineAction({
+    description:
+      "Nákup inside the virtual ATM, PIN-verified: buys a coin pack with the chosen payment method — the same packs, prices, daily anti-fraud cap and simulated in-app payment as buying coins in the gift gallery (no real payment gateway is connected, terms section 5) — and credits the coins to the user's ATM balance. The machine then issues a real paper statement (výpis) from its cash-withdrawal slot and sends the same statement as a message into the user's private Ediechatt Bankomat chat, where it can be downloaded/saved or deleted; at every transaction the ATM automatically deducts 10 coins (0.10 EUR) for the founder, credited to his company account from the balance and credited to the founder's company account.",
+    request: z.object({
+      token: tokenField,
+      pin: z
+        .string()
+        .regex(/^\d{4}$/, "PIN kód musí mať presne 4 číslice."),
+      packId: z.string().min(1),
+      paymentMethod: z.enum([
+        "card",
+        "transfer",
+        "paypal",
+        "apple_pay",
+        "google_pay",
+      ]),
+    }),
+    response: z.object({
+      balanceCoins: z.number(),
+      receipt: atmReceiptShape,
+    }),
+    async handler(ctx, args) {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      await requireAtmConsent(ctx, user);
+      await requireAtmPin(ctx, user, args.pin);
+      const result = await doBuyCoins(
+        ctx,
+        user,
+        args.packId,
+        args.paymentMethod,
+      );
+      ctx.invalidateQueries();
+      return result;
+    },
+  }),
+
+  atmRequestPayout: defineAction({
+    description:
+      "Výber inside the virtual ATM, PIN-verified: converts the user's coins into money and records the transfer to their saved bank account — the same conversion, minimum, cooldown and daily limits as a cash-out from the gift gallery. The ATM automatically charges a 1.58 EUR fee for the transfer and 0.49 EUR for the SMS notification \"Ediechatt: váš prevod prebehol úspešne na váš účet.\" that follows within a minute; both fees are credited to the founder's company account (the owner revenue ledger) at once. The machine then issues a real paper statement (výpis) from its cash-withdrawal slot and sends the same statement as a message into the user's private Ediechatt Bankomat chat, where it can be downloaded/saved or deleted; at every transaction the ATM automatically deducts 10 coins (0.10 EUR) for the founder, credited to his company account from the remaining balance and credited to the founder's company account. The transfer is a simulated in-app record in the trial operation (terms section 5): no real bank transfer is made and the SMS is shown in-app only.",
+    request: z.object({
+      token: tokenField,
+      pin: z
+        .string()
+        .regex(/^\d{4}$/, "PIN kód musí mať presne 4 číslice."),
+      coins: z.number().int().positive().max(10000000),
+    }),
+    response: z.object({
+      payoutId: z.number(),
+      eurCents: z.number(),
+      balanceCoins: z.number(),
+      receipt: atmReceiptShape,
+    }),
+    async handler(ctx, args) {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      await requireAtmConsent(ctx, user);
+      await requireAtmPin(ctx, user, args.pin);
+      const result = await doRequestPayout(ctx, user, args.coins);
+      ctx.invalidateQueries();
+      return result;
+    },
+  }),
+
+  atmTransferCoins: defineAction({
+    description:
+      "Prevod inside the virtual ATM, PIN-verified: sends coins to another person's ATM account ONLY as a darčekový balíček — one of six beautifully wrapped little boxes (č. 1: 2 000 coins for 3 000, č. 2: 5 000 for 6 500, č. 3: 10 000 for 12 500, č. 4: 20 000 for 25 000, č. 5: 50 000 for 60 000, č. 6: 100 000 for 120 000). There is no free-amount transfer. The sender pays the box's price from their ATM balance, the recipient — the registered user their chosen contact stands for — is credited the box's contents into their ATM at the same moment and sees it under Príjem, and the difference between price and contents is credited to the founder's company account (the owner revenue ledger). Recorded in both users' histories. The machine then issues a real paper statement (výpis) from its cash-withdrawal slot and sends the same statement as a message into the sender's private Ediechatt Bankomat chat, where it can be downloaded/saved or deleted; at every transaction the ATM automatically deducts 10 coins (0.10 EUR) for the founder on top of the box's price. Fails when the package does not exist, when the contact is not a registered user, when the sender blocked the contact, or when the balance does not cover the price plus the 10-coin transaction fee.",
+    request: z.object({
+      token: tokenField,
+      pin: z
+        .string()
+        .regex(/^\d{4}$/, "PIN kód musí mať presne 4 číslice."),
+      contactId: z.number().int().positive(),
+      packageId: z.string().min(1).max(40),
+    }),
+    response: z.object({
+      balanceCoins: z.number(),
+      receipt: atmReceiptShape,
+    }),
+    async handler(ctx, args) {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      await requireAtmConsent(ctx, user);
+      await requireAtmPin(ctx, user, args.pin);
+      const pack = ATM_GIFT_PACKAGES.find((p) => p.id === args.packageId);
+      if (!pack) {
+        throw new Error(
+          "Taký darčekový balíček neexistuje. Mince sa do bankomatu iného človeka posielajú len v balíčkoch č. 1 až 6.",
+        );
+      }
+      const contact = await requireContact(ctx, args.contactId);
+      await requireNotBlocked(ctx, user.id, args.contactId);
+      await requireNotBlockedByRecipient(ctx, user, contact);
+      const recipient = await findUserForContact(ctx, contact, user.id);
+      if (!recipient) {
+        throw new Error(
+          "Tomuto kontaktu sa balíček poslať nedá — nie je registrovaný v Edie chatt. Balíčky fungujú len medzi registrovanými používateľmi.",
+        );
+      }
+      const db = ctx.db<typeof schema>();
+      // The balance must cover the box's price AND the 0.10 EUR
+      // fee for the printed statement issued after it.
+      const balanceBefore = await getBalance(ctx, user.id);
+      if (balanceBefore < pack.priceCoins + ATM_RECEIPT_FEE_COINS) {
+        throw new Error(
+          `Nedostatok mincí: darčekový balíček č. ${pack.number} stojí ${pack.priceCoins.toLocaleString("sk-SK")} mincí a poplatok za výpis je ${ATM_RECEIPT_FEE_COINS} mincí (${eurLabel(ATM_RECEIPT_FEE_EUR_CENTS)}), spolu ${(pack.priceCoins + ATM_RECEIPT_FEE_COINS).toLocaleString("sk-SK")}, v bankomate máš ${balanceBefore.toLocaleString("sk-SK")}.`,
+        );
+      }
+      const debitedBalance = await debitBalance(ctx, user.id, pack.priceCoins);
+      if (debitedBalance == null) {
+        throw new Error(
+          "Zostatok bankomatu sa práve zmenil inou operáciou — skús to prosím znova.",
+        );
+      }
+      // The recipient is credited the box's contents into their
+      // ATM at once; the difference between price and contents
+      // goes to the founder's company account.
+      await creditBalance(ctx, recipient.id, pack.coins);
+      const founderCoins = pack.priceCoins - pack.coins;
+      await db.batch([
+        db.insert(schema.transactions).values({
+          userId: user.id,
+          kind: "transfer",
+          label: `Darčekový balíček č. ${pack.number} pre používateľa ${recipient.name}`,
+          coinsDelta: -pack.priceCoins,
+          eurCents: null,
+        }),
+        db.insert(schema.transactions).values({
+          userId: recipient.id,
+          kind: "transfer_received",
+          label: `Darčekový balíček č. ${pack.number} od používateľa ${user.name}`,
+          coinsDelta: pack.coins,
+          eurCents: null,
+        }),
+        db.insert(schema.commissions).values({
+          giftId: pack.id,
+          giftName: `Darčekový balíček č. ${pack.number}`,
+          buyerUserId: user.id,
+          buyerName: user.name,
+          contactId: contact.id,
+          contactName: contact.name,
+          buyerFeeEurCents: founderCoins,
+          recipientFeeEurCents: 0,
+          totalEurCents: founderCoins,
+          coinsCharged: pack.priceCoins,
+        }),
+      ]);
+      const issued = await issueAtmReceipt(ctx, user, {
+        kind: "transfer",
+        title: `Darčekový balíček č. ${pack.number}`,
+        detail: [
+          `Príjemca: ${recipient.name}`,
+          `Balíček č. ${pack.number} obsahuje: ${pack.coins.toLocaleString("sk-SK")} mincí`,
+          `Cena balíčka: ${pack.priceCoins.toLocaleString("sk-SK")} mincí (${eurLabel(pack.priceCoins)})`,
+          `Príjemcovi pripísané do bankomatu: ${pack.coins.toLocaleString("sk-SK")} mincí`,
+        ].join("\n"),
+        coinsDelta: -pack.priceCoins,
+        eurCents: pack.priceCoins,
+      });
+      ctx.invalidateQueries();
+      return issued;
+    },
+  }),
+
+  atmRequestStatement: defineAction({
+    description:
+      "Výpis účtu inside the virtual ATM, PIN-verified: at the person's own voluntary request the machine prints an account statement (stav účtu and the latest transactions) as paper from its cash-withdrawal slot and sends the same statement as a message into the user's private Ediechatt Bankomat chat, where it can be downloaded/saved or deleted. The printed statement costs 100 virtual coins, deducted from the balance and credited to the founder's company account at once. Checking the balance on screen (Zostatok) stays free — only the printed statement is paid. Fails when the balance does not cover the 100 coins.",
+    request: z.object({
+      token: tokenField,
+      pin: z
+        .string()
+        .regex(/^\d{4}$/, "PIN kód musí mať presne 4 číslice."),
+    }),
+    response: z.object({
+      ok: z.literal(true),
+      balanceCoins: z.number(),
+      receipt: atmReceiptShape,
+    }),
+    async handler(
+      ctx,
+      args,
+    ): Promise<{
+      ok: true;
+      balanceCoins: number;
+      receipt: z.infer<typeof atmReceiptShape>;
+    }> {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      await requireAtmConsent(ctx, user);
+      await requireAtmPin(ctx, user, args.pin);
+      const db = ctx.db<typeof schema>();
+      const balanceBefore = await getBalance(ctx, user.id);
+      const bankRows = await db
+        .select()
+        .from(schema.bankDetails)
+        .where(eq(schema.bankDetails.userId, user.id));
+      const bank = bankRows[0];
+      const recent = await db
+        .select()
+        .from(schema.transactions)
+        .where(eq(schema.transactions.userId, user.id))
+        .orderBy(desc(schema.transactions.id))
+        .limit(5);
+      const detail = [
+        `Stav účtu: ${balanceBefore.toLocaleString("sk-SK")} mincí (${eurLabel(balanceBefore)})`,
+        ...(bank ? [`Účet: ${maskIban(bank.iban)}`] : []),
+        ...recent.map(
+          (r) =>
+            `${r.createdAt.toLocaleDateString("sk-SK")} ${r.label}: ${r.coinsDelta > 0 ? "+" : ""}${r.coinsDelta.toLocaleString("sk-SK")} mincí`,
+        ),
+      ].join("\n");
+      const issued = await issueAtmReceipt(ctx, user, {
+        kind: "statement",
+        title: "Výpis účtu",
+        detail,
+        coinsDelta: 0,
+        eurCents: null,
+        feeCoins: ATM_STATEMENT_FEE_COINS,
+      });
+      ctx.invalidateQueries();
+      return {
+        ok: true,
+        balanceCoins: issued.balanceCoins,
+        receipt: issued.receipt,
+      };
+    },
+  }),
+
+  listAtmReceipts: defineAction({
+    description:
+      "Lists the signed-in user's own printed ATM statements (výpisy) — the messages in their private Ediechatt Bankomat chat — oldest first, capped at the latest 200. Every completed ATM transaction (coin purchase, withdrawal, coin transfer) issues one statement; receipts are strictly per-user and nobody else can read them.",
+    request: z.object({
+      token: tokenField,
+      limit: z.number().int().positive().max(200).default(200),
+    }),
+    response: z.object({ receipts: z.array(atmReceiptShape) }),
+    async handler(ctx, args) {
+      const user = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.atmReceipts)
+        .where(eq(schema.atmReceipts.userId, user.id))
+        .orderBy(desc(schema.atmReceipts.id))
+        .limit(args.limit);
+      rows.reverse();
+      return { receipts: rows.map(publicAtmReceipt) };
+    },
+  }),
+
+  deleteAtmReceipt: defineAction({
+    description:
+      "Deletes one of the signed-in user's own ATM statements (výpis) from their private Ediechatt Bankomat chat. Only the owner of the statement can delete it; the transaction and fee records in the history stay untouched.",
+    request: z.object({
+      token: tokenField,
+      receiptId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const user = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const deleted = await db
+        .delete(schema.atmReceipts)
+        .where(
+          and(
+            eq(schema.atmReceipts.id, args.receiptId),
+            eq(schema.atmReceipts.userId, user.id),
+          ),
+        )
+        .returning({ id: schema.atmReceipts.id });
+      if (deleted.length === 0) {
+        throw new Error("Výpis sa nenašiel.");
+      }
+      ctx.invalidateQueries();
+      return { ok: true };
     },
   }),
 } satisfies ActionsModule;

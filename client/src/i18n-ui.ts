@@ -13,9 +13,39 @@ const SK_A = {
   // ---- shared ------------------------------------------------------------
   cancel: "Zrušiť",
   delete: "Odstrániť",
+  deleteMessageAria: "Odstrániť správu",
+  deletePhotoAria: "Odstrániť fotku",
+  deleteVideoAria: "Odstrániť video",
+  deleteMessageQ: "Odstrániť túto správu?",
+  deletePhotoQ: "Odstrániť túto fotku?",
+  deleteVideoQ: "Odstrániť toto video?",
+  deleteMessageText:
+    "Odstráni sa z chatu pre oboch a nedá sa to vrátiť späť.",
+  deleteGiftAria: "Odstrániť darček",
+  deleteGiftQ: "Odstrániť tento darček z chatu?",
+  deleteGiftText:
+    "Bankovka sa odstráni z chatu pre oboch. Mince a záznam o platbe zostávajú bez zmeny.",
+  deleteForMeText:
+    "Odstráni sa len z tvojho chatu. Druhá osoba ju bude vidieť aj naďalej.",
+  trashTitle: "Kôš",
+  trashHint:
+    "Podrž prst na správe alebo fotke v chate — objaví sa kôš. Ťukni na kôš a správa sa presunie sem.",
+  trashEmpty: "Kôš je prázdny.",
+  trashAutoNote:
+    "Kôš sa vyprázdni sám: každá správa sa z neho natrvalo vymaže 24 hodín po odstránení.",
+  trashEmptyNow: "Vyprázdniť kôš teraz",
+  trashFromChat: "Chat: {name}",
+  trashExpires: "Vymaže sa: {when}",
+  movedToTrash: "Presunuté do koša. Kôš sa vyprázdni sám o 24 hodín.",
+  customBgTitle: "Vlastná fotka ako pozadie",
+  customBgText:
+    "Ťukni na tlačidlo — systém si vyžiada povolenie vstúpiť do tvojej galérie. Po povolení si vyberieš fotku a tá bude pozadím celej aplikácie. Fotka zostáva len v tomto telefóne.",
+  customBgPick: "Vybrať fotku z galérie",
+  customBgRemove: "Odstrániť vlastnú fotku",
+  customBgError: "Túto fotku sa nepodarilo uložiť. Skús inú fotku.",
   back: "Späť",
   send: "Poslať",
-  sending: "Odosielam…",
+  sending: "Posielam…",
   paying: "Platím…",
   processingPayment: "Spracovávam platbu…",
   tryAgain: "Skúsiť znova",
@@ -27,9 +57,9 @@ const SK_A = {
   banknoteAlt: "Obrázok vlastnej hracej bankovky Ediechatt {name}",
   sendGiftAria: "Poslať darček {name} za {coins} mincí",
   giftFeeNote:
-    "V peňaženke máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojej peňaženky.",
+    "V bankomate máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojho bankomatu.",
   giftFeeNoteChat:
-    "V peňaženke máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojej peňaženky. Darček sa odošle rovno do chatu.",
+    "V bankomate máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojho bankomatu. Darček sa odošle rovno do chatu.",
   valuePriceLine: "Hodnota {value} · cena {coins} mincí ({price})",
   exclusiveBadge: "Exkluzívna sekcia",
   mediaErrPickFirst: "Najprv vyber fotku alebo video.",
@@ -66,11 +96,55 @@ const SK_A = {
   // ---- chat list -----------------------------------------------------------
   searchChats: "Hľadať v mojich chatoch",
   searchChatsPh: "Hľadať v mojich chatoch…",
+  findPerson: "Vyhľadať",
+  searchError: "Hľadanie sa nepodarilo. Skús to znova.",
+  onlineNow: "Online",
+  offlineNow: "Offline",
+  findPersonPh: "Zadaj meno známeho…",
+  findPersonText:
+    "Nájdi známeho medzi ľuďmi v Edie chatt a pošli mu žiadosť o spojenie.",
   addPerson: "Pridať človeka",
   addPersonFirst: "Pridať prvého človeka",
   whoAdd: "Koho chceš pridať?",
   whoAddText:
-    "Vyber známeho a pošli mu žiadosť. Keď ju prijme, môžete si písať, volať aj posielať darčeky.",
+    "Vyhľadaj osobu podľa mena, pošli jej žiadosť a napíš jej 3 správy. Keď žiadosť prijme, uloží sa do tvojich priateľov a môžete spolu chatovať, volať aj posielať si darčeky.",
+  searchVerb: "Vyhľadať",
+  writeMessageVerb: "Napísať správu",
+  introText:
+    "Môžeš napísať 3 správy. Osoba si ich prečíta so žiadosťou; keď ju prijme, správy budú v chate a osoba sa uloží do priateľov.",
+  introCount: "Napísané správy: {sent}/3",
+  introPh: "Napíš správu…",
+  introSend: "Odoslať správu",
+  introDone:
+    "Už si napísal 3 správy. Ďalšie budeš písať v chate, keď osoba žiadosť prijme.",
+  profileOf: "Profil: {name}",
+  profileHint:
+    "Stlač Poslať žiadosť, potom napíš 3 správy a čakaj na prijatie.",
+  alreadyFriends: "Už ste priatelia — môžete chatovať, volať aj posielať si darčeky.",
+  blockVerb: "Zablokovať",
+  unblockVerb2: "Odblokovať",
+  restrictVerb: "Obmedziť",
+  unrestrictVerb: "Zrušiť obmedzenie",
+  reportVerb: "Nahlásiť",
+  removeProfileVerb: "Odstrániť profil",
+  blockProfileText:
+    "Osoba ti už nebude môcť písať, volať, posielať darčeky ani žiadosť. Priateľstvo medzi vami sa ukončí.",
+  restrictProfileText:
+    "Osoba ti nebude môcť písať, volať, posielať darčeky ani žiadosť, kým obmedzenie nezrušíš.",
+  removeProfileText:
+    "Profil osoby zmizne z tvojich priateľov a chatov. Jej účet sa nezmaže — odstráni sa len u teba.",
+  reportProfileText: "Vyber dôvod nahlásenia. Nahlásenie uvidí majiteľ aplikácie.",
+  moderationDone: "Hotovo.",
+  reportSent: "Nahlásenie bolo odoslané. Ďakujeme.",
+  sendMediaBtn: "Poslať fotku alebo video z galérie",
+  downloadToGallery: "Stiahnuť do galérie",
+  mediaExpiresNote: "Stiahni si to do 24 hodín — potom to systém z chatu sám odstráni. Zmizne: {when}",
+  mediaSending: "Odosielam fotku/video…",
+  mediaTooBigPhoto: "Fotka je príliš veľká. Vyber fotku do 4 MB.",
+  mediaTooBigVideo: "Video je príliš veľké. Vyber video do 15 MB.",
+  mediaBadType: "Vyber fotku (JPG, PNG, WebP) alebo video (MP4, WebM, MOV).",
+  playVideoAria: "Prehrať video",
+  videoPlayFailed: "Video sa nepodarilo prehrať. Stiahni si ho do galérie.",
   closeAdding: "Zavrieť pridávanie",
   typeNameFirst: "Najprv napíš meno.",
   orTypeName: "Alebo napíš meno:",
@@ -97,7 +171,7 @@ const SK_A = {
   requestsAria: "Žiadosti o pridanie",
   newRequests: "Nové žiadosti ({count})",
   requestsText:
-    "Títo ľudia sa chcú s tebou spojiť. Keď žiadosť prijmeš, môžete si písať, volať a posielať darčeky.",
+    "Títo ľudia sa chcú s tebou spojiť a napísali ti správy. Keď žiadosť prijmeš, uložia sa do tvojich priateľov a môžete spolu chatovať, volať a posielať si darčeky.",
   sentRequestToYou: "poslal ti žiadosť",
   declineVerb: "Odmietnuť",
   declineRequestAria: "Odmietnuť žiadosť od {name}",
@@ -189,7 +263,6 @@ const SK_A = {
   blockQ: "Zablokovať {name}?",
   blockText:
     "Zablokovanému kontaktu nebudeš môcť písať, volať ani posielať darčeky. V zozname chatov bude označený ako zablokovaný a kedykoľvek ho môžeš odblokovať.",
-  blockVerb: "Zablokovať",
   blockAria: "Zablokovať kontakt {name}",
 };
 
@@ -247,9 +320,9 @@ const SK_B = {
     "Spojenie sa nepodarilo nadviazať. Skontroluj internetové pripojenie na oboch zariadeniach.",
   callStartFail: "Hovor sa nepodarilo začať. Skús to znova.",
   sendGiftInCallAria: "Poslať darček {name} za {coins} mincí počas hovoru",
-  addPeople: "Pridať ľudí",
+  addPeople: "Pozvať priateľa",
   addPeopleAria: "Pridať ďalších ľudí do tohto hovoru",
-  addPeopleTitle: "Pridať ľudí do hovoru",
+  addPeopleTitle: "Pozvať priateľa do videohovoru",
   addPeopleSub:
     "Pošli pozvánku — človek sa pripojí, len keď ju sám prijme. Bez jeho súhlasu sa do hovoru nedostane.",
   inviteVerb: "Pozvať",
@@ -324,8 +397,6 @@ const SK_B = {
   joinedPill: "Pripojený",
   joinRoomVerb: "Pripojiť sa",
   joiningVerb: "Pripájam…",
-  groupCallExplain:
-    "Skupinový videohovor funguje ako na Messengeri: každý, kto ťukne na videohovor, sa hneď pripojí a všetci sa vidíte a počujete navzájom. Nikto nevysiela sám a nikto nečaká, kým iný skončí. Počas hovoru môžeš písať do miestnosti aj posielať darčeky.",
   visitorText:
     "Zatiaľ si len návštevník. Pripoj sa a môžeš písať správy aj posielať darčeky.",
   giftSectionAria: "Sekcia darčekov miestnosti {name}",
@@ -396,17 +467,17 @@ const SK_C = {
   uniformPrice: "Jednotná cena pre kupujúceho",
   buyerPays: "Kupujúci zaplatí",
   banknoteFeeNote:
-    "Z ceny bankovky idú 3,50 € zakladateľovi Edie chatt; príjemcovi sa hneď pripíše zvyšok jej hodnoty v minciach ({credited}) do jeho vlastnej peňaženky a nič neplatí. Poplatky za výplatu (prevod {transfer} + SMS {sms}, spolu {total}) sa strhnú až pri výplate mincí z vlastnej peňaženky.",
+    "Z ceny bankovky idú 3,50 € zakladateľovi Edie chatt; príjemcovi sa hneď pripíše zvyšok jej hodnoty v minciach ({credited}) do jeho vlastného bankomatu a nič neplatí. Poplatky za výplatu (prevod {transfer} + SMS {sms}, spolu {total}) sa strhnú až pri výplate mincí z vlastného bankomatu.",
   videoGiftPrice: "Cena video darčeka",
   giftPriceLabel: "Cena darčeka",
   shareFeeNote:
-    "Z ceny darčeka idú 3,50 € zakladateľovi Edie chatt; príjemcovi sa hneď pripíše zvyšok ceny v minciach ({credited}) do jeho vlastnej peňaženky a nič neplatí. Poplatky za výplatu (prevod {transfer} + SMS {sms}, spolu {total}) sa strhnú až pri výplate mincí z vlastnej peňaženky.",
+    "Z ceny darčeka idú 3,50 € zakladateľovi Edie chatt; príjemcovi sa hneď pripíše zvyšok ceny v minciach ({credited}) do jeho vlastného bankomatu a nič neplatí. Poplatky za výplatu (prevod {transfer} + SMS {sms}, spolu {total}) sa strhnú až pri výplate mincí z vlastného bankomatu.",
   giftLineItem: "Darček {name}",
   totalWord: "Spolu",
-  walletAria: "Peňaženka",
-  yourWallet: "Tvoja peňaženka",
+  walletAria: "Bankomat",
+  yourWallet: "Tvoj virtuálny bankomat",
   walletText:
-    "Mincami platíš za darčeky. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. Bankovky v galérii stoja podľa sumy na nich, ostatné darčeky stoja jednotných 25 € (2 500 mincí). Pri výplate vlastných mincí na účet sa strhne poplatok za prevod 1,50 € a SMS upozornenie 0,49 €. Edie chatt je v skúšobnej prevádzke — platby aj výplaty sú len simulované v aplikácii, skutočné peniaze sa neposielajú (podmienky, bod 5).",
+    "Mincami platíš za darčeky. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. Bankovky v galérii stoja podľa sumy na nich, ostatné darčeky stoja jednotných 25 € (2 500 mincí). Pri výplate vlastných mincí na účet sa strhne poplatok za prevod 1,58 € a SMS upozornenie 0,49 €. Edie chatt je v skúšobnej prevádzke — platby aj výplaty sú len simulované v aplikácii, skutočné peniaze sa neposielajú (podmienky, bod 5).",
   wallet18Note:
     "Nákup mincí, darčeky aj výplaty sú len pre dospelých (18+) s potvrdeným vekom podľa podmienok používania.",
   buyCoinsTitle: "Kúpiť mince",
@@ -418,23 +489,26 @@ const SK_C = {
   callGiftStep1: "Krok 1 z 2 · Najprv zaplať darček",
   payWithMethodHeading: "Alebo zaplať inak — všetky spôsoby platby:",
   callGiftStep2: "Krok 2 z 2 · Darček je zaplatený — teraz ho odošli",
-  payFromWallet: "Zaplatiť z peňaženky · {total} mincí",
+  payFromWallet: "Zaplatiť z bankomatu · {total} mincí",
   needMoreCoins:
-    "Chýba ti {missing} mincí. Vyber balíček mincí a zaplať kartou, bankovým prevodom, cez PayPal, Apple Pay alebo Google Pay — hovor pritom nemusíš ukončiť.",
+    "Na tento darček ti chýba {missing} mincí, preto sa ešte nedá poslať. Mince si dokúpiš tlačidlom Bankomat a potom ťukni na „Poslať darček“ znova — darček sa pošle hneď.",
   giftPaidNote:
-    "Zaplatené. Ťukni na „Odoslať darček“ a darček sa hneď objaví vo videohovore.",
-  giftPaidNoteGeneric: "Zaplatené. Ťukni na „Odoslať darček“ a darček sa hneď odošle.",
-  sendGiftNowBtn: "Odoslať darček",
+    "Ťukni na „Poslať darček“ a darček sa hneď objaví vo videohovore. Cena sa strhne z bankomatu.",
+  giftPaidNoteGeneric: "Ťukni na „Poslať darček“ a darček sa hneď pošle. Cena sa strhne z bankomatu.",
+  sendGiftNowBtn: "Poslať darček",
+  sendGiftToNameBtn: "Poslať darček · {name}",
+  pickRecipientFirst: "Najprv vyber, komu darček pošleš.",
+  recipientSelectedWord: "Vybraný",
   selectGiftBtn: "Vybrať",
   luxTitle: "Luxusné darčeky",
   luxSub:
-    "Luxusná séria Edie chatt: každý darček stojí 25 € (2 500 mincí) — rovnako ako všetky darčeky v galérii. Po zakúpení a odoslaní dostane príjemca 2 150 mincí do svojej peňaženky (cena mínus 3,50 € pre zakladateľa).",
+    "Luxusná séria Edie chatt: každý darček stojí 25 € (2 500 mincí) — rovnako ako všetky darčeky v galérii. Po zakúpení a odoslaní dostane príjemca 2 150 mincí do svojho bankomatu (cena mínus 3,50 € pre zakladateľa).",
   luxWindow1: "Šperky a zlato",
   luxWindow2: "Luxusné zážitky",
   luxWindow3: "Prestíž",
-  sendGiftWord: "Odoslať",
+  sendGiftWord: "Poslať",
   giftPaidNoteGallery:
-    "Zaplatené. Teraz vyber, komu darček pošleš — objaví sa mu rovno v chate a hodnota darčeka sa mu hneď pripíše do peňaženky.",
+    "Vyber, komu darček pošleš, a ťukni na veľké tlačidlo „Poslať darček“. Objaví sa mu rovno v chate a hodnota darčeka sa mu hneď pripíše do bankomatu.",
   buyPackAria: "Kúpiť {coins} mincí za {price}",
   loadingShop: "Načítavam obchod…",
   shopLoadError: "Obchod sa nepodarilo načítať.",
@@ -478,17 +552,19 @@ const SK_C = {
   paidUnsentText: "Už si zaplatil — stačí vybrať príjemcu, znova sa neplatí.",
   finishSending: "Dokončiť odoslanie",
   finishSendAria: "Dokončiť odoslanie zaplateného {kind} darčeka",
-  walletHistory: "História peňaženky",
+  walletHistory: "História bankomatu",
   noTransactions: "Zatiaľ žiadne nákupy ani odoslané darčeky.",
   ownerRevenue: "Výnosy majiteľa",
   ownerRevenueText:
-    "Príjem zakladateľa aplikácie: pevných 3,50 € z každého zakúpeného darčeka — bankovky, klasické aj luxusné darčeky, video darček aj vlastné foto a video darčeky, žiadne percentá — a podiel z každého predaja partnerskej firmy v sekcii Obchod — percentá podľa dohody s danou firmou. Príjemca dostane cenu darčeka zníženú o 3,50 € v minciach do svojej peňaženky (pri darčeku za 25 € je to 2 150 mincí). Poplatky za výplatu na účet (prevod 1,50 € + SMS 0,49 €) sa počítajú zvlášť pri výplate.",
+    "Príjem zakladateľa aplikácie: pevných 3,50 € z každého zakúpeného darčeka — bankovky, klasické aj luxusné darčeky, video darček aj vlastné foto a video darčeky, žiadne percentá — a podiel z každého predaja partnerskej firmy v sekcii Obchod — percentá podľa dohody s danou firmou. Príjemca dostane cenu darčeka zníženú o 3,50 € v minciach do svojho bankomatu (pri darčeku za 25 € je to 2 150 mincí). Poplatky za výplatu na účet (prevod 1,58 € + SMS 0,49 €) bankomat pri každej výplate automaticky strhne a hneď pripíše sem, na firemný účet zakladateľa. Rovnako sem bankomat pripíše pevný poplatok 0,10 € za každý papierový výpis vydaný po transakcii v bankomate.",
   totalRevenue: "Celkový výnos",
   fromBuyers: "Od kupujúcich",
   fromRecipients: "Od príjemcov",
   noCommissions: "Zatiaľ žiadne výnosy.",
   revenueShopShare: "podiel zakladateľa z predaja v obchode · {total}",
+  revenuePayoutFees: "poplatky za výplatu (prevod {transfer} + SMS {sms}) · {total}",
   revenueFounderShare: "darček · {total}",
+  revenuePackageShare: "darčekový balíček — rozdiel ceny a obsahu zakladateľovi · {total}",
   revenueBuyerRecipient: "kupujúci {buyer} + príjemca {recipient}",
   revenueBuyerPrice: "cena kupujúceho {buyer}",
   paymentForCoins: "Platba za mince",
@@ -516,7 +592,7 @@ const SK_C = {
   chooseRecipient: "Vybrať príjemcu darčeka",
   whoSendGift: "Komu pošleš {name}?",
   closeRecipientAria: "Zavrieť výber príjemcu",
-  inWalletYouHave: "V peňaženke máš {balance} mincí.",
+  inWalletYouHave: "V bankomate máš {balance} mincí.",
   sendGiftToAria: "Poslať darček {gift} kontaktu {name}",
   noContactsGifts: "Nemáš žiadne kontakty. Najprv si nejaký pridaj v chatoch.",
   ownGiftSheetAria: "Vlastný darček — najprv platba, potom odoslanie",
@@ -527,7 +603,7 @@ const SK_C = {
     "V chate sa z videa prehrá len prvých 5 sekúnd, aj keď je video dlhšie.",
   priceMediaLine: "Cena {kind} darčeka",
   ofWhichOwner: "Z toho majiteľovi aplikácie",
-  inWalletShort: "V peňaženke máš",
+  inWalletShort: "V bankomate máš",
   step1Text:
     "Krok 1 z 2: Najprv zaplať. Príjemcu si vyberieš až po platbe — bez platby sa darček odoslať nedá.",
   paidFeature18: "Platená funkcia len pre dospelých (18+).",
@@ -606,7 +682,7 @@ const SK_C = {
   convertTitle: "Premeniť na peniaze",
   convertAria: "Premena darčekov na peniaze",
   convertText:
-    "Tu si premieňaš mince zo svojej peňaženky. Edie chatt je v skúšobnej prevádzke, preto je výplata zatiaľ len simulovaný záznam v aplikácii — skutočné peniaze sa na účet neposielajú a záznam sa po 5 minútach označí ako vyplatený (podmienky, bod 5). Kurz je 100 mincí = 1 €, minimálna výplata je {min} €. Zo sumy sa počítajú poplatky za prevod {transfer} a SMS upozornenie {sms} (spolu {total}), ktoré sa budú strhávať rovnako aj v skutočnej prevádzke.",
+    "Tu si premieňaš mince zo svojho bankomatu. Edie chatt je v skúšobnej prevádzke, preto je výplata zatiaľ len simulovaný záznam v aplikácii — skutočné peniaze sa na účet neposielajú a záznam sa po 5 minútach označí ako vyplatený (podmienky, bod 5). Kurz je 100 mincí = 1 €, minimálna výplata je {min} €. Zo sumy sa počítajú poplatky za prevod {transfer} a SMS upozornenie {sms} (spolu {total}), ktoré sa budú strhávať rovnako aj v skutočnej prevádzke.",
   convertSimBold: "len simulovaný záznam v aplikácii",
   payout18Note:
     "Výplata je len pre dospelých (18+) a len na účet vedený na tvoje meno.",
@@ -634,7 +710,7 @@ const SK_C = {
   changeVerb: "Zmeniť",
   amountEurLabel: "Suma v eurách",
   allWord: "Všetko",
-  coinsInWalletLine: "= {coins} mincí · v peňaženke máš {balance} mincí",
+  coinsInWalletLine: "= {coins} mincí · v bankomate máš {balance} mincí",
   feesNetLine:
     "Poplatky {fees} (prevod {transfer} + SMS {sms}) — čistá suma výplaty je {net} (v skúšobnej prevádzke len záznam v aplikácii).",
   continueBtn: "Pokračovať",
@@ -660,7 +736,7 @@ const SK_C = {
   errHolder: "Zadaj meno držiteľa účtu.",
   errIban: "Zadaj celý IBAN.",
   errMinPayout: "Minimálna výplata je {min} €.",
-  errNotEnoughCoins: "Nedostatok mincí: potrebuješ {need}, v peňaženke máš {balance}.",
+  errNotEnoughCoins: "Nedostatok mincí: potrebuješ {need}, v bankomate máš {balance}.",
   // ---- auth errors -----------------------------------------------------------------
   gateErrDob: "Zadaj svoj dátum narodenia.",
   gateErrAdult: "Zaškrtni, že máš 18 rokov alebo viac.",
@@ -715,7 +791,7 @@ const SK_D = {
   hIntroB:
     ". Každá izba funguje samostatne a automaticky: sama si vypýta platbu, overí, že platba bola prijatá, a až potom ti odovzdá nový tajný kód len pre tvoj prenájom, ktorým si izbu sám otvoríš. Pozvať môžeš, koho chceš — bez tvojho pozvania alebo kódu sa dnu nikto iný nedostane. V izbe sa dá písať, volať s videom aj posielať darčeky a všetko, čo sa v nej odohrá, sa po 24 hodinách automaticky vymaže. Keď doba prenájmu skončí, izba sa sama uzatvorí a pre ďalšieho prenajímateľa sa vygeneruje nový kód.",
   hWalletLine:
-    "V peňaženke máš {balance} mincí · prenájom stojí {price} mincí (30 €)",
+    "V bankomate máš {balance} mincí · prenájom stojí {price} mincí (30 €)",
   hLoading: "Načítavam izby hotela…",
   hLoadError: "Hotel sa nepodarilo načítať. Skús to o chvíľu znova.",
   hTileFreeAria: "Izba č. {n} je voľná — prenajať za 30 € na 48 hodín",
@@ -737,12 +813,12 @@ const SK_D = {
     "Rezervovaná izba sa uvoľní po 48 hodinách od prenájmu, alebo keď ju prenajímateľ ukončí skôr.",
   hTermsTitle: "Podmienky prenájmu a pravidlá hotela",
   hTerm1:
-    "Prenájom izby stojí 30 € (3 000 mincí) a trvá 48 hodín od zaplatenia. Platí sa mincami z peňaženky: až keď sa mince skutočne odpočítajú, izba prenajímateľovi odovzdá nový tajný kód, ktorým si izbu sám otvorí. Platba je v skúšobnej prevádzke len simulovaná v aplikácii — skutočné peniaze sa neposielajú (podmienky používania, bod 5).",
+    "Prenájom izby stojí 30 € (3 000 mincí) a trvá 48 hodín od zaplatenia. Platí sa mincami z bankomatu: až keď sa mince skutočne odpočítajú, izba prenajímateľovi odovzdá nový tajný kód, ktorým si izbu sám otvorí. Platba je v skúšobnej prevádzke len simulovaná v aplikácii — skutočné peniaze sa neposielajú (podmienky používania, bod 5).",
   hTerm2Bold: "Za každú prenajatú izbu zodpovedá prenajímateľ",
   hTerm2:
     " — za všetko, čo sa v izbe odohrá, aj za ľudí, ktorým dá kód alebo ktorých do izby pozve.",
   hTerm3:
-    "Do izby smie vstúpiť len prenajímateľ a ľudia, ktorým dal kód. Kód nešír ďalej — kto kód pozná, môže do izby vstúpiť ako hosť.",
+    "Do izby smie vstúpiť len prenajímateľ a ľudia, ktorých prijme. Kód nešír ďalej — kto ho zadá, zaklope na dvere izby a prenajímateľ rozhodne, či ho pustí dnu.",
   hTerm4:
     "Prenajímateľ môže izbu kedykoľvek zatvoriť pre ostatných, odobrať hosťa a prenájom predčasne ukončiť. Pri predčasnom ukončení sa zaplatených 30 € (3 000 mincí) nevracia; tým nie je dotknuté zákonné právo na odstúpenie podľa bodu 10 podmienok používania, ak sa služba ešte nezačala plniť.",
   hTerm5:
@@ -757,21 +833,21 @@ const SK_D = {
   hCloseRentAria: "Zavrieť prenájom izby",
   hSecretCodeOf: "Tajný kód izby č. {n}",
   hRentedText:
-    "Mince boli odpočítané z tvojej peňaženky — izba je tvoja. Zapíš si kód: je nový, len pre tento prenájom, a otvoríš ním izbu ty aj ľudia, ktorých pozveš. Izbu máš do {endsAt}. Potom sa izba sama uzatvorí, kód prestane platiť a pre ďalšieho prenajímateľa sa vygeneruje nový kód.",
+    "Mince boli odpočítané z tvojho bankomatu — izba je tvoja. Zapamätaj si kód: je nový, len pre tento prenájom. Ľudia, ktorým ho povieš, ním zaklopú na dvere a ty ich pustíš dnu tlačidlom Prijať. Izbu máš do {endsAt}. Potom sa izba sama uzatvorí, kód prestane platiť a pre ďalšieho prenajímateľa sa vygeneruje nový kód.",
   hEnterRoom: "Vstúpiť do izby",
   hPayMethodAria: "Spôsob platby za prenájom izby",
   hRentDeduct:
-    "Z peňaženky sa ti strhne {price} mincí (30 €). Teraz máš {balance} mincí. Nový tajný kód izby sa ti ukáže hneď po odpočítaní mincí.",
+    "Z bankomatu sa ti strhne {price} mincí (30 €). Teraz máš {balance} mincí. Nový tajný kód izby sa ti ukáže hneď po odpočítaní mincí.",
   hAgreeAria: "Súhlasím s podmienkami prenájmu a pravidlami hotela",
   hAgreeA:
     "Súhlasím s podmienkami prenájmu a pravidlami hotela a beriem na vedomie, že ",
   hAgreeBold: "za prenajatú izbu zodpovedám ja ako prenajímateľ",
   hAgreeB: ". Celé podmienky nájdeš na tejto stránke pod zoznamom izieb.",
   hPayingVerb: "Izba overuje platbu…",
-  hPayBtn: "Zaplatiť 30 € a prenajať izbu",
+  hPayBtn: "Zaplatiť z bankomatu a prenajať izbu",
   hAgreeFirst: "Najprv prosím potvrď súhlas s podmienkami prenájmu vyššie.",
   hGiftWalletText:
-    "V peňaženke máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojej peňaženky.",
+    "V bankomate máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojho bankomatu.",
   hGiftSentRoom: "Darček {name} bol odoslaný do izby.",
   hGiftSectionAria: "Sekcia darčekov hotelovej izby č. {n}",
   hGiftSectionSub:
@@ -791,11 +867,28 @@ const SK_D = {
   hVerifyingCode: "Overujem kód…",
   hOpenRoomBtn: "Otvoriť izbu",
   hCodeGuestNote:
-    "Keď kód sedí, vstúpiš ako hosť prenajímateľa — uvidí ťa v zozname hostí a môže ťa z izby odobrať.",
+    "Keď kód sedí, pošle sa prenajímateľovi žiadosť o vstup. Keď ju prijme, izba sa ti otvorí a vstúpiš ako jeho hosť.",
   hClosedTitle: "Prenajímateľ izbu č. {n} zatvoril",
   hClosedText:
     "Kým ju znova neotvorí, dnu sa nedostane nikto okrem neho — ani hostia s pozvaním alebo s kódom.",
   hClosedUntil: "Prenájom trvá do {date}.",
+  hCodeCorrectClosed:
+    "Kód je správny, ale prenajímateľ má izbu práve zatvorenú. Keď ju znova otvorí, tento kód ťa pustí dnu.",
+  hCodeRememberNote:
+    "Kód si zapamätaj — kvôli bezpečnosti z obrazovky zmizne o 10 minút. Kód platí 24 hodín od zaplatenia a môžeš ho používať opakovane.",
+  hCodeHiddenNote:
+    "Kód sa kvôli bezpečnosti ukazoval len 10 minút po zaplatení a už sa nezobrazuje. Zapamätaný kód platí 24 hodín od prenájmu.",
+  hEntryRequestSent:
+    "Žiadosť o vstup bola odoslaná prenajímateľovi. Keď ju prijme, izba sa ti sama otvorí — táto obrazovka sa obnovuje sama, stačí počkať.",
+  hEntryRequestDeclined:
+    "Prenajímateľ tvoju žiadosť o vstup odmietol. Ak máš kód, môžeš zaklopať znova.",
+  hEntryRequestsTitle: "Žiadosti o vstup ({count})",
+  hAcceptBtn: "Prijať",
+  hDeclineBtn: "Odmietnuť",
+  hAcceptEntryAria: "Prijať žiadosť o vstup od {name}",
+  hDeclineEntryAria: "Odmietnuť žiadosť o vstup od {name}",
+  hTileMineRequestsAria:
+    "Izba č. {n} — tvoja izba, {count} žiadostí o vstup čaká na tvoje prijatie",
   hRoomTitle: "Izba č. {n}",
   hClosedBadge: "ZATVORENÁ",
   hTenantLine: "Prenajímateľ: {name}",
@@ -805,7 +898,7 @@ const SK_D = {
   hTenantPanelAria: "Ovládanie izby pre prenajímateľa",
   hSecretCodeLabel: "Tajný kód tejto izby",
   hCodeShareNote:
-    "Kód povedz len ľuďom, ktorých chceš pozvať dnu. Kto ho zadá, vstúpi ako tvoj hosť. Kód platí len počas tohto prenájmu — keď skončí, izba sa sama uzatvorí a ďalší prenajímateľ dostane nový kód.",
+    "Kód povedz len ľuďom, ktorých chceš pozvať dnu. Kto ho zadá, zaklope na dvere — dnu sa dostane, až keď jeho žiadosť prijmeš tlačidlom Prijať. Kód platí 24 hodín od prenájmu a kvôli bezpečnosti sa na obrazovke ukazuje len prvých 10 minút po zaplatení.",
   hGuestsInRoom: "Hostia v izbe ({count})",
   hNoGuests: "Zatiaľ tu nie je žiadny hosť.",
   hRemoveGuestAria: "Odobrať hosťa {name} z izby",
@@ -876,7 +969,7 @@ const SK_D = {
     " — skutočné peniaze sa nepresúvajú (podmienky, bod 5). Takto budú sumy a percentá fungovať aj v skutočnej prevádzke.",
   sAdultNote: "Premena a nákupy sú len pre dospelých (18+).",
   sConvertTitle: "Premeniť mince na peniaze",
-  sWalletA: "V peňaženke máš ",
+  sWalletA: "V bankomate máš ",
   sWalletB: " mincí ({eur}). Základný kurz je 100 mincí = 1 €.",
   sCountryLabel: "Tvoja krajina",
   sCurrencyLine:
@@ -891,7 +984,7 @@ const SK_D = {
   sConvertDone: "Hotovo — premenil si {coins} mincí na {amount}.",
   sErrPickCountry: "Najprv vyber krajinu.",
   sErrMinConvert: "Najmenej môžeš premeniť {min} mincí (1 €).",
-  sErrNotEnough: "Nedostatok mincí: chceš premeniť {want}, v peňaženke máš {have}.",
+  sErrNotEnough: "Nedostatok mincí: chceš premeniť {want}, v bankomate máš {have}.",
   sPartnersTitle: "Partnerské firmy a tovar",
   sPricesNote:
     "Ceny vidíš v eurách aj v mene tvojej krajiny ({code}) a platíš zo svojho nákupného zostatku v {code}.",
@@ -979,7 +1072,7 @@ const SK_D = {
     "Po 5 neúspešných pokusoch o prihlásenie v krátkom čase sa prihlásenie na účet na 15 minút zamkne, aby heslo nešlo uhádnuť skúšaním. Úspešné prihlásenie počítadlo vynuluje.",
   secP3Title: "Denné limity proti zneužitiu",
   secP3Text:
-    "Nákup mincí najviac 500 € za deň, darčeky najviac 1 000 € za deň, premena mincí najviac 1 000 € za deň a výplaty najviac 3 za deň s 10-minútovou prestávkou. Aj keby sa niekto dostal do účtu, server väčšiu sumu za jeden deň nepustí.",
+    "Nákup mincí najviac 5 000 € za deň, darčeky najviac 10 000 € za deň, premena mincí najviac 10 000 € za deň a výplaty najviac 3 za deň s 10-minútovou prestávkou. Aj keby sa niekto dostal do účtu, server väčšiu sumu za jeden deň nepustí.",
   secP4Title: "Výplata len na tvoj vlastný účet",
   secP4Text:
     "IBAN sa pri uložení kontroluje formátom aj kontrolným súčtom a výplata je možná len na účet vedený na tvoje meno (podmienky, bod 8). Každá zmena účtu aj výplata sa zapíše do tvojho bezpečnostného záznamu nižšie.",
@@ -1042,6 +1135,191 @@ const SK_D = {
   secEvLimitBlocked: "Operácia zastavená — denný limit",
   secEvSessionsClosed: "Odhlásené ostatné zariadenia",
   secEvContactFlagged: "Kontakt označený na kontrolu",
+  // ---- virtuálny bankomat -------------------------------------------------
+  atmTitle: "Virtuálny bankomat",
+  atmHomeBtn: "Bankomat",
+  atmSetupWelcome:
+    "Vitaj v Edie chatt! Najprv si nastav svoj virtuálny bankomat — budeš ho používať na mince, darčeky a výplaty.",
+  atmSetupBankTitle: "Tvoj bankový účet",
+  atmSetupBankText:
+    "Bankomat potrebuje tvoje skutočné číslo účtu (IBAN), meno držiteľa a banku, aby ti vedel posielať peniaze z mincí a z darčekov, ktoré ti ľudia pošlú.",
+  atmIbanLabel: "Číslo účtu (IBAN)",
+  atmIbanPh: "SK31 1200 0000 0000 0000 0000",
+  atmContinue: "Pokračovať",
+  atmSetupPinTitle: "Vytvor si PIN kód",
+  atmSetupPinText:
+    "Vymysli si vlastný 4-miestny PIN kód bankomatu. Budeš ho zadávať pri každom otvorení bankomatu — nikomu ho neprezraď.",
+  atmPinAgainLabel: "Zopakuj PIN kód",
+  atmPinMismatch: "PIN kódy sa nezhodujú. Zadaj ich prosím znova.",
+  atmPinShort: "PIN kód musí mať 4 číslice.",
+  atmSetupDoneTitle: "Bankomat je pripravený",
+  atmSetupDoneText:
+    "Tvoj virtuálny bankomat je nastavený. Kedykoľvek ho otvoríš tlačidlom Bankomat na Domove.",
+  atmEnterApp: "Vstúpiť do Edie chatt",
+  atmLater: "Nastaviť neskôr",
+  atmEnterPin: "Zadaj svoj PIN kód",
+  atmEnterPinText: "Bankomat sa otvorí až po zadaní tvojho 4-miestneho PIN kódu.",
+  atmMenuBalance: "Zostatok",
+  atmMenuWithdraw: "Výber",
+  atmMenuBuy: "Nákup",
+  atmMenuTransfer: "Prevod",
+  atmMenuIncome: "Príjem",
+  atmBalanceTitle: "Stav účtu",
+  atmCoinsLabel: "Zakúpené mince",
+  atmCoinValueLabel: "Hodnota mincí",
+  atmValuesTitle: "Hodnota tvojich mincí v menách podľa krajiny",
+  atmAccountLabel: "Bankový účet",
+  atmNoBank: "Bankový účet nie je uložený — bez neho sa peniaze nedajú vybrať.",
+  atmChangeBank: "Zmeniť účet",
+  atmSaveBank: "Uložiť účet",
+  atmBankSaved: "Bankový účet je uložený.",
+  atmWithdrawTitle: "Výber",
+  atmConvertTitle: "Premeniť mince na peniaze",
+  atmConvertText:
+    "Zadaj sumu v eurách. Mince sa premenia na peniaze a pošlú na tvoj uložený účet. Poplatky výberu: prevod {transfer} + SMS {sms} = {total} — odpočítajú sa zo sumy. Minimum je {min} €.",
+  atmAmountEurLabel: "Suma v eurách",
+  atmWithdrawBtn: "Vybrať peniaze na účet",
+  atmWithdrawDone:
+    "Hotovo! {amount} pôjde na tvoj účet {iban}. SMS upozornenie „{sms}“ ti v skúšobnej prevádzke príde do minúty sem do aplikácie — skutočná SMS sa zatiaľ neposiela (podmienky, bod 5). Výplatu nájdeš v Histórii bankomatu v záložke Darčeky.",
+  atmGiftCoinsTitle: "Mince na darčeky",
+  atmGiftCoinsText:
+    "Mince z bankomatu používaš na darčeky rovno v galérii darčekov — nemusíš ich nikam presúvať. Práve máš {coins} mincí.",
+  atmOpenGifts: "Otvoriť galériu darčekov",
+  atmBuyTitle: "Nákup mincí",
+  atmBuyText:
+    "Kúp si mince do svojho bankomatu. Zaplatíš kartou, prevodom, cez PayPal, Apple Pay alebo Google Pay.",
+  atmBuyDone: "Mince sú pripísané. V bankomate máš teraz {coins} mincí.",
+  atmTransferTitle: "Prevod — darčekové balíčky",
+  atmTransferText:
+    "Mince sa do bankomatu iného človeka posielajú len ako darčekové balíčky — krásne zabalené malé krabičky. Zaplatíš cenu balíčka a príjemcovi sa obsah krabičky pripíše do jeho bankomatu hneď; uvidí ho v Príjme.",
+  atmTransferWho: "Komu poslať balíček?",
+  atmTransferAmount: "Vyber darčekový balíček",
+  atmTransferBtn: "Poslať balíček",
+  atmTransferDone:
+    "Balíček č. {number} je odoslaný — {coins} mincí je už v bankomate používateľa {name}.",
+  atmPackageName: "Balíček č. {number}",
+  atmPackageContains: "Obsahuje {coins} mincí",
+  atmPackagePrice: "Cena {coins} mincí",
+  atmPackagePick: "Vyber darčekový balíček, ktorý chceš poslať.",
+  atmPackageAria:
+    "Darčekový balíček č. {number}: obsahuje {coins} mincí, cena {price} mincí",
+  atmTransferNoContacts:
+    "Zatiaľ nemáš žiadne kontakty. Najprv sa s niekým spoj cez Vyhľadať na Domove.",
+  atmIncomeTitle: "Príjem",
+  atmIncomeText:
+    "Keď ti niekto pošle darček — napríklad bankovku 50 € — jeho hodnota v minciach sa ti automaticky pripíše sem, do tvojho bankomatu. Nemusíš nič robiť.",
+  atmIncomeTotal: "Spolu si prijal {coins} mincí ({amount})",
+  atmIncomeEmpty:
+    "Zatiaľ si nič neprijal. Keď ti niekto pošle darček alebo darčekový balíček, objaví sa to tu.",
+  atmClose: "Zavrieť bankomat",
+  atmBackToMenu: "Späť na menu bankomatu",
+  atmSimNote:
+    "Platby a prevody v Edie chatt sú zatiaľ skúšobné (simulované záznamy v aplikácii) — bod 5 podmienok používania.",
+  atmMachineSign: "VIRTUÁLNY BANKOMAT",
+  atmTileTitle: "Virtuálny bankomat Ediechatt",
+  atmTileText:
+    "Peňaženka je preč — všetky platby, výbery, nákupy aj premeny mincí robíš tu, v bankomate. Ťukni a bankomat sa otvorí na celú obrazovku.",
+  atmTileTap: "Ťukni a otvor bankomat",
+  atmConsentTitle: "Chceš používať virtuálny bankomat?",
+  atmConsentText:
+    "Každý registrovaný používateľ sa sám dobrovoľne rozhodne, či služby virtuálneho bankomatu Ediechatt bude využívať, alebo nie. Ak áno, vyjadruje tým súhlas s používaním všetkých podmienok o používaní virtuálneho bankomatu (podmienky používania, bod 18).",
+  atmConsentOwner:
+    "Zakladateľ Edie chatt si vyhradzuje vlastnícke právo k virtuálnemu bankomatu Ediechatt: nikto ho bez jeho súhlasu nemôže kopírovať, napodobňovať ani nijako inak používať.",
+  atmConsentYes: "Áno, súhlasím — chcem používať bankomat",
+  atmConsentNo: "Nie, nechcem používať bankomat",
+  atmConsentReadTerms: "Prečítať podmienky (bod 18)",
+  atmCardSlot: "KARTA",
+  atmCashSlot: "VÝBER PEŇAZÍ",
+  atmReceiptSlot: "DOKLAD",
+  atmKeyCancel: "Zrušiť",
+  atmKeyClear: "Zmazať",
+  atmKeyEnter: "Potvrdiť",
+  atmMenuPick: "Vyber si službu",
+  atmExit: "Ukončiť",
+  atmLock: "Zamknúť",
+  atmBuyCoinsBtn: "Kúpiť mince v bankomate",
+  atmPayFirstText:
+    "V Ediechatt sa všetko platí cez bankomat: najprv si v bankomate zakúp mince a týmito mincami potom zaplať darček, izbu v hoteli aj nákupy.",
+  atmReceiptFeeNote:
+    "Po transakcii bankomat vydá papierový výpis zo slotu VÝBER PEŇAZÍ a pošle ho ako správu do chatu Ediechatt Bankomat. Pri každej transakcii si bankomat automaticky stiahne {coins} mincí ({fee}), ktoré pripíše zakladateľovi. Vytlačený výpis účtu na požiadanie stojí 100 mincí; stav účtu je zadarmo.",
+  atmReceiptPrinted:
+    "Papierový výpis {number} vyšiel zo slotu VÝBER PEŇAZÍ a prišiel ti ako správa do chatu Ediechatt Bankomat.",
+  atmReceiptTitle: "VÝPIS Z BANKOMATU",
+  atmReceiptNumber: "Doklad č. {number}",
+  atmReceiptUser: "Používateľ",
+  atmReceiptTransaction: "Transakcia",
+  atmReceiptAmount: "Suma transakcie",
+  atmReceiptFee: "Poplatok za výpis",
+  atmReceiptBalanceAfter: "Zostatok po transakcii",
+  atmReceiptFounder: "pre zakladateľa",
+  atmReceiptChatName: "Ediechatt Bankomat",
+  atmReceiptChatSub: "Výpisy z bankomatu",
+  atmReceiptChatEmptyPreview: "Sem ti bankomat pošle výpis po každej transakcii.",
+  atmReceiptChatEmpty:
+    "Zatiaľ tu nemáš žiadny výpis. Keď v bankomate vykonáš transakciu — nákup, výber alebo prevod — papierový výpis vyjde zo slotu VÝBER PEŇAZÍ a príde ti sem ako správa.",
+  atmReceiptDownload: "Stiahnuť a uložiť",
+  atmReceiptDownloading: "Výpis sa sťahuje…",
+  atmReceiptDelete: "Vymazať výpis",
+  atmReceiptDeleteQ: "Vymazať výpis {number}?",
+  atmReceiptDeleteText:
+    "Výpis zmizne z tohto chatu. Transakcia aj poplatok zostanú v histórii bankomatu.",
+  atmReceiptSimNote:
+    "Skúšobná prevádzka — simulovaný záznam v aplikácii (podmienky, bod 5).",
+  atmReceiptTotalDeduct:
+    "Spolu sa strhne {total} mincí ({amount} + poplatok za výpis {feeCoins} mincí).",
+  atmReceiptOpenChat: "Otvoriť chat s výpisom",
+  atmNextToGiftAria: "Bankomat — kúpiť mince na darček {name}",
+  atmHotelPayTitle: "Platba hotelovej izby {n}",
+  atmHotelPayText:
+    "Izba {n} stojí {price} mincí (30 € / 48 hodín). V bankomate máš {balance} mincí.",
+  atmHotelNeedCoins:
+    "Na izbu {n} ti chýba ešte {missing} mincí (vrátane poplatku 10 mincí za výpis). Kúp si ich tu v bankomate — hneď po nákupe ťa bankomat sám presunie k platbe izby.",
+  atmHotelPayBtn: "Zaplatiť izbu {n} — {price} mincí",
+  atmHotelPaidText:
+    "Izba {n} je zaplatená. Presúvam ťa do hotela, kde dostaneš kód izby…",
+  atmCardTapTitle: "Tvoja bankomatová karta",
+  atmCardTapText:
+    "Ťukni prstom na svoju kartu. Karta sa zasunie do bankomatu a bankomat si hneď vypýta tvoj PIN kód.",
+  atmCardInserting: "Karta sa zasúva do bankomatu…",
+  atmCardHolder: "DRŽITEĽ KARTY",
+  atmCardAria: "Bankomatová karta používateľa {name} — ťukni a vlož kartu do bankomatu",
+  atmCardBlockedStamp: "ZABLOKOVANÁ",
+  atmMenuChangePin: "Zmeniť PIN kód",
+  atmChangePinTitle: "Zmena PIN kódu",
+  atmChangePinCurrent: "Zadaj doterajší PIN kód",
+  atmChangePinNew: "Zadaj nový PIN kód",
+  atmChangePinAgain: "Zopakuj nový PIN kód",
+  atmChangePinDone: "PIN kód je zmenený. Odteraz bankomat otváraš novým PIN kódom.",
+  atmCardBlockedTitle: "Karta je zablokovaná",
+  atmCardBlockedText:
+    "Bankomat kartu zablokoval po 3 nesprávnych PIN kódoch. Odblokuješ ju overením čísla účtu (IBAN), ktoré si zadal pri vytvorení účtu v bankomate, a selfie so svojou skutočnou bankovou kartou. Po overení bankomat účet znova povolí.",
+  atmUnblockIbanText:
+    "Zadaj číslo účtu (IBAN), ktoré si zadal pri vytvorení účtu v bankomate.",
+  atmUnblockSelfieTitle: "Selfie so skutočnou kartou",
+  atmUnblockSelfieText:
+    "Drž svoju skutočnú bankovú kartu vedľa tváre a odfotografuj sa fotoaparátom telefónu. Selfie sa použije len na overenie a neukladá sa.",
+  atmUnblockStartCamera: "Zapnúť fotoaparát",
+  atmUnblockTakePhoto: "Odfotografovať",
+  atmUnblockRetake: "Odfotografovať znova",
+  atmUnblockUpload: "Nahrať fotku z telefónu",
+  atmUnblockSubmit: "Overiť a odblokovať kartu",
+  atmUnblockChecking: "Overujem IBAN a selfie…",
+  atmUnblockDone: "Karta je odblokovaná. Ťukni na kartu a zadaj svoj PIN kód.",
+  atmUnblockNeedSelfie: "Najprv sa odfotografuj so svojou skutočnou kartou.",
+  atmUnblockNeedIban: "Zadaj číslo účtu (IBAN).",
+  atmUnblockCameraError:
+    "Fotoaparát sa nepodarilo zapnúť. Povoľ prístup k fotoaparátu, alebo nahraj fotku z telefónu.",
+  atmUnblockSelfieAlt: "Tvoje selfie so skutočnou kartou na overenie",
+  atmMenuStatement: "Výpis účtu",
+  atmStatementTitle: "Výpis účtu",
+  atmStatementText:
+    "Stav účtu (zostatok) si v bankomate pozrieš zadarmo v sekcii Zostatok. Ak dobrovoľne požiadaš o vytlačený výpis účtu, bankomat ho vytlačí ako papierový bloček a pošle aj do tvojho chatu Ediechatt Bankomat. Vytlačenie výpisu stojí 100 virtuálnych mincí, ktoré sa pripíšu zakladateľovi.",
+  atmStatementBtn: "Vytlačiť výpis účtu — 100 mincí",
+  atmStatementDone: "Výpis účtu je vytlačený. Poplatok 100 mincí sa pripísal zakladateľovi.",
+  atmTransactionFee: "Poplatok za transakciu",
+  atmBalanceFree: "Stav účtu je zadarmo.",
+  hAtmReturnNote:
+    "Po zaplatení v bankomate ťa Ediechatt sám presunie späť do hotela a ukáže ti kód izby.",
 };
 
 export const UI_SK = { ...SK_A, ...SK_B, ...SK_C, ...SK_D };
@@ -1062,6 +1340,36 @@ export function fillVars(text: string, vars?: UVars): string {
 const EN_A: Omit<UDict, keyof typeof SK_D> = {
   cancel: "Cancel",
   delete: "Delete",
+  deleteMessageAria: "Delete message",
+  deletePhotoAria: "Delete photo",
+  deleteVideoAria: "Delete video",
+  deleteMessageQ: "Delete this message?",
+  deletePhotoQ: "Delete this photo?",
+  deleteVideoQ: "Delete this video?",
+  deleteMessageText:
+    "It will be removed from the chat for both of you and cannot be brought back.",
+  deleteGiftAria: "Delete gift",
+  deleteGiftQ: "Delete this gift from the chat?",
+  deleteGiftText:
+    "The banknote will be removed from the chat for both of you. Coins and the payment record stay unchanged.",
+  deleteForMeText:
+    "It will be removed only from your chat. The other person will still see it.",
+  trashTitle: "Trash",
+  trashHint:
+    "Press and hold a message or photo in the chat — a trash bin appears. Tap the bin and the message moves here.",
+  trashEmpty: "The trash bin is empty.",
+  trashAutoNote:
+    "The bin empties itself: every message is erased from it for good 24 hours after it was deleted.",
+  trashEmptyNow: "Empty the bin now",
+  trashFromChat: "Chat: {name}",
+  trashExpires: "Erased: {when}",
+  movedToTrash: "Moved to the trash bin. The bin empties itself in 24 hours.",
+  customBgTitle: "Your own photo as background",
+  customBgText:
+    "Tap the button — the system will ask for permission to enter your gallery. After you allow it, pick a photo and it becomes the background of the whole app. The photo stays only on this phone.",
+  customBgPick: "Pick a photo from the gallery",
+  customBgRemove: "Remove my photo",
+  customBgError: "That photo could not be saved. Try another photo.",
   back: "Back",
   send: "Send",
   sending: "Sending…",
@@ -1076,9 +1384,9 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   banknoteAlt: "Picture of Ediechatt's own play banknote {name}",
   sendGiftAria: "Send the gift {name} for {coins} coins",
   giftFeeNote:
-    "You have {balance} coins in your wallet. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their wallet.",
+    "You have {balance} coins in your ATM. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their ATM.",
   giftFeeNoteChat:
-    "You have {balance} coins in your wallet. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their wallet. The gift is sent straight into the chat.",
+    "You have {balance} coins in your ATM. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their ATM. The gift is sent straight into the chat.",
   valuePriceLine: "Value {value} · price {coins} coins ({price})",
   exclusiveBadge: "Exclusive section",
   mediaErrPickFirst: "Pick a photo or video first.",
@@ -1114,11 +1422,54 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
     "This browser does not support video calls. Try another browser or the app on your phone.",
   searchChats: "Search my chats",
   searchChatsPh: "Search my chats…",
+  findPerson: "Search",
+  searchError: "Search failed. Please try again.",
+  onlineNow: "Online",
+  offlineNow: "Offline",
+  findPersonPh: "Type a friend's name…",
+  findPersonText:
+    "Find a friend among the people in Edie chatt and send them a connection request.",
   addPerson: "Add a person",
   addPersonFirst: "Add your first person",
   whoAdd: "Who do you want to add?",
   whoAddText:
-    "Pick someone you know and send them a request. Once they accept, you can message, call and send each other gifts.",
+    "Search for a person by name, send them a request and write them 3 messages. Once they accept, they are saved in your friends and you can chat, call and send each other gifts.",
+  searchVerb: "Search",
+  writeMessageVerb: "Write a message",
+  introText:
+    "You can write 3 messages. The person reads them with the request; once they accept, the messages will be in the chat and the person is saved in your friends.",
+  introCount: "Messages written: {sent}/3",
+  introPh: "Write a message…",
+  introSend: "Send message",
+  introDone:
+    "You have written 3 messages. You will write more in the chat once the person accepts the request.",
+  profileOf: "Profile: {name}",
+  profileHint: "Tap Send request, then write 3 messages and wait for acceptance.",
+  alreadyFriends: "You are already friends — you can chat, call and send each other gifts.",
+  blockVerb: "Block",
+  unblockVerb2: "Unblock",
+  restrictVerb: "Restrict",
+  unrestrictVerb: "Remove restriction",
+  reportVerb: "Report",
+  removeProfileVerb: "Remove profile",
+  blockProfileText:
+    "This person will no longer be able to write to you, call you, send you gifts or a request. Your friendship ends.",
+  restrictProfileText:
+    "This person will not be able to write to you, call you, send you gifts or a request until you remove the restriction.",
+  removeProfileText:
+    "This person's profile disappears from your friends and chats. Their account is not deleted — it is removed only for you.",
+  reportProfileText: "Pick a reason. The app owner will see the report.",
+  moderationDone: "Done.",
+  reportSent: "Report sent. Thank you.",
+  sendMediaBtn: "Send a photo or video from the gallery",
+  downloadToGallery: "Download to gallery",
+  mediaExpiresNote: "Download it within 24 hours — then the system deletes it from the chat by itself. Gone: {when}",
+  mediaSending: "Sending photo/video…",
+  mediaTooBigPhoto: "The photo is too big. Pick a photo up to 4 MB.",
+  mediaTooBigVideo: "The video is too big. Pick a video up to 15 MB.",
+  mediaBadType: "Pick a photo (JPG, PNG, WebP) or a video (MP4, WebM, MOV).",
+  playVideoAria: "Play the video",
+  videoPlayFailed: "The video could not be played. Download it to your gallery.",
   closeAdding: "Close adding",
   typeNameFirst: "Type a name first.",
   orTypeName: "Or type a name:",
@@ -1145,7 +1496,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   requestsAria: "Add requests",
   newRequests: "New requests ({count})",
   requestsText:
-    "These people want to connect with you. Once you accept a request, you can message, call and send each other gifts.",
+    "These people want to connect with you and wrote you messages. Once you accept a request, they are saved in your friends and you can chat, call and send each other gifts.",
   sentRequestToYou: "sent you a request",
   declineVerb: "Decline",
   declineRequestAria: "Decline the request from {name}",
@@ -1233,7 +1584,6 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   blockQ: "Block {name}?",
   blockText:
     "You will not be able to message, call or send gifts to a blocked contact. They will be marked as blocked in your chat list and you can unblock them at any time.",
-  blockVerb: "Block",
   blockAria: "Block the contact {name}",
   startCall: "Start a call",
   addContactFirstCalls: "Add a contact in Chats first — then you can call them.",
@@ -1285,9 +1635,9 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
     "The connection could not be established. Check the internet connection on both devices.",
   callStartFail: "The call could not be started. Try again.",
   sendGiftInCallAria: "Send the gift {name} for {coins} coins during the call",
-  addPeople: "Add people",
+  addPeople: "Invite a friend",
   addPeopleAria: "Add more people to this call",
-  addPeopleTitle: "Add people to the call",
+  addPeopleTitle: "Invite a friend to the video call",
   addPeopleSub:
     "Send an invitation — the person joins only when they accept it themselves. Without their consent they cannot enter the call.",
   inviteVerb: "Invite",
@@ -1360,8 +1710,6 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   joinedPill: "Joined",
   joinRoomVerb: "Join",
   joiningVerb: "Joining…",
-  groupCallExplain:
-    "The group video call works like on Messenger: everyone who taps the video call joins right away and you all see and hear each other. Nobody broadcasts alone and nobody waits for someone else to finish. During the call you can write in the room and send gifts.",
   visitorText:
     "You are only a visitor for now. Join and you can write messages and send gifts.",
   giftSectionAria: "Gift section of the room {name}",
@@ -1425,16 +1773,16 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   uniformPrice: "Uniform price for the buyer",
   buyerPays: "The buyer pays",
   banknoteFeeNote:
-    "€3.50 of the banknote's price goes to the founder of Edie chatt; the rest of its value in coins ({credited}) is credited to the recipient's own wallet right away and they pay nothing. The payout fees (transfer {transfer} + SMS {sms}, {total} in total) are only deducted when coins are paid out from a wallet.",
+    "€3.50 of the banknote's price goes to the founder of Edie chatt; the rest of its value in coins ({credited}) is credited to the recipient's own ATM right away and they pay nothing. The payout fees (transfer {transfer} + SMS {sms}, {total} in total) are only deducted when coins are paid out from the ATM.",
   videoGiftPrice: "Video gift price",
   giftPriceLabel: "Gift price",
-  shareFeeNote: "€3.50 of the gift's price goes to the founder of Edie chatt; the rest of its price in coins ({credited}) is credited to the recipient's own wallet right away and they pay nothing. The payout fees (transfer {transfer} + SMS {sms}, {total} in total) are only deducted when coins are paid out from a wallet.",
+  shareFeeNote: "€3.50 of the gift's price goes to the founder of Edie chatt; the rest of its price in coins ({credited}) is credited to the recipient's own ATM right away and they pay nothing. The payout fees (transfer {transfer} + SMS {sms}, {total} in total) are only deducted when coins are paid out from the ATM.",
   giftLineItem: "Gift {name}",
   totalWord: "Total",
-  walletAria: "Wallet",
-  yourWallet: "Your wallet",
+  walletAria: "ATM",
+  yourWallet: "Your virtual ATM",
   walletText:
-    "You pay for gifts with coins. The founder gets a flat €3.50 from every gift — no percentages. Banknotes in the gallery cost the amount printed on them; every other gift costs a uniform €25 (2,500 coins). When you cash out your own coins to an account, a €1.50 transfer fee and a €0.49 SMS notification are deducted. Edie chatt is in trial operation — payments and payouts are only simulated in the app, no real money is sent (terms, point 5).",
+    "You pay for gifts with coins. The founder gets a flat €3.50 from every gift — no percentages. Banknotes in the gallery cost the amount printed on them; every other gift costs a uniform €25 (2,500 coins). When you cash out your own coins to an account, a €1.58 transfer fee and a €0.49 SMS notification are deducted. Edie chatt is in trial operation — payments and payouts are only simulated in the app, no real money is sent (terms, point 5).",
   wallet18Note:
     "Buying coins, gifts and payouts are for adults only (18+) with a confirmed age under the terms of use.",
   buyCoinsTitle: "Buy coins",
@@ -1446,23 +1794,26 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   callGiftStep1: "Step 1 of 2 · Pay for the gift first",
   payWithMethodHeading: "Or pay another way — all payment methods:",
   callGiftStep2: "Step 2 of 2 · The gift is paid — now send it",
-  payFromWallet: "Pay from wallet · {total} coins",
+  payFromWallet: "Pay from the ATM · {total} coins",
   needMoreCoins:
-    "You are {missing} coins short. Pick a coin pack and pay by card, bank transfer, PayPal, Apple Pay or Google Pay — you don't have to end the call.",
+    "You are {missing} coins short for this gift, so it cannot be sent yet. Buy coins with the ATM button, then tap “Send gift” again — the gift is sent right away.",
   giftPaidNote:
-    "Paid. Tap “Send gift” and the gift appears in the video call right away.",
-  giftPaidNoteGeneric: "Paid. Tap “Send gift” and the gift is sent right away.",
+    "Tap “Send gift” and the gift appears in the video call right away. The price is taken from your ATM.",
+  giftPaidNoteGeneric: "Tap “Send gift” and the gift is sent right away. The price is taken from your ATM.",
   sendGiftNowBtn: "Send gift",
+  sendGiftToNameBtn: "Send gift · {name}",
+  pickRecipientFirst: "First choose who to send the gift to.",
+  recipientSelectedWord: "Selected",
   selectGiftBtn: "Select",
   luxTitle: "Luxury gifts",
   luxSub:
-    "Edie chatt's luxury series: every gift costs €25 (2,500 coins) — the same as every gift in the gallery. Once bought and sent, the recipient gets 2,150 coins into their wallet (the price minus the founder's €3.50).",
+    "Edie chatt's luxury series: every gift costs €25 (2,500 coins) — the same as every gift in the gallery. Once bought and sent, the recipient gets 2,150 coins into their ATM (the price minus the founder's €3.50).",
   luxWindow1: "Jewellery & gold",
   luxWindow2: "Luxury experiences",
   luxWindow3: "Prestige",
   sendGiftWord: "Send",
   giftPaidNoteGallery:
-    "Paid. Now choose who to send the gift to — it lands right in their chat and the gift's value is credited to their wallet right away.",
+    "Choose who to send the gift to, then tap the big “Send gift” button. It lands right in their chat and the gift's value is credited to their ATM right away.",
   buyPackAria: "Buy {coins} coins for {price}",
   loadingShop: "Loading the shop…",
   shopLoadError: "The shop could not be loaded.",
@@ -1504,17 +1855,19 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   paidUnsentText: "You have already paid — just pick the recipient, you do not pay again.",
   finishSending: "Finish sending",
   finishSendAria: "Finish sending the paid {kind} gift",
-  walletHistory: "Wallet history",
+  walletHistory: "ATM history",
   noTransactions: "No purchases or sent gifts yet.",
   ownerRevenue: "Owner revenue",
   ownerRevenueText:
-    "The founder's income: a flat €3.50 from every purchased gift — banknotes, classic and luxury gifts, the video gift and your own photo and video gifts, no percentages — and a share of every partner-company sale in the Shop section — the percentage agreed with that company. The recipient gets the gift's price minus €3.50 in coins into their wallet (a €25 gift = 2,150 coins). Payout fees (transfer €1.50 + SMS €0.49) are counted separately at payout.",
+    "The founder's income: a flat €3.50 from every purchased gift — banknotes, classic and luxury gifts, the video gift and your own photo and video gifts, no percentages — and a share of every partner-company sale in the Shop section — the percentage agreed with that company. The recipient gets the gift's price minus €3.50 in coins into their ATM (a €25 gift = 2,150 coins). Payout fees (transfer €1.58 + SMS €0.49) are charged by the ATM on every payout and credited here, to the founder's company account, at once. The flat €0.10 fee for every paper statement issued after an ATM transaction is credited here the same way.",
   totalRevenue: "Total revenue",
   fromBuyers: "From buyers",
   fromRecipients: "From recipients",
   noCommissions: "No revenue yet.",
   revenueShopShare: "founder's share of a shop sale · {total}",
+  revenuePayoutFees: "payout fees (transfer {transfer} + SMS {sms}) · {total}",
   revenueFounderShare: "gift · {total}",
+  revenuePackageShare: "gift package — price minus contents to the founder · {total}",
   revenueBuyerRecipient: "buyer {buyer} + recipient {recipient}",
   revenueBuyerPrice: "buyer's price {buyer}",
   paymentForCoins: "Payment for coins",
@@ -1542,7 +1895,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   chooseRecipient: "Choose the gift recipient",
   whoSendGift: "Who will you send {name} to?",
   closeRecipientAria: "Close the recipient picker",
-  inWalletYouHave: "You have {balance} coins in your wallet.",
+  inWalletYouHave: "You have {balance} coins in your ATM.",
   sendGiftToAria: "Send the gift {gift} to the contact {name}",
   noContactsGifts: "You have no contacts. Add one in Chats first.",
   ownGiftSheetAria: "Your own gift — payment first, then sending",
@@ -1552,7 +1905,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   videoPlays5Note: "Only the first 5 seconds of the video play in the chat, even if the video is longer.",
   priceMediaLine: "Price of the {kind} gift",
   ofWhichOwner: "Of that, to the app owner",
-  inWalletShort: "In your wallet you have",
+  inWalletShort: "In your ATM you have",
   step1Text:
     "Step 1 of 2: Pay first. You pick the recipient only after paying — without paying, the gift cannot be sent.",
   paidFeature18: "A paid feature for adults only (18+).",
@@ -1628,7 +1981,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   convertTitle: "Convert to money",
   convertAria: "Converting gifts to money",
   convertText:
-    "Here you convert coins from your wallet. Edie chatt is in trial operation, so a payout is for now only a simulated record in the app — no real money is sent to the account, and the record is marked as paid after 5 minutes (terms, point 5). The rate is 100 coins = €1; the minimum payout is {min} €. The transfer fee {transfer} and the SMS notification {sms} ({total} in total) are counted from the amount and will be deducted the same way in real operation.",
+    "Here you convert coins from your ATM. Edie chatt is in trial operation, so a payout is for now only a simulated record in the app — no real money is sent to the account, and the record is marked as paid after 5 minutes (terms, point 5). The rate is 100 coins = €1; the minimum payout is {min} €. The transfer fee {transfer} and the SMS notification {sms} ({total} in total) are counted from the amount and will be deducted the same way in real operation.",
   convertSimBold: "only a simulated record in the app",
   payout18Note: "Payouts are for adults only (18+) and only to an account held in your own name.",
   youHaveForPayout: "You have {amount} available ({coins} coins)",
@@ -1655,7 +2008,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   changeVerb: "Change",
   amountEurLabel: "Amount in euros",
   allWord: "All",
-  coinsInWalletLine: "= {coins} coins · you have {balance} coins in your wallet",
+  coinsInWalletLine: "= {coins} coins · you have {balance} coins in your ATM",
   feesNetLine:
     "Fees {fees} (transfer {transfer} + SMS {sms}) — the net payout is {net} (in trial operation, only a record in the app).",
   continueBtn: "Continue",
@@ -1681,7 +2034,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   errHolder: "Enter the account holder's name.",
   errIban: "Enter the full IBAN.",
   errMinPayout: "The minimum payout is {min} €.",
-  errNotEnoughCoins: "Not enough coins: you need {need}, you have {balance} in your wallet.",
+  errNotEnoughCoins: "Not enough coins: you need {need}, you have {balance} in your ATM.",
   gateErrDob: "Enter your date of birth.",
   gateErrAdult: "Tick that you are 18 years old or older.",
   gateErrTerms: "Tick your agreement to the terms of use (18+).",
@@ -1733,7 +2086,7 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   hIntroB:
     ". Each room works on its own and automatically: it asks for payment itself, checks that the payment was received, and only then hands you a new secret code for your rental only, which you use to open the room yourself. You can invite anyone you like — without your invitation or code, nobody else can get in. Inside the room you can chat, video-call and send gifts, and everything that happens in it is automatically deleted after 24 hours. When the rental ends, the room closes itself and a new code is generated for the next tenant.",
   hWalletLine:
-    "You have {balance} coins in your wallet · a rental costs {price} coins (€30)",
+    "You have {balance} coins in your ATM · a rental costs {price} coins (€30)",
   hLoading: "Loading hotel rooms…",
   hLoadError: "The hotel could not be loaded. Please try again in a moment.",
   hTileFreeAria: "Room no. {n} is free — rent for €30 for 48 hours",
@@ -1755,12 +2108,12 @@ const EN_D: Record<keyof typeof SK_D, string> = {
     "A reserved room is freed 48 hours after the rental, or when the tenant ends it earlier.",
   hTermsTitle: "Rental terms and hotel rules",
   hTerm1:
-    "Renting a room costs €30 (3,000 coins) and lasts 48 hours from payment. You pay with coins from your wallet: only once the coins are actually deducted does the room hand the tenant a new secret code to open the room themselves. In the trial operation the payment is only simulated in the app — no real money is sent (terms of use, section 5).",
+    "Renting a room costs €30 (3,000 coins) and lasts 48 hours from payment. You pay with coins from your ATM: only once the coins are actually deducted does the room hand the tenant a new secret code to open the room themselves. In the trial operation the payment is only simulated in the app — no real money is sent (terms of use, section 5).",
   hTerm2Bold: "The tenant is responsible for every rented room",
   hTerm2:
     " — for everything that happens in the room, and for the people they give the code to or invite into the room.",
   hTerm3:
-    "Only the tenant and people they gave the code to may enter the room. Do not pass the code on — anyone who knows it can enter the room as a guest.",
+    "Only the tenant and people they accept may enter the room. Do not pass the code on — entering it knocks on the room's door and the tenant decides whether to let the person in.",
   hTerm4:
     "The tenant can close the room to others at any time, remove a guest and end the rental early. On early termination the €30 paid (3,000 coins) is not refunded; this does not affect the statutory right of withdrawal under section 10 of the terms of use if the service has not yet begun.",
   hTerm5:
@@ -1775,21 +2128,21 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   hCloseRentAria: "Close room rental",
   hSecretCodeOf: "Secret code of room no. {n}",
   hRentedText:
-    "The coins have been deducted from your wallet — the room is yours. Write the code down: it is new, only for this rental, and it opens the room for you and for the people you invite. You have the room until {endsAt}. Then the room closes itself, the code stops working and a new code is generated for the next tenant.",
+    "The coins have been deducted from your ATM — the room is yours. Remember the code: it is new, only for this rental. People you tell it to knock on the door with it, and you let them in with the Accept button. You have the room until {endsAt}. Then the room closes itself, the code stops working and a new code is generated for the next tenant.",
   hEnterRoom: "Enter the room",
   hPayMethodAria: "Payment method for the room rental",
   hRentDeduct:
-    "{price} coins (€30) will be deducted from your wallet. You currently have {balance} coins. The room's new secret code will be shown to you right after the coins are deducted.",
+    "{price} coins (€30) will be deducted from your ATM. You currently have {balance} coins. The room's new secret code will be shown to you right after the coins are deducted.",
   hAgreeAria: "I agree to the rental terms and hotel rules",
   hAgreeA:
     "I agree to the rental terms and hotel rules and I acknowledge that ",
   hAgreeBold: "I, as the tenant, am responsible for the rented room",
   hAgreeB: ". You can find the full terms on this page below the room list.",
   hPayingVerb: "The room is verifying the payment…",
-  hPayBtn: "Pay €30 and rent the room",
+  hPayBtn: "Pay from the ATM and rent the room",
   hAgreeFirst: "Please confirm your agreement to the rental terms above first.",
   hGiftWalletText:
-    "You have {balance} coins in your wallet. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their wallet.",
+    "You have {balance} coins in your ATM. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their ATM.",
   hGiftSentRoom: "The gift {name} was sent to the room.",
   hGiftSectionAria: "Gift section of hotel room no. {n}",
   hGiftSectionSub:
@@ -1809,11 +2162,28 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   hVerifyingCode: "Verifying the code…",
   hOpenRoomBtn: "Open the room",
   hCodeGuestNote:
-    "If the code matches, you enter as the tenant's guest — they will see you in the guest list and can remove you from the room.",
+    "If the code matches, an entry request is sent to the tenant. Once they accept it, the room opens for you and you enter as their guest.",
   hClosedTitle: "The tenant has closed room no. {n}",
   hClosedText:
     "Until they open it again, nobody but them can get in — not even guests with an invitation or the code.",
   hClosedUntil: "The rental lasts until {date}.",
+  hCodeCorrectClosed:
+    "The code is correct, but the tenant has the room closed right now. Once they open it again, this code will let you in.",
+  hCodeRememberNote:
+    "Remember the code — for safety it disappears from the screen in 10 minutes. The code is valid for 24 hours from paying and you can use it again and again.",
+  hCodeHiddenNote:
+    "For safety, the code was shown only during the first 10 minutes after paying and is no longer displayed. The code you remembered is valid for 24 hours from the rental.",
+  hEntryRequestSent:
+    "Your entry request was sent to the tenant. Once they accept it, the room opens for you by itself — this screen refreshes on its own, just wait.",
+  hEntryRequestDeclined:
+    "The tenant declined your entry request. If you have the code, you can knock again.",
+  hEntryRequestsTitle: "Entry requests ({count})",
+  hAcceptBtn: "Accept",
+  hDeclineBtn: "Decline",
+  hAcceptEntryAria: "Accept the entry request from {name}",
+  hDeclineEntryAria: "Decline the entry request from {name}",
+  hTileMineRequestsAria:
+    "Room no. {n} — your room, {count} entry requests waiting for your acceptance",
   hRoomTitle: "Room no. {n}",
   hClosedBadge: "CLOSED",
   hTenantLine: "Tenant: {name}",
@@ -1823,7 +2193,7 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   hTenantPanelAria: "Room controls for the tenant",
   hSecretCodeLabel: "This room's secret code",
   hCodeShareNote:
-    "Tell the code only to people you want to invite in. Anyone who enters it joins as your guest. The code is valid only during this rental — when it ends, the room closes itself and the next tenant gets a new code.",
+    "Tell the code only to people you want to invite in. Entering it knocks on the door — the person gets in only when you accept their request with the Accept button. The code is valid for 24 hours from the rental and, for safety, is shown on screen only during the first 10 minutes after paying.",
   hGuestsInRoom: "Guests in the room ({count})",
   hNoGuests: "There is no guest here yet.",
   hRemoveGuestAria: "Remove guest {name} from the room",
@@ -1892,7 +2262,7 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   sAdultNote: "Conversions and purchases are for adults only (18+).",
   sConvertTitle: "Convert coins into money",
   sWalletA: "You have ",
-  sWalletB: " coins in your wallet ({eur}). The base rate is 100 coins = €1.",
+  sWalletB: " coins in your ATM ({eur}). The base rate is 100 coins = €1.",
   sCountryLabel: "Your country",
   sCurrencyLine:
     "Country's currency: {name} ({code}) · Edie chatt rate: €1 = {rate} {code}",
@@ -1906,7 +2276,7 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   sConvertDone: "Done — you converted {coins} coins into {amount}.",
   sErrPickCountry: "Pick a country first.",
   sErrMinConvert: "You can convert at least {min} coins (€1).",
-  sErrNotEnough: "Not enough coins: you want to convert {want}, you have {have} in your wallet.",
+  sErrNotEnough: "Not enough coins: you want to convert {want}, you have {have} in your ATM.",
   sPartnersTitle: "Partner companies and goods",
   sPricesNote:
     "You see prices in euros and in your country's currency ({code}), and you pay from your shopping balance in {code}.",
@@ -1993,7 +2363,7 @@ const EN_D: Record<keyof typeof SK_D, string> = {
     "After 5 failed sign-in attempts in a short time, signing in to the account is locked for 15 minutes so the password cannot be guessed by trying. A successful sign-in resets the counter.",
   secP3Title: "Daily limits against misuse",
   secP3Text:
-    "Coin purchases at most €500 a day, gifts at most €1,000 a day, coin conversions at most €1,000 a day, and payouts at most 3 a day with a 10-minute gap. Even if someone got into your account, the server will not let a larger amount through in one day.",
+    "Coin purchases at most €5,000 a day, gifts at most €10,000 a day, coin conversions at most €10,000 a day, and payouts at most 3 a day with a 10-minute gap. Even if someone got into your account, the server will not let a larger amount through in one day.",
   secP4Title: "Payouts only to your own account",
   secP4Text:
     "The IBAN is checked for format and checksum when saved, and a payout is possible only to an account in your own name (terms, section 8). Every account change and payout is written into your security log below.",
@@ -2055,6 +2425,191 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   secEvLimitBlocked: "Operation stopped — daily limit",
   secEvSessionsClosed: "Other devices signed out",
   secEvContactFlagged: "Contact flagged for review",
+  // ---- virtual ATM ---------------------------------------------------------
+  atmTitle: "Virtual ATM",
+  atmHomeBtn: "ATM",
+  atmSetupWelcome:
+    "Welcome to Edie chatt! First set up your virtual ATM — you will use it for coins, gifts and payouts.",
+  atmSetupBankTitle: "Your bank account",
+  atmSetupBankText:
+    "The ATM needs your real account number (IBAN), the account holder's name and your bank, so it can send you money from coins and from gifts people send you.",
+  atmIbanLabel: "Account number (IBAN)",
+  atmIbanPh: "SK31 1200 0000 0000 0000 0000",
+  atmContinue: "Continue",
+  atmSetupPinTitle: "Create your PIN",
+  atmSetupPinText:
+    "Choose your own 4-digit ATM PIN. You will enter it every time you open the ATM — never tell it to anyone.",
+  atmPinAgainLabel: "Repeat the PIN",
+  atmPinMismatch: "The PINs do not match. Please enter them again.",
+  atmPinShort: "The PIN must have 4 digits.",
+  atmSetupDoneTitle: "Your ATM is ready",
+  atmSetupDoneText:
+    "Your virtual ATM is set up. You can open it any time with the ATM button on Home.",
+  atmEnterApp: "Enter Edie chatt",
+  atmLater: "Set up later",
+  atmEnterPin: "Enter your PIN",
+  atmEnterPinText: "The ATM opens only after you enter your 4-digit PIN.",
+  atmMenuBalance: "Balance",
+  atmMenuWithdraw: "Withdraw",
+  atmMenuBuy: "Buy",
+  atmMenuTransfer: "Transfer",
+  atmMenuIncome: "Received",
+  atmBalanceTitle: "Account balance",
+  atmCoinsLabel: "Purchased coins",
+  atmCoinValueLabel: "Coin value",
+  atmValuesTitle: "The value of your coins in currencies by country",
+  atmAccountLabel: "Bank account",
+  atmNoBank: "No bank account is saved — money cannot be withdrawn without one.",
+  atmChangeBank: "Change account",
+  atmSaveBank: "Save account",
+  atmBankSaved: "Bank account saved.",
+  atmWithdrawTitle: "Withdraw",
+  atmConvertTitle: "Convert coins to money",
+  atmConvertText:
+    "Enter an amount in euros. The coins are converted to money and sent to your saved account. Withdrawal fees: transfer {transfer} + SMS {sms} = {total} — deducted from the amount. The minimum is {min} €.",
+  atmAmountEurLabel: "Amount in euros",
+  atmWithdrawBtn: "Withdraw money to my account",
+  atmWithdrawDone:
+    "Done! {amount} will go to your account {iban}. The SMS notification “{sms}” arrives here in the app within a minute in trial operation — no real SMS is sent yet (terms, point 5). You will find the payout in the ATM history in the Gifts tab.",
+  atmGiftCoinsTitle: "Coins for gifts",
+  atmGiftCoinsText:
+    "You spend the ATM coins on gifts right in the gift gallery — there is nothing to move. You currently have {coins} coins.",
+  atmOpenGifts: "Open the gift gallery",
+  atmBuyTitle: "Buy coins",
+  atmBuyText:
+    "Buy coins into your ATM. Pay by card, bank transfer, PayPal, Apple Pay or Google Pay.",
+  atmBuyDone: "Coins credited. Your ATM now holds {coins} coins.",
+  atmTransferTitle: "Transfer — gift packages",
+  atmTransferText:
+    "Coins are sent to another person's ATM only as gift packages — beautifully wrapped little boxes. You pay the package price and the box's contents are credited to the recipient's ATM right away; they see it in their Received list.",
+  atmTransferWho: "Who should receive the package?",
+  atmTransferAmount: "Choose a gift package",
+  atmTransferBtn: "Send the package",
+  atmTransferDone:
+    "Package no. {number} is sent — {coins} coins are now in the ATM of {name}.",
+  atmPackageName: "Package no. {number}",
+  atmPackageContains: "Contains {coins} coins",
+  atmPackagePrice: "Price {coins} coins",
+  atmPackagePick: "Choose the gift package you want to send.",
+  atmPackageAria:
+    "Gift package no. {number}: contains {coins} coins, price {price} coins",
+  atmTransferNoContacts:
+    "You have no contacts yet. Connect with someone first through Search on Home.",
+  atmIncomeTitle: "Received",
+  atmIncomeText:
+    "When someone sends you a gift — for example a €50 banknote — its value in coins is credited here, into your ATM, automatically. You do not have to do anything.",
+  atmIncomeTotal: "You have received {coins} coins in total ({amount})",
+  atmIncomeEmpty:
+    "You have not received anything yet. When someone sends you a gift or a gift package, it will appear here.",
+  atmClose: "Close the ATM",
+  atmBackToMenu: "Back to the ATM menu",
+  atmSimNote:
+    "Payments and transfers in Edie chatt are still in trial operation (simulated records in the app) — point 5 of the terms of use.",
+  atmMachineSign: "VIRTUAL ATM",
+  atmTileTitle: "Ediechatt virtual ATM",
+  atmTileText:
+    "The wallet is gone — all payments, withdrawals, purchases and coin conversions happen here, in the ATM. Tap and the ATM opens full-screen.",
+  atmTileTap: "Tap to open the ATM",
+  atmConsentTitle: "Do you want to use the virtual ATM?",
+  atmConsentText:
+    "Every registered user decides freely, of their own will, whether to use the services of the Ediechatt virtual ATM or not. If yes, they thereby agree to all the terms of use of the virtual ATM (terms of use, point 18).",
+  atmConsentOwner:
+    "The founder of Edie chatt reserves the ownership right to the Ediechatt virtual ATM: nobody may copy, imitate or otherwise use it without his consent.",
+  atmConsentYes: "Yes, I agree — I want to use the ATM",
+  atmConsentNo: "No, I do not want to use the ATM",
+  atmConsentReadTerms: "Read the terms (point 18)",
+  atmCardSlot: "CARD",
+  atmCashSlot: "CASH",
+  atmReceiptSlot: "RECEIPT",
+  atmKeyCancel: "Cancel",
+  atmKeyClear: "Clear",
+  atmKeyEnter: "Enter",
+  atmMenuPick: "Choose a service",
+  atmExit: "Exit",
+  atmLock: "Lock",
+  atmBuyCoinsBtn: "Buy coins in the ATM",
+  atmPayFirstText:
+    "In Ediechatt everything is paid through the ATM: first buy coins in the ATM, then pay for the gift, the hotel room and purchases with those coins.",
+  atmReceiptFeeNote:
+    "After the transaction the ATM issues a paper statement from the CASH WITHDRAWAL slot and sends it as a message to the Ediechatt Bankomat chat. At every transaction the ATM automatically deducts {coins} coins ({fee}) and credits them to the founder. A printed account statement on request costs 100 coins; checking the balance is free.",
+  atmReceiptPrinted:
+    "Paper statement {number} came out of the CASH WITHDRAWAL slot and arrived as a message in your Ediechatt Bankomat chat.",
+  atmReceiptTitle: "ATM STATEMENT",
+  atmReceiptNumber: "Receipt no. {number}",
+  atmReceiptUser: "User",
+  atmReceiptTransaction: "Transaction",
+  atmReceiptAmount: "Transaction amount",
+  atmReceiptFee: "Statement fee",
+  atmReceiptBalanceAfter: "Balance after the transaction",
+  atmReceiptFounder: "to the founder",
+  atmReceiptChatName: "Ediechatt Bankomat",
+  atmReceiptChatSub: "ATM statements",
+  atmReceiptChatEmptyPreview: "Your ATM statement will arrive here after every transaction.",
+  atmReceiptChatEmpty:
+    "You have no statement here yet. When you make a transaction in the ATM — a purchase, withdrawal or transfer — the paper statement comes out of the CASH WITHDRAWAL slot and arrives here as a message.",
+  atmReceiptDownload: "Download and save",
+  atmReceiptDownloading: "Downloading the statement…",
+  atmReceiptDelete: "Delete statement",
+  atmReceiptDeleteQ: "Delete statement {number}?",
+  atmReceiptDeleteText:
+    "The statement will disappear from this chat. The transaction and the fee stay in your ATM history.",
+  atmReceiptSimNote:
+    "Trial operation — a simulated in-app record (terms, section 5).",
+  atmReceiptTotalDeduct:
+    "{total} coins will be deducted in total ({amount} + the {feeCoins}-coin statement fee).",
+  atmReceiptOpenChat: "Open the chat with the statement",
+  atmNextToGiftAria: "ATM — buy coins for the gift {name}",
+  atmHotelPayTitle: "Hotel room {n} payment",
+  atmHotelPayText:
+    "Room {n} costs {price} coins (€30 / 48 hours). You have {balance} coins in the ATM.",
+  atmHotelNeedCoins:
+    "You still need {missing} more coins for room {n} (including the 10-coin statement fee). Buy them here in the ATM — right after the purchase the ATM moves you to the room payment by itself.",
+  atmHotelPayBtn: "Pay for room {n} — {price} coins",
+  atmHotelPaidText:
+    "Room {n} is paid. Moving you to the hotel, where you will get the room code…",
+  atmCardTapTitle: "Your ATM card",
+  atmCardTapText:
+    "Tap your card with your finger. The card slides into the ATM and the ATM immediately asks for your PIN.",
+  atmCardInserting: "The card is sliding into the ATM…",
+  atmCardHolder: "CARD HOLDER",
+  atmCardAria: "ATM card of {name} — tap to insert the card into the ATM",
+  atmCardBlockedStamp: "BLOCKED",
+  atmMenuChangePin: "Change PIN",
+  atmChangePinTitle: "Change PIN",
+  atmChangePinCurrent: "Enter your current PIN",
+  atmChangePinNew: "Enter the new PIN",
+  atmChangePinAgain: "Repeat the new PIN",
+  atmChangePinDone: "Your PIN is changed. From now on you open the ATM with the new PIN.",
+  atmCardBlockedTitle: "The card is blocked",
+  atmCardBlockedText:
+    "The ATM blocked the card after 3 wrong PIN entries. You unblock it by verifying the account number (IBAN) you entered when creating the ATM account and a selfie with your real bank card. After verification the ATM allows the account again.",
+  atmUnblockIbanText:
+    "Enter the account number (IBAN) you entered when creating the ATM account.",
+  atmUnblockSelfieTitle: "Selfie with your real card",
+  atmUnblockSelfieText:
+    "Hold your real bank card next to your face and take a photo with the phone camera. The selfie is used only for this verification and is not stored.",
+  atmUnblockStartCamera: "Turn on the camera",
+  atmUnblockTakePhoto: "Take the photo",
+  atmUnblockRetake: "Take the photo again",
+  atmUnblockUpload: "Upload a photo from the phone",
+  atmUnblockSubmit: "Verify and unblock the card",
+  atmUnblockChecking: "Verifying the IBAN and selfie…",
+  atmUnblockDone: "The card is unblocked. Tap the card and enter your PIN.",
+  atmUnblockNeedSelfie: "First take a photo of yourself with your real card.",
+  atmUnblockNeedIban: "Enter the account number (IBAN).",
+  atmUnblockCameraError:
+    "The camera could not be turned on. Allow camera access, or upload a photo from the phone.",
+  atmUnblockSelfieAlt: "Your selfie with your real card for verification",
+  atmMenuStatement: "Account statement",
+  atmStatementTitle: "Account statement",
+  atmStatementText:
+    "You can check your account balance in the ATM for free in the Balance section. If you voluntarily request a printed account statement, the ATM prints it as a paper slip and also sends it to your Ediechatt Bankomat chat. Printing the statement costs 100 virtual coins, credited to the founder.",
+  atmStatementBtn: "Print account statement — 100 coins",
+  atmStatementDone: "The account statement is printed. The 100-coin fee was credited to the founder.",
+  atmTransactionFee: "Transaction fee",
+  atmBalanceFree: "Checking the balance is free.",
+  hAtmReturnNote:
+    "After you pay in the ATM, Ediechatt moves you back to the hotel by itself and shows you the room code.",
 };
 
 export const UI_EN: UDict = { ...EN_A, ...EN_D };
@@ -2062,9 +2617,39 @@ export const UI_EN: UDict = { ...EN_A, ...EN_D };
 const CS_A: Omit<UDict, keyof typeof SK_D> = {
   cancel: "Zrušit",
   delete: "Odstranit",
+  deleteMessageAria: "Odstranit zprávu",
+  deletePhotoAria: "Odstranit fotku",
+  deleteVideoAria: "Odstranit video",
+  deleteMessageQ: "Odstranit tuto zprávu?",
+  deletePhotoQ: "Odstranit tuto fotku?",
+  deleteVideoQ: "Odstranit toto video?",
+  deleteMessageText:
+    "Odstraní se z chatu pro oba a nelze to vrátit zpět.",
+  deleteGiftAria: "Odstranit dárek",
+  deleteGiftQ: "Odstranit tento dárek z chatu?",
+  deleteGiftText:
+    "Bankovka se odstraní z chatu pro oba. Mince a záznam o platbě zůstávají beze změny.",
+  deleteForMeText:
+    "Odstraní se jen z tvého chatu. Druhá osoba ji bude vidět i nadále.",
+  trashTitle: "Koš",
+  trashHint:
+    "Podrž prst na zprávě nebo fotce v chatu — objeví se koš. Klepni na koš a zpráva se přesune sem.",
+  trashEmpty: "Koš je prázdný.",
+  trashAutoNote:
+    "Koš se vyprázdní sám: každá zpráva se z něj natrvalo vymaže 24 hodin po odstranění.",
+  trashEmptyNow: "Vyprázdnit koš teď",
+  trashFromChat: "Chat: {name}",
+  trashExpires: "Vymaže se: {when}",
+  movedToTrash: "Přesunuto do koše. Koš se vyprázdní sám za 24 hodin.",
+  customBgTitle: "Vlastní fotka jako pozadí",
+  customBgText:
+    "Klepni na tlačítko — systém si vyžádá povolení vstoupit do tvé galerie. Po povolení si vybereš fotku a ta bude pozadím celé aplikace. Fotka zůstává jen v tomto telefonu.",
+  customBgPick: "Vybrat fotku z galerie",
+  customBgRemove: "Odstranit vlastní fotku",
+  customBgError: "Tuto fotku se nepodařilo uložit. Zkus jinou fotku.",
   back: "Zpět",
   send: "Poslat",
-  sending: "Odesílám…",
+  sending: "Posílám…",
   paying: "Platím…",
   processingPayment: "Zpracovávám platbu…",
   tryAgain: "Zkusit znova",
@@ -2076,9 +2661,9 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   banknoteAlt: "Obrázek vlastní hrací bankovky Ediechatt {name}",
   sendGiftAria: "Poslat dárek {name} za {coins} mincí",
   giftFeeNote:
-    "V peněžence máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do své peněženky.",
+    "V bankomatu máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do svého bankomatu.",
   giftFeeNoteChat:
-    "V peněžence máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do své peněženky. Dárek se odešle rovnou do chatu.",
+    "V bankomatu máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do svého bankomatu. Dárek se odešle rovnou do chatu.",
   valuePriceLine: "Hodnota {value} · cena {coins} mincí ({price})",
   exclusiveBadge: "Exkluzivní sekce",
   mediaErrPickFirst: "Nejprve vyber fotku nebo video.",
@@ -2114,11 +2699,53 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
     "Tento prohlížeč nepodporuje videohovory. Zkus jiný prohlížeč nebo aplikaci v telefonu.",
   searchChats: "Hledat v mých chatech",
   searchChatsPh: "Hledat v mých chatech…",
+  findPerson: "Vyhledat",
+  searchError: "Hledání se nezdařilo. Zkus to znovu.",
+  onlineNow: "Online",
+  offlineNow: "Offline",
+  findPersonPh: "Zadej jméno známého…",
+  findPersonText:
+    "Najdi známého mezi lidmi v Edie chatt a pošli mu žádost o spojení.",
   addPerson: "Přidat člověka",
   addPersonFirst: "Přidat prvního člověka",
   whoAdd: "Koho chceš přidat?",
   whoAddText:
-    "Vyber známého a pošli mu žádost. Když ji přijme, můžete si psát, volat i posílat dárky.",
+    "Vyhledej osobu podle jména, pošli jí žádost a napiš jí 3 zprávy. Když žádost přijme, uloží se do tvých přátel a můžete spolu chatovat, volat i posílat si dárky.",
+  searchVerb: "Vyhledat",
+  writeMessageVerb: "Napsat zprávu",
+  introText:
+    "Můžeš napsat 3 zprávy. Osoba si je přečte s žádostí; když ji přijme, zprávy budou v chatu a osoba se uloží do přátel.",
+  introCount: "Napsané zprávy: {sent}/3",
+  introPh: "Napiš zprávu…",
+  introSend: "Odeslat zprávu",
+  introDone:
+    "Už jsi napsal 3 zprávy. Další budeš psát v chatu, když osoba žádost přijme.",
+  profileOf: "Profil: {name}",
+  profileHint: "Stiskni Poslat žádost, potom napiš 3 zprávy a čekej na přijetí.",
+  alreadyFriends: "Už jste přátelé — můžete chatovat, volat i posílat si dárky.",
+  unblockVerb2: "Odblokovat",
+  restrictVerb: "Omezit",
+  unrestrictVerb: "Zrušit omezení",
+  reportVerb: "Nahlásit",
+  removeProfileVerb: "Odstranit profil",
+  blockProfileText:
+    "Osoba ti už nebude moci psát, volat, posílat dárky ani žádost. Přátelství mezi vámi skončí.",
+  restrictProfileText:
+    "Osoba ti nebude moci psát, volat, posílat dárky ani žádost, dokud omezení nezrušíš.",
+  removeProfileText:
+    "Profil osoby zmizí z tvých přátel a chatů. Její účet se nesmaže — odstraní se jen u tebe.",
+  reportProfileText: "Vyber důvod nahlášení. Nahlášení uvidí majitel aplikace.",
+  moderationDone: "Hotovo.",
+  reportSent: "Nahlášení bylo odesláno. Děkujeme.",
+  sendMediaBtn: "Poslat fotku nebo video z galerie",
+  downloadToGallery: "Stáhnout do galerie",
+  mediaExpiresNote: "Stáhni si to do 24 hodin — potom to systém z chatu sám odstraní. Zmizí: {when}",
+  mediaSending: "Odesílám fotku/video…",
+  mediaTooBigPhoto: "Fotka je příliš velká. Vyber fotku do 4 MB.",
+  mediaTooBigVideo: "Video je příliš velké. Vyber video do 15 MB.",
+  mediaBadType: "Vyber fotku (JPG, PNG, WebP) nebo video (MP4, WebM, MOV).",
+  playVideoAria: "Přehrát video",
+  videoPlayFailed: "Video se nepodařilo přehrát. Stáhni si ho do galerie.",
   closeAdding: "Zavřít přidávání",
   typeNameFirst: "Nejprve napiš jméno.",
   orTypeName: "Nebo napiš jméno:",
@@ -2145,7 +2772,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   requestsAria: "Žádosti o přidání",
   newRequests: "Nové žádosti ({count})",
   requestsText:
-    "Tito lidé se chtějí s tebou spojit. Když žádost přijmeš, můžete si psát, volat a posílat dárky.",
+    "Tito lidé se chtějí s tebou spojit a napsali ti zprávy. Když žádost přijmeš, uloží se do tvých přátel a můžete spolu chatovat, volat a posílat si dárky.",
   sentRequestToYou: "poslal ti žádost",
   declineVerb: "Odmítnout",
   declineRequestAria: "Odmítnout žádost od {name}",
@@ -2289,9 +2916,9 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
     "Spojení se nepodařilo navázat. Zkontroluj internetové připojení na obou zařízeních.",
   callStartFail: "Hovor se nepodařilo zahájit. Zkus to znova.",
   sendGiftInCallAria: "Poslat dárek {name} za {coins} mincí během hovoru",
-  addPeople: "Přidat lidi",
+  addPeople: "Pozvat přítele",
   addPeopleAria: "Přidat další lidi do tohoto hovoru",
-  addPeopleTitle: "Přidat lidi do hovoru",
+  addPeopleTitle: "Pozvat přítele do videohovoru",
   addPeopleSub:
     "Pošli pozvánku — člověk se připojí, jen když ji sám přijme. Bez jeho souhlasu se do hovoru nedostane.",
   inviteVerb: "Pozvat",
@@ -2364,8 +2991,6 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   joinedPill: "Připojený",
   joinRoomVerb: "Připojit se",
   joiningVerb: "Připojuji…",
-  groupCallExplain:
-    "Skupinový videohovor funguje jako na Messengeru: každý, kdo ťukne na videohovor, se hned připojí a všichni se vidíte a slyšíte navzájem. Nikdo nevysílá sám a nikdo nečeká, až jiný skončí. Během hovoru můžeš psát do místnosti i posílat dárky.",
   visitorText:
     "Zatím jsi jen návštěvník. Připoj se a můžeš psát zprávy i posílat dárky.",
   giftSectionAria: "Sekce dárků místnosti {name}",
@@ -2432,17 +3057,17 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   uniformPrice: "Jednotná cena pro kupujícího",
   buyerPays: "Kupující zaplatí",
   banknoteFeeNote:
-    "Z ceny bankovky jdou 3,50 € zakladateli Edie chatt; příjemci se hned připíše zbytek její hodnoty v mincích ({credited}) do jeho vlastní peněženky a nic neplatí. Poplatky za výplatu (převod {transfer} + SMS {sms}, celkem {total}) se strhnou až při výplatě mincí z vlastní peněženky.",
+    "Z ceny bankovky jdou 3,50 € zakladateli Edie chatt; příjemci se hned připíše zbytek její hodnoty v mincích ({credited}) do jeho vlastního bankomatu a nic neplatí. Poplatky za výplatu (převod {transfer} + SMS {sms}, celkem {total}) se strhnou až při výplatě mincí z vlastního bankomatu.",
   videoGiftPrice: "Cena video dárku",
   giftPriceLabel: "Cena dárku",
   shareFeeNote:
-    "Z ceny dárku jdou 3,50 € zakladateli Edie chatt; příjemci se hned připíše zbytek ceny v mincích ({credited}) do jeho vlastní peněženky a nic neplatí. Poplatky za výplatu (převod {transfer} + SMS {sms}, celkem {total}) se strhnou až při výplatě mincí z vlastní peněženky.",
+    "Z ceny dárku jdou 3,50 € zakladateli Edie chatt; příjemci se hned připíše zbytek ceny v mincích ({credited}) do jeho vlastního bankomatu a nic neplatí. Poplatky za výplatu (převod {transfer} + SMS {sms}, celkem {total}) se strhnou až při výplatě mincí z vlastního bankomatu.",
   giftLineItem: "Dárek {name}",
   totalWord: "Celkem",
-  walletAria: "Peněženka",
-  yourWallet: "Tvoje peněženka",
+  walletAria: "Bankomat",
+  yourWallet: "Tvůj virtuální bankomat",
   walletText:
-    "Mincemi platíš za dárky. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. Bankovky v galerii stojí podle částky na nich, ostatní dárky stojí jednotných 25 € (2 500 mincí). Při výplatě vlastních mincí na účet se strhne poplatek za převod 1,50 € a SMS upozornění 0,49 €. Edie chatt je ve zkušebním provozu — platby i výplaty jsou jen simulované v aplikaci, skutečné peníze se neposílají (podmínky, bod 5).",
+    "Mincemi platíš za dárky. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. Bankovky v galerii stojí podle částky na nich, ostatní dárky stojí jednotných 25 € (2 500 mincí). Při výplatě vlastních mincí na účet se strhne poplatek za převod 1,58 € a SMS upozornění 0,49 €. Edie chatt je ve zkušebním provozu — platby i výplaty jsou jen simulované v aplikaci, skutečné peníze se neposílají (podmínky, bod 5).",
   wallet18Note:
     "Nákup mincí, dárky i výplaty jsou jen pro dospělé (18+) s potvrzeným věkem podle podmínek používání.",
   buyCoinsTitle: "Koupit mince",
@@ -2454,23 +3079,26 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   callGiftStep1: "Krok 1 ze 2 · Nejprve zaplať dárek",
   payWithMethodHeading: "Nebo zaplať jinak — všechny způsoby platby:",
   callGiftStep2: "Krok 2 ze 2 · Dárek je zaplacený — teď ho odešli",
-  payFromWallet: "Zaplatit z peněženky · {total} mincí",
+  payFromWallet: "Zaplatit z bankomatu · {total} mincí",
   needMoreCoins:
-    "Chybí ti {missing} mincí. Vyber balíček mincí a zaplať kartou, bankovním převodem, přes PayPal, Apple Pay nebo Google Pay — hovor přitom nemusíš ukončit.",
+    "Na tento dárek ti chybí {missing} mincí, proto se ještě nedá poslat. Mince si dokoupíš tlačítkem Bankomat a potom klepni na „Poslat dárek“ znovu — dárek se pošle hned.",
   giftPaidNote:
-    "Zaplaceno. Ťukni na „Odeslat dárek“ a dárek se hned objeví ve videohovoru.",
-  giftPaidNoteGeneric: "Zaplaceno. Klepni na „Odeslat dárek“ a dárek se ihned odešle.",
-  sendGiftNowBtn: "Odeslat dárek",
+    "Klepni na „Poslat dárek“ a dárek se hned objeví ve videohovoru. Cena se strhne z bankomatu.",
+  giftPaidNoteGeneric: "Klepni na „Poslat dárek“ a dárek se ihned pošle. Cena se strhne z bankomatu.",
+  sendGiftNowBtn: "Poslat dárek",
+  sendGiftToNameBtn: "Poslat dárek · {name}",
+  pickRecipientFirst: "Nejprve vyber, komu dárek pošleš.",
+  recipientSelectedWord: "Vybraný",
   selectGiftBtn: "Vybrat",
   luxTitle: "Luxusní dárky",
   luxSub:
-    "Luxusní série Edie chatt: každý dárek stojí 25 € (2 500 mincí) — stejně jako všechny dárky v galerii. Po zakoupení a odeslání dostane příjemce 2 150 mincí do své peněženky (cena minus 3,50 € pro zakladatele).",
+    "Luxusní série Edie chatt: každý dárek stojí 25 € (2 500 mincí) — stejně jako všechny dárky v galerii. Po zakoupení a odeslání dostane příjemce 2 150 mincí do svého bankomatu (cena minus 3,50 € pro zakladatele).",
   luxWindow1: "Šperky a zlato",
   luxWindow2: "Luxusní zážitky",
   luxWindow3: "Prestíž",
-  sendGiftWord: "Odeslat",
+  sendGiftWord: "Poslat",
   giftPaidNoteGallery:
-    "Zaplaceno. Teď vyber, komu dárek pošleš — objeví se mu rovnou v chatu a hodnota dárku se mu hned připíše do peněženky.",
+    "Vyber, komu dárek pošleš, a klepni na velké tlačítko „Poslat dárek“. Objeví se mu rovnou v chatu a hodnota dárku se mu hned připíše do bankomatu.",
   buyPackAria: "Koupit {coins} mincí za {price}",
   loadingShop: "Načítám obchod…",
   shopLoadError: "Obchod se nepodařilo načíst.",
@@ -2514,17 +3142,19 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   paidUnsentText: "Už jsi zaplatil — stačí vybrat příjemce, znovu se neplatí.",
   finishSending: "Dokončit odeslání",
   finishSendAria: "Dokončit odeslání zaplaceného {kind} dárku",
-  walletHistory: "Historie peněženky",
+  walletHistory: "Historie bankomatu",
   noTransactions: "Zatím žádné nákupy ani odeslané dárky.",
   ownerRevenue: "Výnosy majitele",
   ownerRevenueText:
-    "Příjem zakladatele aplikace: pevných 3,50 € z každého koupeného dárku — bankovky, klasické i luxusní dárky, video dárek i vlastní foto a video dárky, žádná procenta — a podíl z každého prodeje partnerské firmy v sekci Obchod — procenta podle dohody s danou firmou. Příjemce dostane cenu dárku sníženou o 3,50 € v mincích do své peněženky (u dárku za 25 € je to 2 150 mincí). Poplatky za výplatu na účet (převod 1,50 € + SMS 0,49 €) se počítají zvlášť při výplatě.",
+    "Příjem zakladatele aplikace: pevných 3,50 € z každého koupeného dárku — bankovky, klasické i luxusní dárky, video dárek i vlastní foto a video dárky, žádná procenta — a podíl z každého prodeje partnerské firmy v sekci Obchod — procenta podle dohody s danou firmou. Příjemce dostane cenu dárku sníženou o 3,50 € v mincích do svého bankomatu (u dárku za 25 € je to 2 150 mincí). Poplatky za výplatu na účet (převod 1,58 € + SMS 0,49 €) bankomat při každé výplatě automaticky strhne a hned připíše sem, na firemní účet zakladatele. Stejně sem bankomat připíše pevný poplatek 0,10 € za každý papírový výpis vydaný po transakci v bankomatu.",
   totalRevenue: "Celkový výnos",
   fromBuyers: "Od kupujících",
   fromRecipients: "Od příjemců",
   noCommissions: "Zatím žádné výnosy.",
   revenueShopShare: "podíl zakladatele z prodeje v obchodě · {total}",
+  revenuePayoutFees: "poplatky za výplatu (převod {transfer} + SMS {sms}) · {total}",
   revenueFounderShare: "dárek · {total}",
+  revenuePackageShare: "dárkový balíček — rozdíl ceny a obsahu zakladateli · {total}",
   revenueBuyerRecipient: "kupující {buyer} + příjemce {recipient}",
   revenueBuyerPrice: "cena kupujícího {buyer}",
   paymentForCoins: "Platba za mince",
@@ -2552,7 +3182,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   chooseRecipient: "Vybrat příjemce dárku",
   whoSendGift: "Komu pošleš {name}?",
   closeRecipientAria: "Zavřít výběr příjemce",
-  inWalletYouHave: "V peněžence máš {balance} mincí.",
+  inWalletYouHave: "V bankomatu máš {balance} mincí.",
   sendGiftToAria: "Poslat dárek {gift} kontaktu {name}",
   noContactsGifts: "Nemáš žádné kontakty. Nejprve si nějaký přidej v chatech.",
   ownGiftSheetAria: "Vlastní dárek — nejprve platba, potom odeslání",
@@ -2563,7 +3193,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
     "V chatu se z videa přehraje jen prvních 5 sekund, i když je video delší.",
   priceMediaLine: "Cena {kind} dárku",
   ofWhichOwner: "Z toho majiteli aplikace",
-  inWalletShort: "V peněžence máš",
+  inWalletShort: "V bankomatu máš",
   step1Text:
     "Krok 1 ze 2: Nejprve zaplať. Příjemce si vybereš až po platbě — bez platby se dárek odeslat nedá.",
   paidFeature18: "Placená funkce jen pro dospělé (18+).",
@@ -2639,7 +3269,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   convertTitle: "Proměnit na peníze",
   convertAria: "Proměna dárků na peníze",
   convertText:
-    "Tady si proměňuješ mince ze své peněženky. Edie chatt je ve zkušebním provozu, proto je výplata zatím jen simulovaný záznam v aplikaci — skutečné peníze se na účet neposílají a záznam se po 5 minutách označí jako vyplacený (podmínky, bod 5). Kurz je 100 mincí = 1 €, minimální výplata je {min} €. Ze částky se počítají poplatky za převod {transfer} a SMS upozornění {sms} (celkem {total}), které se budou strhávat stejně i ve skutečném provozu.",
+    "Tady si proměňuješ mince ze svého bankomatu. Edie chatt je ve zkušebním provozu, proto je výplata zatím jen simulovaný záznam v aplikaci — skutečné peníze se na účet neposílají a záznam se po 5 minutách označí jako vyplacený (podmínky, bod 5). Kurz je 100 mincí = 1 €, minimální výplata je {min} €. Ze částky se počítají poplatky za převod {transfer} a SMS upozornění {sms} (celkem {total}), které se budou strhávat stejně i ve skutečném provozu.",
   convertSimBold: "jen simulovaný záznam v aplikaci",
   payout18Note:
     "Výplata je jen pro dospělé (18+) a jen na účet vedený na tvoje jméno.",
@@ -2667,7 +3297,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   changeVerb: "Změnit",
   amountEurLabel: "Částka v eurech",
   allWord: "Všechno",
-  coinsInWalletLine: "= {coins} mincí · v peněžence máš {balance} mincí",
+  coinsInWalletLine: "= {coins} mincí · v bankomatu máš {balance} mincí",
   feesNetLine:
     "Poplatky {fees} (převod {transfer} + SMS {sms}) — čistá částka výplaty je {net} (ve zkušebním provozu jen záznam v aplikaci).",
   continueBtn: "Pokračovat",
@@ -2693,7 +3323,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   errHolder: "Zadej jméno držitele účtu.",
   errIban: "Zadej celý IBAN.",
   errMinPayout: "Minimální výplata je {min} €.",
-  errNotEnoughCoins: "Nedostatek mincí: potřebuješ {need}, v peněžence máš {balance}.",
+  errNotEnoughCoins: "Nedostatek mincí: potřebuješ {need}, v bankomatu máš {balance}.",
   gateErrDob: "Zadej své datum narození.",
   gateErrAdult: "Zaškrtni, že ti je 18 let nebo víc.",
   gateErrTerms: "Zaškrtni souhlas s podmínkami používání (18+).",
@@ -2745,7 +3375,7 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   hIntroB:
     ". Každý pokoj funguje samostatně a automaticky: sám si vyžádá platbu, ověří, že platba byla přijata, a až potom ti předá nový tajný kód jen pro tvůj pronájem, kterým si pokoj sám otevřeš. Pozvat můžeš, koho chceš — bez tvého pozvání nebo kódu se dovnitř nikdo jiný nedostane. V pokoji se dá psát, volat s videem i posílat dárky a všechno, co se v něm odehraje, se po 24 hodinách automaticky smaže. Když doba pronájmu skončí, pokoj se sám uzavře a pro dalšího nájemce se vygeneruje nový kód.",
   hWalletLine:
-    "V peněžence máš {balance} mincí · pronájem stojí {price} mincí (30 €)",
+    "V bankomatu máš {balance} mincí · pronájem stojí {price} mincí (30 €)",
   hLoading: "Načítám pokoje hotelu…",
   hLoadError: "Hotel se nepodařilo načíst. Zkus to za chvíli znovu.",
   hTileFreeAria: "Pokoj č. {n} je volný — pronajmout za 30 € na 48 hodin",
@@ -2767,12 +3397,12 @@ const CS_D: Record<keyof typeof SK_D, string> = {
     "Rezervovaný pokoj se uvolní po 48 hodinách od pronájmu, nebo když ho nájemce ukončí dřív.",
   hTermsTitle: "Podmínky pronájmu a pravidla hotelu",
   hTerm1:
-    "Pronájem pokoje stojí 30 € (3 000 mincí) a trvá 48 hodin od zaplacení. Platí se mincemi z peněženky: až když se mince skutečně odečtou, pokoj nájemci předá nový tajný kód, kterým si pokoj sám otevře. Platba je ve zkušebním provozu jen simulovaná v aplikaci — skutečné peníze se neposílají (podmínky používání, bod 5).",
+    "Pronájem pokoje stojí 30 € (3 000 mincí) a trvá 48 hodin od zaplacení. Platí se mincemi z bankomatu: až když se mince skutečně odečtou, pokoj nájemci předá nový tajný kód, kterým si pokoj sám otevře. Platba je ve zkušebním provozu jen simulovaná v aplikaci — skutečné peníze se neposílají (podmínky používání, bod 5).",
   hTerm2Bold: "Za každý pronajatý pokoj odpovídá nájemce",
   hTerm2:
     " — za všechno, co se v pokoji odehraje, i za lidi, kterým dá kód nebo které do pokoje pozve.",
   hTerm3:
-    "Do pokoje smí vstoupit jen nájemce a lidé, kterým dal kód. Kód nešiř dál — kdo kód zná, může do pokoje vstoupit jako host.",
+    "Do pokoje smí vstoupit jen nájemce a lidé, které přijme. Kód nešiř dál — kdo ho zadá, zaklepe na dveře pokoje a nájemce rozhodne, zda ho pustí dovnitř.",
   hTerm4:
     "Nájemce může pokoj kdykoli zavřít pro ostatní, odebrat hosta a pronájem předčasně ukončit. Při předčasném ukončení se zaplacených 30 € (3 000 mincí) nevrací; tím není dotčeno zákonné právo na odstoupení podle bodu 10 podmínek používání, pokud se služba ještě nezačala plnit.",
   hTerm5:
@@ -2787,21 +3417,21 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   hCloseRentAria: "Zavřít pronájem pokoje",
   hSecretCodeOf: "Tajný kód pokoje č. {n}",
   hRentedText:
-    "Mince byly odečteny z tvé peněženky — pokoj je tvůj. Zapiš si kód: je nový, jen pro tento pronájem, a otevřeš jím pokoj ty i lidé, které pozveš. Pokoj máš do {endsAt}. Potom se pokoj sám uzavře, kód přestane platit a pro dalšího nájemce se vygeneruje nový kód.",
+    "Mince byly odečteny z tvého bankomatu — pokoj je tvůj. Zapamatuj si kód: je nový, jen pro tento pronájem. Lidé, kterým ho řekneš, jím zaklepou na dveře a ty je pustíš dovnitř tlačítkem Přijmout. Pokoj máš do {endsAt}. Potom se pokoj sám uzavře, kód přestane platit a pro dalšího nájemce se vygeneruje nový kód.",
   hEnterRoom: "Vstoupit do pokoje",
   hPayMethodAria: "Způsob platby za pronájem pokoje",
   hRentDeduct:
-    "Z peněženky se ti strhne {price} mincí (30 €). Teď máš {balance} mincí. Nový tajný kód pokoje se ti ukáže hned po odečtení mincí.",
+    "Z bankomatu se ti strhne {price} mincí (30 €). Teď máš {balance} mincí. Nový tajný kód pokoje se ti ukáže hned po odečtení mincí.",
   hAgreeAria: "Souhlasím s podmínkami pronájmu a pravidly hotelu",
   hAgreeA:
     "Souhlasím s podmínkami pronájmu a pravidly hotelu a beru na vědomí, že ",
   hAgreeBold: "za pronajatý pokoj odpovídám já jako nájemce",
   hAgreeB: ". Celé podmínky najdeš na této stránce pod seznamem pokojů.",
   hPayingVerb: "Pokoj ověřuje platbu…",
-  hPayBtn: "Zaplatit 30 € a pronajmout pokoj",
+  hPayBtn: "Zaplatit z bankomatu a pronajmout pokoj",
   hAgreeFirst: "Nejprve prosím potvrď souhlas s podmínkami pronájmu výše.",
   hGiftWalletText:
-    "V peněžence máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do své peněženky.",
+    "V bankomatu máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do svého bankomatu.",
   hGiftSentRoom: "Dárek {name} byl odeslán do pokoje.",
   hGiftSectionAria: "Sekce dárků hotelového pokoje č. {n}",
   hGiftSectionSub:
@@ -2821,11 +3451,28 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   hVerifyingCode: "Ověřuji kód…",
   hOpenRoomBtn: "Otevřít pokoj",
   hCodeGuestNote:
-    "Když kód sedí, vstoupíš jako host nájemce — uvidí tě v seznamu hostů a může tě z pokoje odebrat.",
+    "Když kód sedí, pošle se nájemci žádost o vstup. Když ji přijme, pokoj se ti otevře a vstoupíš jako jeho host.",
   hClosedTitle: "Nájemce pokoj č. {n} zavřel",
   hClosedText:
     "Dokud ho znovu neotevře, dovnitř se nedostane nikdo kromě něj — ani hosté s pozváním nebo s kódem.",
   hClosedUntil: "Pronájem trvá do {date}.",
+  hCodeCorrectClosed:
+    "Kód je správný, ale nájemce má pokoj právě zavřený. Až ho znovu otevře, tento kód tě pustí dovnitř.",
+  hCodeRememberNote:
+    "Kód si zapamatuj — kvůli bezpečnosti z obrazovky zmizí za 10 minut. Kód platí 24 hodin od zaplacení a můžeš ho používat opakovaně.",
+  hCodeHiddenNote:
+    "Kód se kvůli bezpečnosti ukazoval jen 10 minut po zaplacení a už se nezobrazuje. Zapamatovaný kód platí 24 hodin od pronájmu.",
+  hEntryRequestSent:
+    "Žádost o vstup byla odeslána nájemci. Když ji přijme, pokoj se ti sám otevře — tato obrazovka se obnovuje sama, stačí počkat.",
+  hEntryRequestDeclined:
+    "Nájemce tvou žádost o vstup odmítl. Pokud máš kód, můžeš zaklepat znovu.",
+  hEntryRequestsTitle: "Žádosti o vstup ({count})",
+  hAcceptBtn: "Přijmout",
+  hDeclineBtn: "Odmítnout",
+  hAcceptEntryAria: "Přijmout žádost o vstup od {name}",
+  hDeclineEntryAria: "Odmítnout žádost o vstup od {name}",
+  hTileMineRequestsAria:
+    "Pokoj č. {n} — tvůj pokoj, {count} žádostí o vstup čeká na tvé přijetí",
   hRoomTitle: "Pokoj č. {n}",
   hClosedBadge: "ZAVŘENÝ",
   hTenantLine: "Nájemce: {name}",
@@ -2835,7 +3482,7 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   hTenantPanelAria: "Ovládání pokoje pro nájemce",
   hSecretCodeLabel: "Tajný kód tohoto pokoje",
   hCodeShareNote:
-    "Kód řekni jen lidem, které chceš pozvat dovnitř. Kdo ho zadá, vstoupí jako tvůj host. Kód platí jen během tohoto pronájmu — když skončí, pokoj se sám uzavře a další nájemce dostane nový kód.",
+    "Kód řekni jen lidem, které chceš pozvat dovnitř. Kdo ho zadá, zaklepe na dveře — dovnitř se dostane, až když jeho žádost přijmeš tlačítkem Přijmout. Kód platí 24 hodin od pronájmu a kvůli bezpečnosti se na obrazovce ukazuje jen prvních 10 minut po zaplacení.",
   hGuestsInRoom: "Hosté v pokoji ({count})",
   hNoGuests: "Zatím tu není žádný host.",
   hRemoveGuestAria: "Odebrat hosta {name} z pokoje",
@@ -2903,7 +3550,7 @@ const CS_D: Record<keyof typeof SK_D, string> = {
     " — skutečné peníze se nepřesouvají (podmínky, bod 5). Takto budou částky a procenta fungovat i ve skutečném provozu.",
   sAdultNote: "Proměna a nákupy jsou jen pro dospělé (18+).",
   sConvertTitle: "Proměnit mince na peníze",
-  sWalletA: "V peněžence máš ",
+  sWalletA: "V bankomatu máš ",
   sWalletB: " mincí ({eur}). Základní kurz je 100 mincí = 1 €.",
   sCountryLabel: "Tvoje země",
   sCurrencyLine:
@@ -2918,7 +3565,7 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   sConvertDone: "Hotovo — proměnil jsi {coins} mincí na {amount}.",
   sErrPickCountry: "Nejprve vyber zemi.",
   sErrMinConvert: "Nejméně můžeš proměnit {min} mincí (1 €).",
-  sErrNotEnough: "Nedostatek mincí: chceš proměnit {want}, v peněžence máš {have}.",
+  sErrNotEnough: "Nedostatek mincí: chceš proměnit {want}, v bankomatu máš {have}.",
   sPartnersTitle: "Partnerské firmy a zboží",
   sPricesNote:
     "Ceny vidíš v eurech i v měně své země ({code}) a platíš ze svého nákupního zůstatku v {code}.",
@@ -3005,7 +3652,7 @@ const CS_D: Record<keyof typeof SK_D, string> = {
     "Po 5 neúspěšných pokusech o přihlášení v krátkém čase se přihlášení na účet na 15 minut zamkne, aby heslo nešlo uhodnout zkoušením. Úspěšné přihlášení počítadlo vynuluje.",
   secP3Title: "Denní limity proti zneužití",
   secP3Text:
-    "Nákup mincí nejvíc 500 € za den, dárky nejvíc 1 000 € za den, proměna mincí nejvíc 1 000 € za den a výplaty nejvíc 3 za den s 10minutovou přestávkou. I kdyby se někdo dostal do účtu, server větší částku za jeden den nepustí.",
+    "Nákup mincí nejvíc 5 000 € za den, dárky nejvíc 10 000 € za den, proměna mincí nejvíc 10 000 € za den a výplaty nejvíc 3 za den s 10minutovou přestávkou. I kdyby se někdo dostal do účtu, server větší částku za jeden den nepustí.",
   secP4Title: "Výplata jen na tvůj vlastní účet",
   secP4Text:
     "IBAN se při uložení kontroluje formátem i kontrolním součtem a výplata je možná jen na účet vedený na tvoje jméno (podmínky, bod 8). Každá změna účtu i výplata se zapíše do tvého bezpečnostního záznamu níže.",
@@ -3068,6 +3715,191 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   secEvLimitBlocked: "Operace zastavena — denní limit",
   secEvSessionsClosed: "Odhlášená ostatní zařízení",
   secEvContactFlagged: "Kontakt označený ke kontrole",
+  // ---- virtuální bankomat ---------------------------------------------------
+  atmTitle: "Virtuální bankomat",
+  atmHomeBtn: "Bankomat",
+  atmSetupWelcome:
+    "Vítej v Edie chatt! Nejprve si nastav svůj virtuální bankomat — budeš ho používat na mince, dárky a výplaty.",
+  atmSetupBankTitle: "Tvůj bankovní účet",
+  atmSetupBankText:
+    "Bankomat potřebuje tvoje skutečné číslo účtu (IBAN), jméno držitele a banku, aby ti mohl posílat peníze z mincí a z dárků, které ti lidé pošlou.",
+  atmIbanLabel: "Číslo účtu (IBAN)",
+  atmIbanPh: "SK31 1200 0000 0000 0000 0000",
+  atmContinue: "Pokračovat",
+  atmSetupPinTitle: "Vytvoř si PIN kód",
+  atmSetupPinText:
+    "Vymysli si vlastní 4místný PIN kód bankomatu. Budeš ho zadávat při každém otevření bankomatu — nikomu ho neprozrazuj.",
+  atmPinAgainLabel: "Zopakuj PIN kód",
+  atmPinMismatch: "PIN kódy se neshodují. Zadej je prosím znovu.",
+  atmPinShort: "PIN kód musí mít 4 číslice.",
+  atmSetupDoneTitle: "Bankomat je připravený",
+  atmSetupDoneText:
+    "Tvůj virtuální bankomat je nastavený. Kdykoli ho otevřeš tlačítkem Bankomat na Domově.",
+  atmEnterApp: "Vstoupit do Edie chatt",
+  atmLater: "Nastavit později",
+  atmEnterPin: "Zadej svůj PIN kód",
+  atmEnterPinText: "Bankomat se otevře až po zadání tvého 4místného PIN kódu.",
+  atmMenuBalance: "Zůstatek",
+  atmMenuWithdraw: "Výběr",
+  atmMenuBuy: "Nákup",
+  atmMenuTransfer: "Převod",
+  atmMenuIncome: "Příjem",
+  atmBalanceTitle: "Stav účtu",
+  atmCoinsLabel: "Zakoupené mince",
+  atmCoinValueLabel: "Hodnota mincí",
+  atmValuesTitle: "Hodnota tvých mincí v měnách podle země",
+  atmAccountLabel: "Bankovní účet",
+  atmNoBank: "Bankovní účet není uložený — bez něj se peníze nedají vybrat.",
+  atmChangeBank: "Změnit účet",
+  atmSaveBank: "Uložit účet",
+  atmBankSaved: "Bankovní účet je uložený.",
+  atmWithdrawTitle: "Výběr",
+  atmConvertTitle: "Převést mince na peníze",
+  atmConvertText:
+    "Zadej částku v eurech. Mince se přemění na peníze a pošlou na tvůj uložený účet. Poplatky výběru: převod {transfer} + SMS {sms} = {total} — odečtou se z částky. Minimum je {min} €.",
+  atmAmountEurLabel: "Částka v eurech",
+  atmWithdrawBtn: "Vybrat peníze na účet",
+  atmWithdrawDone:
+    "Hotovo! {amount} půjde na tvůj účet {iban}. SMS upozornění „{sms}“ ti ve zkušebním provozu přijde do minuty sem do aplikace — skutečná SMS se zatím neposílá (podmínky, bod 5). Výplatu najdeš v Historii bankomatu v záložce Dárky.",
+  atmGiftCoinsTitle: "Mince na dárky",
+  atmGiftCoinsText:
+    "Mince z bankomatu používáš na dárky rovnou v galerii dárků — nemusíš je nikam přesouvat. Právě máš {coins} mincí.",
+  atmOpenGifts: "Otevřít galerii dárků",
+  atmBuyTitle: "Nákup mincí",
+  atmBuyText:
+    "Kup si mince do svého bankomatu. Zaplatíš kartou, převodem, přes PayPal, Apple Pay nebo Google Pay.",
+  atmBuyDone: "Mince jsou připsané. V bankomatu máš teď {coins} mincí.",
+  atmTransferTitle: "Převod — dárkové balíčky",
+  atmTransferText:
+    "Mince se do bankomatu jiného člověka posílají jen jako dárkové balíčky — krásně zabalené malé krabičky. Zaplatíš cenu balíčku a příjemci se obsah krabičky připíše do jeho bankomatu hned; uvidí ho v Příjmu.",
+  atmTransferWho: "Komu poslat balíček?",
+  atmTransferAmount: "Vyber dárkový balíček",
+  atmTransferBtn: "Poslat balíček",
+  atmTransferDone:
+    "Balíček č. {number} je odeslaný — {coins} mincí je už v bankomatu uživatele {name}.",
+  atmPackageName: "Balíček č. {number}",
+  atmPackageContains: "Obsahuje {coins} mincí",
+  atmPackagePrice: "Cena {coins} mincí",
+  atmPackagePick: "Vyber dárkový balíček, který chceš poslat.",
+  atmPackageAria:
+    "Dárkový balíček č. {number}: obsahuje {coins} mincí, cena {price} mincí",
+  atmTransferNoContacts:
+    "Zatím nemáš žádné kontakty. Nejprve se s někým spoj přes Vyhledat na Domově.",
+  atmIncomeTitle: "Příjem",
+  atmIncomeText:
+    "Když ti někdo pošle dárek — například bankovku 50 € — jeho hodnota v mincích se ti automaticky připíše sem, do tvého bankomatu. Nemusíš nic dělat.",
+  atmIncomeTotal: "Celkem jsi přijal {coins} mincí ({amount})",
+  atmIncomeEmpty:
+    "Zatím jsi nic nepřijal. Když ti někdo pošle dárek nebo dárkový balíček, objeví se to tu.",
+  atmClose: "Zavřít bankomat",
+  atmBackToMenu: "Zpět na menu bankomatu",
+  atmSimNote:
+    "Platby a převody v Edie chatt jsou zatím zkušební (simulované záznamy v aplikaci) — bod 5 podmínek používání.",
+  atmMachineSign: "VIRTUÁLNÍ BANKOMAT",
+  atmTileTitle: "Virtuální bankomat Ediechatt",
+  atmTileText:
+    "Peněženka je pryč — všechny platby, výběry, nákupy i proměny mincí děláš tady, v bankomatu. Ťukni a bankomat se otevře na celou obrazovku.",
+  atmTileTap: "Ťukni a otevři bankomat",
+  atmConsentTitle: "Chceš používat virtuální bankomat?",
+  atmConsentText:
+    "Každý registrovaný uživatel se sám dobrovolně rozhodne, zda služby virtuálního bankomatu Ediechatt bude využívat, nebo ne. Pokud ano, vyjadřuje tím souhlas s používáním všech podmínek o používání virtuálního bankomatu (podmínky používání, bod 18).",
+  atmConsentOwner:
+    "Zakladatel Edie chatt si vyhrazuje vlastnické právo k virtuálnímu bankomatu Ediechatt: nikdo ho bez jeho souhlasu nemůže kopírovat, napodobňovat ani nijak jinak používat.",
+  atmConsentYes: "Ano, souhlasím — chci používat bankomat",
+  atmConsentNo: "Ne, nechci používat bankomat",
+  atmConsentReadTerms: "Přečíst podmínky (bod 18)",
+  atmCardSlot: "KARTA",
+  atmCashSlot: "VÝBĚR PENĚZ",
+  atmReceiptSlot: "DOKLAD",
+  atmKeyCancel: "Zrušit",
+  atmKeyClear: "Smazat",
+  atmKeyEnter: "Potvrdit",
+  atmMenuPick: "Vyber si službu",
+  atmExit: "Ukončit",
+  atmLock: "Zamknout",
+  atmBuyCoinsBtn: "Koupit mince v bankomatu",
+  atmPayFirstText:
+    "V Ediechatt se všechno platí přes bankomat: nejprve si v bankomatu kup mince a těmito mincemi potom zaplať dárek, pokoj v hotelu i nákupy.",
+  atmReceiptFeeNote:
+    "Po transakci bankomat vydá papírový výpis ze slotu VÝBĚR PENĚZ a pošle ho jako zprávu do chatu Ediechatt Bankomat. Při každé transakci si bankomat automaticky strhne {coins} mincí ({fee}), které připíše zakladateli. Vytištěný výpis účtu na požádání stojí 100 mincí; stav účtu je zdarma.",
+  atmReceiptPrinted:
+    "Papírový výpis {number} vyšel ze slotu VÝBĚR PENĚZ a přišel ti jako zpráva do chatu Ediechatt Bankomat.",
+  atmReceiptTitle: "VÝPIS Z BANKOMATU",
+  atmReceiptNumber: "Doklad č. {number}",
+  atmReceiptUser: "Uživatel",
+  atmReceiptTransaction: "Transakce",
+  atmReceiptAmount: "Částka transakce",
+  atmReceiptFee: "Poplatek za výpis",
+  atmReceiptBalanceAfter: "Zůstatek po transakci",
+  atmReceiptFounder: "pro zakladatele",
+  atmReceiptChatName: "Ediechatt Bankomat",
+  atmReceiptChatSub: "Výpisy z bankomatu",
+  atmReceiptChatEmptyPreview: "Sem ti bankomat pošle výpis po každé transakci.",
+  atmReceiptChatEmpty:
+    "Zatím tu nemáš žádný výpis. Když v bankomatu provedeš transakci — nákup, výběr nebo převod — papírový výpis vyjde ze slotu VÝBĚR PENĚZ a přijde ti sem jako zpráva.",
+  atmReceiptDownload: "Stáhnout a uložit",
+  atmReceiptDownloading: "Výpis se stahuje…",
+  atmReceiptDelete: "Smazat výpis",
+  atmReceiptDeleteQ: "Smazat výpis {number}?",
+  atmReceiptDeleteText:
+    "Výpis zmizí z tohoto chatu. Transakce i poplatek zůstanou v historii bankomatu.",
+  atmReceiptSimNote:
+    "Zkušební provoz — simulovaný záznam v aplikaci (podmínky, bod 5).",
+  atmReceiptTotalDeduct:
+    "Celkem se strhne {total} mincí ({amount} + poplatek za výpis {feeCoins} mincí).",
+  atmReceiptOpenChat: "Otevřít chat s výpisem",
+  atmNextToGiftAria: "Bankomat — koupit mince na dárek {name}",
+  atmHotelPayTitle: "Platba hotelového pokoje {n}",
+  atmHotelPayText:
+    "Pokoj {n} stojí {price} mincí (30 € / 48 hodin). V bankomatu máš {balance} mincí.",
+  atmHotelNeedCoins:
+    "Na pokoj {n} ti chybí ještě {missing} mincí (včetně poplatku 10 mincí za výpis). Kup si je tady v bankomatu — hned po nákupu tě bankomat sám přesune k platbě pokoje.",
+  atmHotelPayBtn: "Zaplatit pokoj {n} — {price} mincí",
+  atmHotelPaidText:
+    "Pokoj {n} je zaplacený. Přesouvám tě do hotelu, kde dostaneš kód pokoje…",
+  atmCardTapTitle: "Tvoje bankomatová karta",
+  atmCardTapText:
+    "Ťukni prstem na svou kartu. Karta se zasune do bankomatu a bankomat si hned vyžádá tvůj PIN kód.",
+  atmCardInserting: "Karta se zasouvá do bankomatu…",
+  atmCardHolder: "DRŽITEL KARTY",
+  atmCardAria: "Bankomatová karta uživatele {name} — ťukni a vlož kartu do bankomatu",
+  atmCardBlockedStamp: "ZABLOKOVANÁ",
+  atmMenuChangePin: "Změnit PIN kód",
+  atmChangePinTitle: "Změna PIN kódu",
+  atmChangePinCurrent: "Zadej dosavadní PIN kód",
+  atmChangePinNew: "Zadej nový PIN kód",
+  atmChangePinAgain: "Zopakuj nový PIN kód",
+  atmChangePinDone: "PIN kód je změněný. Odteď bankomat otevíráš novým PIN kódem.",
+  atmCardBlockedTitle: "Karta je zablokovaná",
+  atmCardBlockedText:
+    "Bankomat kartu zablokoval po 3 nesprávných PIN kódech. Odblokuješ ji ověřením čísla účtu (IBAN), které jsi zadal při vytvoření účtu v bankomatu, a selfie se svou skutečnou bankovní kartou. Po ověření bankomat účet znovu povolí.",
+  atmUnblockIbanText:
+    "Zadej číslo účtu (IBAN), které jsi zadal při vytvoření účtu v bankomatu.",
+  atmUnblockSelfieTitle: "Selfie se skutečnou kartou",
+  atmUnblockSelfieText:
+    "Drž svou skutečnou bankovní kartu vedle tváře a vyfotografuj se fotoaparátem telefonu. Selfie se použije jen na toto ověření a neukládá se.",
+  atmUnblockStartCamera: "Zapnout fotoaparát",
+  atmUnblockTakePhoto: "Vyfotografovat",
+  atmUnblockRetake: "Vyfotografovat znovu",
+  atmUnblockUpload: "Nahrát fotku z telefonu",
+  atmUnblockSubmit: "Ověřit a odblokovat kartu",
+  atmUnblockChecking: "Ověřuji IBAN a selfie…",
+  atmUnblockDone: "Karta je odblokovaná. Ťukni na kartu a zadej svůj PIN kód.",
+  atmUnblockNeedSelfie: "Nejprve se vyfotografuj se svou skutečnou kartou.",
+  atmUnblockNeedIban: "Zadej číslo účtu (IBAN).",
+  atmUnblockCameraError:
+    "Fotoaparát se nepodařilo zapnout. Povol přístup k fotoaparátu, nebo nahraj fotku z telefonu.",
+  atmUnblockSelfieAlt: "Tvoje selfie se skutečnou kartou na ověření",
+  atmMenuStatement: "Výpis účtu",
+  atmStatementTitle: "Výpis účtu",
+  atmStatementText:
+    "Stav účtu (zůstatek) si v bankomatu prohlédneš zdarma v sekci Zůstatek. Pokud dobrovolně požádáš o vytištěný výpis účtu, bankomat ho vytiskne jako papírový bloček a pošle i do tvého chatu Ediechatt Bankomat. Vytištění výpisu stojí 100 virtuálních mincí, které se připíšou zakladateli.",
+  atmStatementBtn: "Vytisknout výpis účtu — 100 mincí",
+  atmStatementDone: "Výpis účtu je vytištěný. Poplatek 100 mincí se připsal zakladateli.",
+  atmTransactionFee: "Poplatek za transakci",
+  atmBalanceFree: "Stav účtu je zdarma.",
+  hAtmReturnNote:
+    "Po zaplacení v bankomatu tě Ediechatt sám přesune zpět do hotelu a ukáže ti kód pokoje.",
 };
 
 export const UI_CS: UDict = { ...CS_A, ...CS_D };
@@ -3075,6 +3907,36 @@ export const UI_CS: UDict = { ...CS_A, ...CS_D };
 const DE_A: Omit<UDict, keyof typeof SK_D> = {
   cancel: "Abbrechen",
   delete: "Löschen",
+  deleteMessageAria: "Nachricht löschen",
+  deletePhotoAria: "Foto löschen",
+  deleteVideoAria: "Video löschen",
+  deleteMessageQ: "Diese Nachricht löschen?",
+  deletePhotoQ: "Dieses Foto löschen?",
+  deleteVideoQ: "Dieses Video löschen?",
+  deleteMessageText:
+    "Es wird für beide aus dem Chat entfernt und kann nicht wiederhergestellt werden.",
+  deleteGiftAria: "Geschenk löschen",
+  deleteGiftQ: "Dieses Geschenk aus dem Chat löschen?",
+  deleteGiftText:
+    "Die Banknote wird für beide aus dem Chat entfernt. Münzen und der Zahlungsnachweis bleiben unverändert.",
+  deleteForMeText:
+    "Es wird nur aus deinem Chat entfernt. Die andere Person sieht es weiterhin.",
+  trashTitle: "Papierkorb",
+  trashHint:
+    "Halte den Finger auf einer Nachricht oder einem Foto im Chat — ein Papierkorb erscheint. Tippe auf den Korb und die Nachricht wird hierher verschoben.",
+  trashEmpty: "Der Papierkorb ist leer.",
+  trashAutoNote:
+    "Der Korb leert sich selbst: Jede Nachricht wird 24 Stunden nach dem Löschen endgültig daraus entfernt.",
+  trashEmptyNow: "Korb jetzt leeren",
+  trashFromChat: "Chat: {name}",
+  trashExpires: "Wird gelöscht: {when}",
+  movedToTrash: "In den Papierkorb verschoben. Der Korb leert sich in 24 Stunden selbst.",
+  customBgTitle: "Eigenes Foto als Hintergrund",
+  customBgText:
+    "Tippe auf die Schaltfläche — das System bittet um Erlaubnis, deine Galerie zu öffnen. Nach deiner Erlaubnis wählst du ein Foto und es wird der Hintergrund der ganzen App. Das Foto bleibt nur auf diesem Telefon.",
+  customBgPick: "Foto aus der Galerie wählen",
+  customBgRemove: "Eigenes Foto entfernen",
+  customBgError: "Dieses Foto konnte nicht gespeichert werden. Versuche ein anderes Foto.",
   back: "Zurück",
   send: "Senden",
   sending: "Senden…",
@@ -3089,9 +3951,9 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   banknoteAlt: "Bild der eigenen Ediechatt-Spielbanknote {name}",
   sendGiftAria: "Geschenk {name} für {coins} Münzen senden",
   giftFeeNote:
-    "Du hast {balance} Münzen in deiner Geldbörse. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seine Geldbörse.",
+    "Du hast {balance} Münzen in deinem Geldautomaten. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seinen Geldautomaten.",
   giftFeeNoteChat:
-    "Du hast {balance} Münzen in deiner Geldbörse. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seine Geldbörse. Das Geschenk wird direkt in den Chat gesendet.",
+    "Du hast {balance} Münzen in deinem Geldautomaten. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seinen Geldautomaten. Das Geschenk wird direkt in den Chat gesendet.",
   valuePriceLine: "Wert {value} · Preis {coins} Münzen ({price})",
   exclusiveBadge: "Exklusiver Bereich",
   mediaErrPickFirst: "Wähle zuerst ein Foto oder Video.",
@@ -3127,11 +3989,55 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
     "Dieser Browser unterstützt keine Videoanrufe. Versuche einen anderen Browser oder die App auf deinem Telefon.",
   searchChats: "In meinen Chats suchen",
   searchChatsPh: "In meinen Chats suchen…",
+  findPerson: "Suchen",
+  searchError: "Suche fehlgeschlagen. Bitte erneut versuchen.",
+  onlineNow: "Online",
+  offlineNow: "Offline",
+  findPersonPh: "Name eines Bekannten eingeben…",
+  findPersonText:
+    "Finde einen Bekannten unter den Leuten in Edie chatt und schicke ihm eine Verbindungsanfrage.",
   addPerson: "Person hinzufügen",
   addPersonFirst: "Erste Person hinzufügen",
   whoAdd: "Wen möchtest du hinzufügen?",
   whoAddText:
-    "Wähle eine bekannte Person und sende ihr eine Anfrage. Sobald sie annimmt, könnt ihr schreiben, anrufen und Geschenke senden.",
+    "Suche eine Person nach Namen, sende ihr eine Anfrage und schreibe ihr 3 Nachrichten. Sobald sie annimmt, wird sie in deinen Freunden gespeichert und ihr könnt chatten, anrufen und Geschenke senden.",
+  searchVerb: "Suchen",
+  writeMessageVerb: "Nachricht schreiben",
+  introText:
+    "Du kannst 3 Nachrichten schreiben. Die Person liest sie mit der Anfrage; sobald sie annimmt, stehen die Nachrichten im Chat und die Person wird in deinen Freunden gespeichert.",
+  introCount: "Geschriebene Nachrichten: {sent}/3",
+  introPh: "Nachricht schreiben…",
+  introSend: "Nachricht senden",
+  introDone:
+    "Du hast 3 Nachrichten geschrieben. Weitere schreibst du im Chat, sobald die Person die Anfrage annimmt.",
+  profileOf: "Profil: {name}",
+  profileHint:
+    "Tippe auf Anfrage senden, schreibe dann 3 Nachrichten und warte auf die Annahme.",
+  alreadyFriends:
+    "Ihr seid schon Freunde — ihr könnt chatten, anrufen und Geschenke senden.",
+  unblockVerb2: "Entsperren",
+  restrictVerb: "Einschränken",
+  unrestrictVerb: "Einschränkung aufheben",
+  reportVerb: "Melden",
+  removeProfileVerb: "Profil entfernen",
+  blockProfileText:
+    "Diese Person kann dir nicht mehr schreiben, dich anrufen, Geschenke oder eine Anfrage senden. Eure Freundschaft endet.",
+  restrictProfileText:
+    "Diese Person kann dir nicht schreiben, dich anrufen, Geschenke oder eine Anfrage senden, bis du die Einschränkung aufhebst.",
+  removeProfileText:
+    "Das Profil dieser Person verschwindet aus deinen Freunden und Chats. Ihr Konto wird nicht gelöscht — es wird nur bei dir entfernt.",
+  reportProfileText: "Wähle einen Grund. Der App-Besitzer sieht die Meldung.",
+  moderationDone: "Fertig.",
+  reportSent: "Meldung gesendet. Danke.",
+  sendMediaBtn: "Foto oder Video aus der Galerie senden",
+  downloadToGallery: "In Galerie herunterladen",
+  mediaExpiresNote: "Lade es innerhalb von 24 Stunden herunter — danach löscht das System es selbst aus dem Chat. Weg: {when}",
+  mediaSending: "Foto/Video wird gesendet…",
+  mediaTooBigPhoto: "Das Foto ist zu groß. Wähle ein Foto bis 4 MB.",
+  mediaTooBigVideo: "Das Video ist zu groß. Wähle ein Video bis 15 MB.",
+  mediaBadType: "Wähle ein Foto (JPG, PNG, WebP) oder ein Video (MP4, WebM, MOV).",
+  playVideoAria: "Video abspielen",
+  videoPlayFailed: "Das Video konnte nicht abgespielt werden. Lade es in deine Galerie herunter.",
   closeAdding: "Hinzufügen schließen",
   typeNameFirst: "Schreibe zuerst einen Namen.",
   orTypeName: "Oder schreibe einen Namen:",
@@ -3158,7 +4064,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   requestsAria: "Anfragen zum Hinzufügen",
   newRequests: "Neue Anfragen ({count})",
   requestsText:
-    "Diese Personen möchten sich mit dir verbinden. Sobald du eine Anfrage annimmst, könnt ihr schreiben, anrufen und Geschenke senden.",
+    "Diese Personen möchten sich mit dir verbinden und haben dir Nachrichten geschrieben. Sobald du eine Anfrage annimmst, werden sie in deinen Freunden gespeichert und ihr könnt chatten, anrufen und Geschenke senden.",
   sentRequestToYou: "hat dir eine Anfrage gesendet",
   declineVerb: "Ablehnen",
   declineRequestAria: "Anfrage von {name} ablehnen",
@@ -3373,8 +4279,6 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   joinedPill: "Beigetreten",
   joinRoomVerb: "Beitreten",
   joiningVerb: "Beitreten…",
-  groupCallExplain:
-    "Der Gruppen-Videoanruf funktioniert wie im Messenger: Wer auf den Videoanruf tippt, ist sofort dabei, und ihr seht und hört einander alle. Niemand sendet allein und niemand wartet, bis ein anderer fertig ist. Während des Anrufs kannst du im Raum schreiben und Geschenke senden.",
   visitorText:
     "Du bist vorerst nur Besucher. Tritt bei, dann kannst du Nachrichten schreiben und Geschenke senden.",
   giftSectionAria: "Geschenkbereich des Raums {name}",
@@ -3438,16 +4342,16 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   uniformPrice: "Einheitlicher Preis für den Käufer",
   buyerPays: "Der Käufer zahlt",
   banknoteFeeNote:
-    "Vom Preis der Banknote gehen 3,50 € an den Gründer von Edie chatt; der Rest ihres Werts in Münzen ({credited}) wird dem Empfänger sofort in seiner eigenen Geldbörse gutgeschrieben und er zahlt nichts. Die Auszahlungsgebühren (Überweisung {transfer} + SMS {sms}, insgesamt {total}) werden erst bei der Auszahlung von Münzen aus der eigenen Geldbörse abgezogen.",
+    "Vom Preis der Banknote gehen 3,50 € an den Gründer von Edie chatt; der Rest ihres Werts in Münzen ({credited}) wird dem Empfänger sofort in seinem eigenen Geldautomaten gutgeschrieben und er zahlt nichts. Die Auszahlungsgebühren (Überweisung {transfer} + SMS {sms}, insgesamt {total}) werden erst bei der Auszahlung von Münzen aus dem eigenen Geldautomaten abgezogen.",
   videoGiftPrice: "Preis des Videogeschenks",
   giftPriceLabel: "Geschenkpreis",
-  shareFeeNote: "Vom Preis des Geschenks gehen 3,50 € an den Gründer von Edie chatt; der Rest seines Preises in Münzen ({credited}) wird dem Empfänger sofort in seiner eigenen Geldbörse gutgeschrieben und er zahlt nichts. Die Auszahlungsgebühren (Überweisung {transfer} + SMS {sms}, insgesamt {total}) werden erst bei der Auszahlung von Münzen aus der eigenen Geldbörse abgezogen.",
+  shareFeeNote: "Vom Preis des Geschenks gehen 3,50 € an den Gründer von Edie chatt; der Rest seines Preises in Münzen ({credited}) wird dem Empfänger sofort in seinem eigenen Geldautomaten gutgeschrieben und er zahlt nichts. Die Auszahlungsgebühren (Überweisung {transfer} + SMS {sms}, insgesamt {total}) werden erst bei der Auszahlung von Münzen aus dem eigenen Geldautomaten abgezogen.",
   giftLineItem: "Geschenk {name}",
   totalWord: "Gesamt",
-  walletAria: "Geldbörse",
-  yourWallet: "Deine Geldbörse",
+  walletAria: "Geldautomat",
+  yourWallet: "Dein virtueller Geldautomat",
   walletText:
-    "Mit Münzen bezahlst du Geschenke. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. Banknoten in der Galerie kosten den aufgedruckten Betrag; jedes andere Geschenk kostet einheitlich 25 € (2 500 Münzen). Bei der Auszahlung eigener Münzen auf ein Konto werden 1,50 € Überweisungsgebühr und 0,49 € für die SMS-Benachrichtigung abgezogen. Edie chatt ist im Probebetrieb — Zahlungen und Auszahlungen sind nur in der App simuliert, es wird kein echtes Geld gesendet (Bedingungen, Punkt 5).",
+    "Mit Münzen bezahlst du Geschenke. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. Banknoten in der Galerie kosten den aufgedruckten Betrag; jedes andere Geschenk kostet einheitlich 25 € (2 500 Münzen). Bei der Auszahlung eigener Münzen auf ein Konto werden 1,58 € Überweisungsgebühr und 0,49 € für die SMS-Benachrichtigung abgezogen. Edie chatt ist im Probebetrieb — Zahlungen und Auszahlungen sind nur in der App simuliert, es wird kein echtes Geld gesendet (Bedingungen, Punkt 5).",
   wallet18Note:
     "Münzenkauf, Geschenke und Auszahlungen sind nur für Erwachsene (18+) mit bestätigtem Alter gemäß den Nutzungsbedingungen.",
   buyCoinsTitle: "Münzen kaufen",
@@ -3459,23 +4363,26 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   callGiftStep1: "Schritt 1 von 2 · Zuerst das Geschenk bezahlen",
   payWithMethodHeading: "Oder anders bezahlen — alle Zahlungsarten:",
   callGiftStep2: "Schritt 2 von 2 · Das Geschenk ist bezahlt — jetzt senden",
-  payFromWallet: "Aus der Geldbörse bezahlen · {total} Münzen",
+  payFromWallet: "Vom Geldautomaten bezahlen · {total} Münzen",
   needMoreCoins:
-    "Dir fehlen {missing} Münzen. Wähle ein Münzpaket und bezahle per Karte, Banküberweisung, PayPal, Apple Pay oder Google Pay — du musst den Anruf dafür nicht beenden.",
+    "Dir fehlen {missing} Münzen für dieses Geschenk, deshalb kann es noch nicht gesendet werden. Kaufe Münzen mit der Geldautomat-Taste und tippe dann erneut auf „Geschenk senden“ — das Geschenk wird sofort gesendet.",
   giftPaidNote:
-    "Bezahlt. Tippe auf „Geschenk senden“ und das Geschenk erscheint sofort im Videoanruf.",
-  giftPaidNoteGeneric: "Bezahlt. Tippe auf „Geschenk senden“ und das Geschenk wird sofort gesendet.",
+    "Tippe auf „Geschenk senden“ und das Geschenk erscheint sofort im Videoanruf. Der Preis wird von deinem Geldautomaten abgebucht.",
+  giftPaidNoteGeneric: "Tippe auf „Geschenk senden“ und das Geschenk wird sofort gesendet. Der Preis wird von deinem Geldautomaten abgebucht.",
   sendGiftNowBtn: "Geschenk senden",
+  sendGiftToNameBtn: "Geschenk senden · {name}",
+  pickRecipientFirst: "Wähle zuerst, an wen du das Geschenk sendest.",
+  recipientSelectedWord: "Ausgewählt",
   selectGiftBtn: "Auswählen",
   luxTitle: "Luxusgeschenke",
   luxSub:
-    "Die Luxusserie von Edie chatt: Jedes Geschenk kostet 25 € (2 500 Münzen) — wie jedes Geschenk in der Galerie. Nach Kauf und Versand erhält der Empfänger 2 150 Münzen in seine Geldbörse (Preis abzüglich der 3,50 € für den Gründer).",
+    "Die Luxusserie von Edie chatt: Jedes Geschenk kostet 25 € (2 500 Münzen) — wie jedes Geschenk in der Galerie. Nach Kauf und Versand erhält der Empfänger 2 150 Münzen in seinen Geldautomaten (Preis abzüglich der 3,50 € für den Gründer).",
   luxWindow1: "Schmuck & Gold",
   luxWindow2: "Luxus-Erlebnisse",
   luxWindow3: "Prestige",
   sendGiftWord: "Senden",
   giftPaidNoteGallery:
-    "Bezahlt. Wähle jetzt, an wen du das Geschenk sendest — es landet direkt in ihrem Chat und der Wert des Geschenks wird sofort ihrer Geldbörse gutgeschrieben.",
+    "Wähle, an wen du das Geschenk sendest, und tippe dann auf die große Schaltfläche „Geschenk senden“. Es landet direkt in ihrem Chat und der Wert des Geschenks wird sofort ihrem Geldautomaten gutgeschrieben.",
   buyPackAria: "{coins} Münzen für {price} kaufen",
   loadingShop: "Shop wird geladen…",
   shopLoadError: "Der Shop konnte nicht geladen werden.",
@@ -3517,17 +4424,19 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   paidUnsentText: "Du hast schon bezahlt — wähle nur den Empfänger, es wird nicht noch einmal gezahlt.",
   finishSending: "Senden abschließen",
   finishSendAria: "Senden des bezahlten {kind}-Geschenks abschließen",
-  walletHistory: "Verlauf der Geldbörse",
+  walletHistory: "Verlauf des Geldautomaten",
   noTransactions: "Noch keine Käufe oder gesendeten Geschenke.",
   ownerRevenue: "Einnahmen des Inhabers",
   ownerRevenueText:
-    "Einkommen des Gründers: pauschal 3,50 € von jedem gekauften Geschenk — Banknoten, klassische und luxuriöse Geschenke, das Videogeschenk und eigene Foto- und Videogeschenke, keine Prozente — und ein Anteil an jedem Verkauf einer Partnerfirma im Bereich Shop — Prozente gemäß der Vereinbarung mit der jeweiligen Firma. Der Empfänger erhält den Geschenkpreis abzüglich 3,50 € in Münzen in seine Geldbörse (bei einem Geschenk für 25 € sind das 2 150 Münzen). Die Gebühren für die Auszahlung auf ein Konto (Überweisung 1,50 € + SMS 0,49 €) werden bei der Auszahlung gesondert berechnet.",
+    "Einkommen des Gründers: pauschal 3,50 € von jedem gekauften Geschenk — Banknoten, klassische und luxuriöse Geschenke, das Videogeschenk und eigene Foto- und Videogeschenke, keine Prozente — und ein Anteil an jedem Verkauf einer Partnerfirma im Bereich Shop — Prozente gemäß der Vereinbarung mit der jeweiligen Firma. Der Empfänger erhält den Geschenkpreis abzüglich 3,50 € in Münzen in seinen Geldautomaten (bei einem Geschenk für 25 € sind das 2 150 Münzen). Die Gebühren für die Auszahlung auf ein Konto (Überweisung 1,58 € + SMS 0,49 €) zieht der Geldautomat bei jeder Auszahlung automatisch ab und schreibt sie sofort hier, auf dem Firmenkonto des Gründers, gut. Die pauschale Gebühr von 0,10 € für jeden Papierauszug nach einer Transaktion am Geldautomaten wird hier ebenso gutgeschrieben.",
   totalRevenue: "Gesamteinnahmen",
   fromBuyers: "Von Käufern",
   fromRecipients: "Von Empfängern",
   noCommissions: "Noch keine Einnahmen.",
   revenueShopShare: "Anteil des Gründers an einem Shop-Verkauf · {total}",
+  revenuePayoutFees: "Auszahlungsgebühren (Überweisung {transfer} + SMS {sms}) · {total}",
   revenueFounderShare: "Geschenk · {total}",
+  revenuePackageShare: "Geschenkpaket — Preis minus Inhalt an den Gründer · {total}",
   revenueBuyerRecipient: "Käufer {buyer} + Empfänger {recipient}",
   revenueBuyerPrice: "Preis des Käufers {buyer}",
   paymentForCoins: "Zahlung für Münzen",
@@ -3555,7 +4464,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   chooseRecipient: "Empfänger des Geschenks wählen",
   whoSendGift: "An wen sendest du {name}?",
   closeRecipientAria: "Empfängerauswahl schließen",
-  inWalletYouHave: "Du hast {balance} Münzen in deiner Geldbörse.",
+  inWalletYouHave: "Du hast {balance} Münzen in deinem Geldautomaten.",
   sendGiftToAria: "Geschenk {gift} an den Kontakt {name} senden",
   noContactsGifts: "Du hast keine Kontakte. Füge zuerst einen in den Chats hinzu.",
   ownGiftSheetAria: "Eigenes Geschenk — zuerst Zahlung, dann Senden",
@@ -3565,7 +4474,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   videoPlays5Note: "Im Chat werden nur die ersten 5 Sekunden des Videos abgespielt, auch wenn das Video länger ist.",
   priceMediaLine: "Preis des {kind}-Geschenks",
   ofWhichOwner: "Davon an den App-Inhaber",
-  inWalletShort: "In deiner Geldbörse hast du",
+  inWalletShort: "In deinem Geldautomaten hast du",
   step1Text:
     "Schritt 1 von 2: Bezahle zuerst. Den Empfänger wählst du erst nach der Zahlung — ohne Zahlung kann das Geschenk nicht gesendet werden.",
   paidFeature18: "Bezahlte Funktion nur für Erwachsene (18+).",
@@ -3641,7 +4550,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   convertTitle: "In Geld umwandeln",
   convertAria: "Geschenke in Geld umwandeln",
   convertText:
-    "Hier wandelst du Münzen aus deiner Geldbörse um. Edie chatt ist im Probebetrieb, deshalb ist die Auszahlung vorerst nur ein simulierter Eintrag in der App — es wird kein echtes Geld auf das Konto gesendet, und der Eintrag wird nach 5 Minuten als ausgezahlt markiert (Bedingungen, Punkt 5). Der Kurs ist 100 Münzen = 1 €, die Mindestauszahlung ist {min} €. Vom Betrag werden die Überweisungsgebühr {transfer} und die SMS-Benachrichtigung {sms} (insgesamt {total}) berechnet, die auch im echten Betrieb gleich abgezogen werden.",
+    "Hier wandelst du Münzen aus deinem Geldautomaten um. Edie chatt ist im Probebetrieb, deshalb ist die Auszahlung vorerst nur ein simulierter Eintrag in der App — es wird kein echtes Geld auf das Konto gesendet, und der Eintrag wird nach 5 Minuten als ausgezahlt markiert (Bedingungen, Punkt 5). Der Kurs ist 100 Münzen = 1 €, die Mindestauszahlung ist {min} €. Vom Betrag werden die Überweisungsgebühr {transfer} und die SMS-Benachrichtigung {sms} (insgesamt {total}) berechnet, die auch im echten Betrieb gleich abgezogen werden.",
   convertSimBold: "nur ein simulierter Eintrag in der App",
   payout18Note:
     "Die Auszahlung ist nur für Erwachsene (18+) und nur auf ein Konto, das auf deinen Namen läuft.",
@@ -3669,7 +4578,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   changeVerb: "Ändern",
   amountEurLabel: "Betrag in Euro",
   allWord: "Alles",
-  coinsInWalletLine: "= {coins} Münzen · in der Geldbörse hast du {balance} Münzen",
+  coinsInWalletLine: "= {coins} Münzen · im Geldautomaten hast du {balance} Münzen",
   feesNetLine:
     "Gebühren {fees} (Überweisung {transfer} + SMS {sms}) — der Nettobetrag der Auszahlung ist {net} (im Probebetrieb nur ein Eintrag in der App).",
   continueBtn: "Weiter",
@@ -3695,7 +4604,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   errHolder: "Gib den Namen des Kontoinhabers ein.",
   errIban: "Gib die vollständige IBAN ein.",
   errMinPayout: "Die Mindestauszahlung ist {min} €.",
-  errNotEnoughCoins: "Nicht genug Münzen: Du brauchst {need}, in der Geldbörse hast du {balance}.",
+  errNotEnoughCoins: "Nicht genug Münzen: Du brauchst {need}, im Geldautomaten hast du {balance}.",
   gateErrDob: "Gib dein Geburtsdatum ein.",
   gateErrAdult: "Hake an, dass du 18 Jahre alt oder älter bist.",
   gateErrTerms: "Hake deine Zustimmung zu den Nutzungsbedingungen (18+) an.",
@@ -3747,7 +4656,7 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   hIntroB:
     ". Jedes Zimmer funktioniert für sich und automatisch: Es fordert die Zahlung selbst an, prüft, ob die Zahlung eingegangen ist, und übergibt dir erst dann einen neuen geheimen Code nur für deine Buchung, mit dem du das Zimmer selbst öffnest. Du kannst einladen, wen du willst — ohne deine Einladung oder deinen Code kommt sonst niemand hinein. Im Zimmer kann man schreiben, mit Video telefonieren und Geschenke senden, und alles, was darin geschieht, wird nach 24 Stunden automatisch gelöscht. Wenn die Mietzeit endet, schließt sich das Zimmer von selbst und für den nächsten Mieter wird ein neuer Code erstellt.",
   hWalletLine:
-    "Du hast {balance} Münzen in deiner Brieftasche · eine Buchung kostet {price} Münzen (30 €)",
+    "Du hast {balance} Münzen in deinem Geldautomaten · eine Buchung kostet {price} Münzen (30 €)",
   hLoading: "Hotelzimmer werden geladen…",
   hLoadError: "Das Hotel konnte nicht geladen werden. Versuche es in einem Moment erneut.",
   hTileFreeAria: "Zimmer Nr. {n} ist frei — für 30 € für 48 Stunden mieten",
@@ -3769,12 +4678,12 @@ const DE_D: Record<keyof typeof SK_D, string> = {
     "Ein reserviertes Zimmer wird 48 Stunden nach der Buchung frei, oder wenn der Mieter sie früher beendet.",
   hTermsTitle: "Mietbedingungen und Hotelregeln",
   hTerm1:
-    "Die Miete eines Zimmers kostet 30 € (3 000 Münzen) und dauert 48 Stunden ab Zahlung. Bezahlt wird mit Münzen aus der Brieftasche: Erst wenn die Münzen tatsächlich abgebucht sind, übergibt das Zimmer dem Mieter einen neuen geheimen Code, mit dem er das Zimmer selbst öffnet. Die Zahlung ist im Probebetrieb nur in der App simuliert — es wird kein echtes Geld gesendet (Nutzungsbedingungen, Punkt 5).",
+    "Die Miete eines Zimmers kostet 30 € (3 000 Münzen) und dauert 48 Stunden ab Zahlung. Bezahlt wird mit Münzen aus dem Geldautomaten: Erst wenn die Münzen tatsächlich abgebucht sind, übergibt das Zimmer dem Mieter einen neuen geheimen Code, mit dem er das Zimmer selbst öffnet. Die Zahlung ist im Probebetrieb nur in der App simuliert — es wird kein echtes Geld gesendet (Nutzungsbedingungen, Punkt 5).",
   hTerm2Bold: "Für jedes gemietete Zimmer ist der Mieter verantwortlich",
   hTerm2:
     " — für alles, was im Zimmer geschieht, und für die Personen, denen er den Code gibt oder die er ins Zimmer einlädt.",
   hTerm3:
-    "Nur der Mieter und Personen, denen er den Code gegeben hat, dürfen das Zimmer betreten. Gib den Code nicht weiter — wer ihn kennt, kann als Gast ins Zimmer.",
+    "Nur der Mieter und Personen, die er annimmt, dürfen das Zimmer betreten. Gib den Code nicht weiter — wer ihn eingibt, klopft an die Zimmertür, und der Mieter entscheidet, ob er die Person hereinlässt.",
   hTerm4:
     "Der Mieter kann das Zimmer jederzeit für andere schließen, einen Gast entfernen und die Buchung vorzeitig beenden. Bei vorzeitiger Beendigung werden die gezahlten 30 € (3 000 Münzen) nicht erstattet; das gesetzliche Widerrufsrecht nach Punkt 10 der Nutzungsbedingungen bleibt unberührt, solange die Leistung noch nicht begonnen hat.",
   hTerm5:
@@ -3789,21 +4698,21 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   hCloseRentAria: "Zimmerbuchung schließen",
   hSecretCodeOf: "Geheimer Code des Zimmers Nr. {n}",
   hRentedText:
-    "Die Münzen wurden von deiner Brieftasche abgebucht — das Zimmer gehört dir. Notiere dir den Code: Er ist neu, nur für diese Buchung, und öffnet das Zimmer für dich und die Personen, die du einlädst. Du hast das Zimmer bis {endsAt}. Danach schließt sich das Zimmer von selbst, der Code verliert seine Gültigkeit und für den nächsten Mieter wird ein neuer Code erstellt.",
+    "Die Münzen wurden von deinem Geldautomaten abgebucht — das Zimmer gehört dir. Merke dir den Code: Er ist neu, nur für diese Buchung. Personen, denen du ihn sagst, klopfen damit an die Tür, und du lässt sie mit der Schaltfläche Annehmen herein. Du hast das Zimmer bis {endsAt}. Danach schließt sich das Zimmer von selbst, der Code verliert seine Gültigkeit und für den nächsten Mieter wird ein neuer Code erstellt.",
   hEnterRoom: "Zimmer betreten",
   hPayMethodAria: "Zahlungsart für die Zimmerbuchung",
   hRentDeduct:
-    "Von deiner Brieftasche werden {price} Münzen (30 €) abgebucht. Du hast derzeit {balance} Münzen. Der neue geheime Code des Zimmers wird dir gleich nach der Abbuchung angezeigt.",
+    "Von deinem Geldautomaten werden {price} Münzen (30 €) abgebucht. Du hast derzeit {balance} Münzen. Der neue geheime Code des Zimmers wird dir gleich nach der Abbuchung angezeigt.",
   hAgreeAria: "Ich stimme den Mietbedingungen und Hotelregeln zu",
   hAgreeA:
     "Ich stimme den Mietbedingungen und Hotelregeln zu und nehme zur Kenntnis, dass ",
   hAgreeBold: "ich als Mieter für das gemietete Zimmer verantwortlich bin",
   hAgreeB: ". Die vollständigen Bedingungen findest du auf dieser Seite unter der Zimmerliste.",
   hPayingVerb: "Das Zimmer prüft die Zahlung…",
-  hPayBtn: "30 € zahlen und Zimmer mieten",
+  hPayBtn: "Vom Geldautomaten zahlen und Zimmer mieten",
   hAgreeFirst: "Bitte bestätige zuerst oben deine Zustimmung zu den Mietbedingungen.",
   hGiftWalletText:
-    "Du hast {balance} Münzen in deiner Geldbörse. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seine Geldbörse.",
+    "Du hast {balance} Münzen in deinem Geldautomaten. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seinen Geldautomaten.",
   hGiftSentRoom: "Das Geschenk {name} wurde ins Zimmer gesendet.",
   hGiftSectionAria: "Geschenkbereich des Hotelzimmers Nr. {n}",
   hGiftSectionSub:
@@ -3823,11 +4732,28 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   hVerifyingCode: "Code wird geprüft…",
   hOpenRoomBtn: "Zimmer öffnen",
   hCodeGuestNote:
-    "Wenn der Code stimmt, betrittst du das Zimmer als Gast des Mieters — er sieht dich in der Gästeliste und kann dich aus dem Zimmer entfernen.",
+    "Wenn der Code stimmt, wird eine Eintrittsanfrage an den Mieter gesendet. Sobald er sie annimmt, öffnet sich das Zimmer für dich und du trittst als sein Gast ein.",
   hClosedTitle: "Der Mieter hat Zimmer Nr. {n} geschlossen",
   hClosedText:
     "Bis er es wieder öffnet, kommt niemand außer ihm hinein — auch keine Gäste mit Einladung oder Code.",
   hClosedUntil: "Die Buchung dauert bis {date}.",
+  hCodeCorrectClosed:
+    "Der Code ist richtig, aber der Mieter hat das Zimmer gerade geschlossen. Sobald er es wieder öffnet, lässt dich dieser Code hinein.",
+  hCodeRememberNote:
+    "Merke dir den Code — aus Sicherheitsgründen verschwindet er in 10 Minuten vom Bildschirm. Der Code gilt 24 Stunden ab Bezahlung und kann immer wieder verwendet werden.",
+  hCodeHiddenNote:
+    "Aus Sicherheitsgründen wurde der Code nur in den ersten 10 Minuten nach dem Bezahlen gezeigt und wird nicht mehr angezeigt. Der gemerkte Code gilt 24 Stunden ab Buchung.",
+  hEntryRequestSent:
+    "Deine Eintrittsanfrage wurde an den Mieter gesendet. Sobald er sie annimmt, öffnet sich das Zimmer von selbst für dich — diese Anzeige aktualisiert sich von selbst, warte einfach.",
+  hEntryRequestDeclined:
+    "Der Mieter hat deine Eintrittsanfrage abgelehnt. Wenn du den Code hast, kannst du erneut anklopfen.",
+  hEntryRequestsTitle: "Eintrittsanfragen ({count})",
+  hAcceptBtn: "Annehmen",
+  hDeclineBtn: "Ablehnen",
+  hAcceptEntryAria: "Eintrittsanfrage von {name} annehmen",
+  hDeclineEntryAria: "Eintrittsanfrage von {name} ablehnen",
+  hTileMineRequestsAria:
+    "Zimmer Nr. {n} — dein Zimmer, {count} Eintrittsanfragen warten auf deine Annahme",
   hRoomTitle: "Zimmer Nr. {n}",
   hClosedBadge: "GESCHLOSSEN",
   hTenantLine: "Mieter: {name}",
@@ -3837,7 +4763,7 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   hTenantPanelAria: "Zimmersteuerung für den Mieter",
   hSecretCodeLabel: "Geheimer Code dieses Zimmers",
   hCodeShareNote:
-    "Sage den Code nur Personen, die du einladen willst. Wer ihn eingibt, tritt als dein Gast ein. Der Code gilt nur während dieser Buchung — wenn sie endet, schließt sich das Zimmer von selbst und der nächste Mieter erhält einen neuen Code.",
+    "Sage den Code nur Personen, die du einladen willst. Wer ihn eingibt, klopft an die Tür — hinein kommt die Person erst, wenn du ihre Anfrage mit der Schaltfläche Annehmen annimmst. Der Code gilt 24 Stunden ab Buchung und wird aus Sicherheitsgründen nur in den ersten 10 Minuten nach dem Bezahlen auf dem Bildschirm gezeigt.",
   hGuestsInRoom: "Gäste im Zimmer ({count})",
   hNoGuests: "Hier ist noch kein Gast.",
   hRemoveGuestAria: "Gast {name} aus dem Zimmer entfernen",
@@ -3906,7 +4832,7 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   sAdultNote: "Umwandlungen und Käufe sind nur für Erwachsene (18+).",
   sConvertTitle: "Münzen in Geld umwandeln",
   sWalletA: "Du hast ",
-  sWalletB: " Münzen in deiner Brieftasche ({eur}). Der Grundkurs ist 100 Münzen = 1 €.",
+  sWalletB: " Münzen in deinem Geldautomaten ({eur}). Der Grundkurs ist 100 Münzen = 1 €.",
   sCountryLabel: "Dein Land",
   sCurrencyLine:
     "Währung des Landes: {name} ({code}) · Kurs von Edie chatt: 1 € = {rate} {code}",
@@ -3920,7 +4846,7 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   sConvertDone: "Fertig — du hast {coins} Münzen in {amount} umgewandelt.",
   sErrPickCountry: "Wähle zuerst ein Land.",
   sErrMinConvert: "Du kannst mindestens {min} Münzen (1 €) umwandeln.",
-  sErrNotEnough: "Nicht genug Münzen: Du willst {want} umwandeln, in deiner Brieftasche hast du {have}.",
+  sErrNotEnough: "Nicht genug Münzen: Du willst {want} umwandeln, in deinem Geldautomaten hast du {have}.",
   sPartnersTitle: "Partnerfirmen und Ware",
   sPricesNote:
     "Du siehst die Preise in Euro und in der Währung deines Landes ({code}) und zahlst von deinem Kaufguthaben in {code}.",
@@ -4007,7 +4933,7 @@ const DE_D: Record<keyof typeof SK_D, string> = {
     "Nach 5 fehlgeschlagenen Anmeldeversuchen in kurzer Zeit wird die Anmeldung für das Konto für 15 Minuten gesperrt, damit das Passwort nicht durch Ausprobieren erraten werden kann. Eine erfolgreiche Anmeldung setzt den Zähler zurück.",
   secP3Title: "Tageslimits gegen Missbrauch",
   secP3Text:
-    "Münzkäufe höchstens 500 € pro Tag, Geschenke höchstens 1 000 € pro Tag, Münzumwandlungen höchstens 1 000 € pro Tag und Auszahlungen höchstens 3 pro Tag mit 10 Minuten Pause. Selbst wenn jemand in dein Konto käme, lässt der Server an einem Tag keinen größeren Betrag durch.",
+    "Münzkäufe höchstens 5 000 € pro Tag, Geschenke höchstens 10 000 € pro Tag, Münzumwandlungen höchstens 10 000 € pro Tag und Auszahlungen höchstens 3 pro Tag mit 10 Minuten Pause. Selbst wenn jemand in dein Konto käme, lässt der Server an einem Tag keinen größeren Betrag durch.",
   secP4Title: "Auszahlung nur auf dein eigenes Konto",
   secP4Text:
     "Die IBAN wird beim Speichern auf Format und Prüfsumme geprüft und eine Auszahlung ist nur auf ein Konto auf deinen eigenen Namen möglich (Bedingungen, Punkt 8). Jede Kontoänderung und Auszahlung wird unten in dein Sicherheitsprotokoll eingetragen.",
@@ -4070,6 +4996,191 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   secEvLimitBlocked: "Vorgang gestoppt — Tageslimit",
   secEvSessionsClosed: "Andere Geräte abgemeldet",
   secEvContactFlagged: "Kontakt zur Prüfung markiert",
+  // ---- virtueller Geldautomat ----------------------------------------------
+  atmTitle: "Virtueller Geldautomat",
+  atmHomeBtn: "Geldautomat",
+  atmSetupWelcome:
+    "Willkommen bei Edie chatt! Richte zuerst deinen virtuellen Geldautomaten ein — du nutzt ihn für Münzen, Geschenke und Auszahlungen.",
+  atmSetupBankTitle: "Dein Bankkonto",
+  atmSetupBankText:
+    "Der Geldautomat braucht deine echte Kontonummer (IBAN), den Namen des Kontoinhabers und deine Bank, damit er dir Geld aus Münzen und aus Geschenken, die dir Leute schicken, senden kann.",
+  atmIbanLabel: "Kontonummer (IBAN)",
+  atmIbanPh: "SK31 1200 0000 0000 0000 0000",
+  atmContinue: "Weiter",
+  atmSetupPinTitle: "Erstelle deine PIN",
+  atmSetupPinText:
+    "Denke dir eine eigene 4-stellige PIN für den Geldautomaten aus. Du gibst sie bei jedem Öffnen des Geldautomaten ein — verrate sie niemandem.",
+  atmPinAgainLabel: "PIN wiederholen",
+  atmPinMismatch: "Die PINs stimmen nicht überein. Bitte gib sie erneut ein.",
+  atmPinShort: "Die PIN muss 4 Ziffern haben.",
+  atmSetupDoneTitle: "Der Geldautomat ist bereit",
+  atmSetupDoneText:
+    "Dein virtueller Geldautomat ist eingerichtet. Du öffnest ihn jederzeit über die Schaltfläche Geldautomat auf der Startseite.",
+  atmEnterApp: "Edie chatt betreten",
+  atmLater: "Später einrichten",
+  atmEnterPin: "Gib deine PIN ein",
+  atmEnterPinText: "Der Geldautomat öffnet sich erst nach Eingabe deiner 4-stelligen PIN.",
+  atmMenuBalance: "Kontostand",
+  atmMenuWithdraw: "Auszahlung",
+  atmMenuBuy: "Kauf",
+  atmMenuTransfer: "Überweisung",
+  atmMenuIncome: "Eingang",
+  atmBalanceTitle: "Kontostand",
+  atmCoinsLabel: "Gekaufte Münzen",
+  atmCoinValueLabel: "Wert der Münzen",
+  atmValuesTitle: "Der Wert deiner Münzen in Währungen nach Land",
+  atmAccountLabel: "Bankkonto",
+  atmNoBank: "Kein Bankkonto gespeichert — ohne Konto kann kein Geld ausgezahlt werden.",
+  atmChangeBank: "Konto ändern",
+  atmSaveBank: "Konto speichern",
+  atmBankSaved: "Bankkonto gespeichert.",
+  atmWithdrawTitle: "Auszahlung",
+  atmConvertTitle: "Münzen in Geld umwandeln",
+  atmConvertText:
+    "Gib einen Betrag in Euro ein. Die Münzen werden in Geld umgewandelt und auf dein gespeichertes Konto gesendet. Auszahlungsgebühren: Überweisung {transfer} + SMS {sms} = {total} — sie werden vom Betrag abgezogen. Das Minimum ist {min} €.",
+  atmAmountEurLabel: "Betrag in Euro",
+  atmWithdrawBtn: "Geld auf mein Konto auszahlen",
+  atmWithdrawDone:
+    "Fertig! {amount} geht auf dein Konto {iban}. Die SMS-Benachrichtigung „{sms}“ kommt im Probebetrieb innerhalb einer Minute hier in der App an — eine echte SMS wird noch nicht gesendet (Bedingungen, Punkt 5). Die Auszahlung findest du im Verlauf des Geldautomaten in der Registerkarte Geschenke.",
+  atmGiftCoinsTitle: "Münzen für Geschenke",
+  atmGiftCoinsText:
+    "Die Münzen aus dem Geldautomaten verwendest du für Geschenke direkt in der Geschenkgalerie — du musst nichts verschieben. Du hast gerade {coins} Münzen.",
+  atmOpenGifts: "Geschenkgalerie öffnen",
+  atmBuyTitle: "Münzen kaufen",
+  atmBuyText:
+    "Kaufe Münzen in deinen Geldautomaten. Bezahle per Karte, Überweisung, PayPal, Apple Pay oder Google Pay.",
+  atmBuyDone: "Münzen gutgeschrieben. Dein Geldautomat hat jetzt {coins} Münzen.",
+  atmTransferTitle: "Überweisung — Geschenkpakete",
+  atmTransferText:
+    "Münzen werden in den Geldautomaten einer anderen Person nur als Geschenkpakete geschickt — schön verpackte kleine Schachteln. Du zahlst den Preis des Pakets und der Inhalt der Schachtel wird dem Empfänger sofort in seinem Geldautomaten gutgeschrieben; er sieht ihn unter Eingang.",
+  atmTransferWho: "An wen das Paket schicken?",
+  atmTransferAmount: "Wähle ein Geschenkpaket",
+  atmTransferBtn: "Paket schicken",
+  atmTransferDone:
+    "Paket Nr. {number} ist geschickt — {coins} Münzen sind jetzt im Geldautomaten von {name}.",
+  atmPackageName: "Paket Nr. {number}",
+  atmPackageContains: "Enthält {coins} Münzen",
+  atmPackagePrice: "Preis {coins} Münzen",
+  atmPackagePick: "Wähle das Geschenkpaket, das du schicken möchtest.",
+  atmPackageAria:
+    "Geschenkpaket Nr. {number}: enthält {coins} Münzen, Preis {price} Münzen",
+  atmTransferNoContacts:
+    "Du hast noch keine Kontakte. Verbinde dich zuerst über Suche auf der Startseite mit jemandem.",
+  atmIncomeTitle: "Eingang",
+  atmIncomeText:
+    "Wenn dir jemand ein Geschenk schickt — zum Beispiel einen 50-€-Geldschein — wird dir sein Wert in Münzen automatisch hier, in deinem Geldautomaten, gutgeschrieben. Du musst nichts tun.",
+  atmIncomeTotal: "Insgesamt hast du {coins} Münzen erhalten ({amount})",
+  atmIncomeEmpty:
+    "Du hast noch nichts erhalten. Wenn dir jemand ein Geschenk oder ein Geschenkpaket schickt, erscheint es hier.",
+  atmClose: "Geldautomaten schließen",
+  atmBackToMenu: "Zurück zum Menü des Geldautomaten",
+  atmSimNote:
+    "Zahlungen und Überweisungen in Edie chatt sind noch im Probebetrieb (simulierte Einträge in der App) — Punkt 5 der Nutzungsbedingungen.",
+  atmMachineSign: "VIRTUELLER GELDAUTOMAT",
+  atmTileTitle: "Virtueller Geldautomat Ediechatt",
+  atmTileText:
+    "Die Geldbörse ist weg — alle Zahlungen, Auszahlungen, Käufe und Münzumwandlungen machst du hier, am Geldautomaten. Tippe darauf und der Geldautomat öffnet sich im Vollbild.",
+  atmTileTap: "Tippen und Geldautomat öffnen",
+  atmConsentTitle: "Willst du den virtuellen Geldautomaten nutzen?",
+  atmConsentText:
+    "Jeder registrierte Nutzer entscheidet selbst und freiwillig, ob er die Dienste des virtuellen Geldautomaten Ediechatt nutzt oder nicht. Wenn ja, erklärt er damit seine Zustimmung zu allen Bedingungen für die Nutzung des virtuellen Geldautomaten (Nutzungsbedingungen, Punkt 18).",
+  atmConsentOwner:
+    "Der Gründer von Edie chatt behält sich das Eigentumsrecht am virtuellen Geldautomaten Ediechatt vor: Niemand darf ihn ohne seine Zustimmung kopieren, nachahmen oder anderweitig nutzen.",
+  atmConsentYes: "Ja, ich stimme zu — ich will den Geldautomaten nutzen",
+  atmConsentNo: "Nein, ich will den Geldautomaten nicht nutzen",
+  atmConsentReadTerms: "Bedingungen lesen (Punkt 18)",
+  atmCardSlot: "KARTE",
+  atmCashSlot: "GELDAUSGABE",
+  atmReceiptSlot: "BELEG",
+  atmKeyCancel: "Abbrechen",
+  atmKeyClear: "Löschen",
+  atmKeyEnter: "Bestätigen",
+  atmMenuPick: "Wähle einen Dienst",
+  atmExit: "Beenden",
+  atmLock: "Sperren",
+  atmBuyCoinsBtn: "Münzen am Geldautomaten kaufen",
+  atmPayFirstText:
+    "In Ediechatt wird alles über den Geldautomaten bezahlt: Kaufe zuerst Münzen am Geldautomaten und bezahle dann mit diesen Münzen das Geschenk, das Hotelzimmer und Einkäufe.",
+  atmReceiptFeeNote:
+    "Nach der Transaktion gibt der Geldautomat einen Papierauszug aus dem Fach GELDAUSGABE aus und sendet ihn als Nachricht in den Chat Ediechatt Bankomat. Bei jeder Transaktion zieht der Geldautomat automatisch {coins} Münzen ({fee}) ab und schreibt sie dem Gründer gut. Ein gedruckter Kontoauszug auf Anfrage kostet 100 Münzen; der Kontostand ist kostenlos.",
+  atmReceiptPrinted:
+    "Papierauszug {number} kam aus dem Fach GELDAUSGABE und ist als Nachricht in deinem Chat Ediechatt Bankomat angekommen.",
+  atmReceiptTitle: "AUSZUG VOM GELDAUTOMATEN",
+  atmReceiptNumber: "Beleg Nr. {number}",
+  atmReceiptUser: "Benutzer",
+  atmReceiptTransaction: "Transaktion",
+  atmReceiptAmount: "Transaktionsbetrag",
+  atmReceiptFee: "Gebühr für den Auszug",
+  atmReceiptBalanceAfter: "Guthaben nach der Transaktion",
+  atmReceiptFounder: "an den Gründer",
+  atmReceiptChatName: "Ediechatt Bankomat",
+  atmReceiptChatSub: "Auszüge vom Geldautomaten",
+  atmReceiptChatEmptyPreview: "Hierher sendet dir der Geldautomat nach jeder Transaktion einen Auszug.",
+  atmReceiptChatEmpty:
+    "Du hast hier noch keinen Auszug. Wenn du am Geldautomaten eine Transaktion ausführst — Kauf, Auszahlung oder Überweisung — kommt der Papierauszug aus dem Fach GELDAUSGABE und kommt hier als Nachricht an.",
+  atmReceiptDownload: "Herunterladen und speichern",
+  atmReceiptDownloading: "Auszug wird heruntergeladen…",
+  atmReceiptDelete: "Auszug löschen",
+  atmReceiptDeleteQ: "Auszug {number} löschen?",
+  atmReceiptDeleteText:
+    "Der Auszug verschwindet aus diesem Chat. Die Transaktion und die Gebühr bleiben in deiner Geldautomaten-Historie.",
+  atmReceiptSimNote:
+    "Testbetrieb — ein simulierter Eintrag in der App (Bedingungen, Punkt 5).",
+  atmReceiptTotalDeduct:
+    "Insgesamt werden {total} Münzen abgezogen ({amount} + {feeCoins} Münzen Gebühr für den Auszug).",
+  atmReceiptOpenChat: "Chat mit dem Auszug öffnen",
+  atmNextToGiftAria: "Geldautomat — Münzen für das Geschenk {name} kaufen",
+  atmHotelPayTitle: "Zahlung für Hotelzimmer {n}",
+  atmHotelPayText:
+    "Zimmer {n} kostet {price} Münzen (30 € / 48 Stunden). Du hast {balance} Münzen im Geldautomaten.",
+  atmHotelNeedCoins:
+    "Für Zimmer {n} fehlen dir noch {missing} Münzen (einschließlich der Gebühr von 10 Münzen für den Auszug). Kaufe sie hier am Geldautomaten — gleich nach dem Kauf bringt dich der Geldautomat von selbst zur Zimmerzahlung.",
+  atmHotelPayBtn: "Zimmer {n} zahlen — {price} Münzen",
+  atmHotelPaidText:
+    "Zimmer {n} ist bezahlt. Ich bringe dich ins Hotel, wo du den Zimmercode bekommst…",
+  atmCardTapTitle: "Deine Geldautomaten-Karte",
+  atmCardTapText:
+    "Tippe mit dem Finger auf deine Karte. Die Karte gleitet in den Geldautomaten und der Geldautomat fragt sofort nach deiner PIN.",
+  atmCardInserting: "Die Karte gleitet in den Geldautomaten…",
+  atmCardHolder: "KARTENINHABER",
+  atmCardAria: "Geldautomaten-Karte von {name} — tippen, um die Karte einzuführen",
+  atmCardBlockedStamp: "GESPERRT",
+  atmMenuChangePin: "PIN ändern",
+  atmChangePinTitle: "PIN ändern",
+  atmChangePinCurrent: "Gib deine bisherige PIN ein",
+  atmChangePinNew: "Gib die neue PIN ein",
+  atmChangePinAgain: "Wiederhole die neue PIN",
+  atmChangePinDone: "Die PIN ist geändert. Ab jetzt öffnest du den Geldautomaten mit der neuen PIN.",
+  atmCardBlockedTitle: "Die Karte ist gesperrt",
+  atmCardBlockedText:
+    "Der Geldautomat hat die Karte nach 3 falschen PIN-Eingaben gesperrt. Du entsperrst sie durch die Prüfung der Kontonummer (IBAN), die du beim Erstellen des Kontos am Geldautomaten eingegeben hast, und ein Selfie mit deiner echten Bankkarte. Nach der Prüfung erlaubt der Geldautomat das Konto wieder.",
+  atmUnblockIbanText:
+    "Gib die Kontonummer (IBAN) ein, die du beim Erstellen des Kontos am Geldautomaten eingegeben hast.",
+  atmUnblockSelfieTitle: "Selfie mit deiner echten Karte",
+  atmUnblockSelfieText:
+    "Halte deine echte Bankkarte neben dein Gesicht und fotografiere dich mit der Handykamera. Das Selfie wird nur für diese Prüfung verwendet und nicht gespeichert.",
+  atmUnblockStartCamera: "Kamera einschalten",
+  atmUnblockTakePhoto: "Fotografieren",
+  atmUnblockRetake: "Erneut fotografieren",
+  atmUnblockUpload: "Foto vom Handy hochladen",
+  atmUnblockSubmit: "Prüfen und Karte entsperren",
+  atmUnblockChecking: "IBAN und Selfie werden geprüft…",
+  atmUnblockDone: "Die Karte ist entsperrt. Tippe auf die Karte und gib deine PIN ein.",
+  atmUnblockNeedSelfie: "Fotografiere dich zuerst mit deiner echten Karte.",
+  atmUnblockNeedIban: "Gib die Kontonummer (IBAN) ein.",
+  atmUnblockCameraError:
+    "Die Kamera konnte nicht eingeschaltet werden. Erlaube den Kamerazugriff oder lade ein Foto vom Handy hoch.",
+  atmUnblockSelfieAlt: "Dein Selfie mit deiner echten Karte zur Prüfung",
+  atmMenuStatement: "Kontoauszug",
+  atmStatementTitle: "Kontoauszug",
+  atmStatementText:
+    "Deinen Kontostand siehst du am Geldautomaten kostenlos im Bereich Guthaben. Wenn du freiwillig einen gedruckten Kontoauszug anforderst, druckt ihn der Geldautomat als Papierbeleg und sendet ihn auch in deinen Chat Ediechatt Bankomat. Das Drucken des Auszugs kostet 100 virtuelle Münzen, die dem Gründer gutgeschrieben werden.",
+  atmStatementBtn: "Kontoauszug drucken — 100 Münzen",
+  atmStatementDone: "Der Kontoauszug ist gedruckt. Die Gebühr von 100 Münzen wurde dem Gründer gutgeschrieben.",
+  atmTransactionFee: "Transaktionsgebühr",
+  atmBalanceFree: "Der Kontostand ist kostenlos.",
+  hAtmReturnNote:
+    "Nach der Zahlung am Geldautomaten bringt dich Ediechatt von selbst zurück ins Hotel und zeigt dir den Zimmercode.",
 };
 
 export const UI_DE: UDict = { ...DE_A, ...DE_D };

@@ -15,6 +15,12 @@ const queryClient = new QueryClient({
 // a standard-size icon and open full-screen like a store app.
 setupInstallableApp();
 
+// Service worker (no caching) so Chrome offers installing Ediechatt
+// to the home screen with its pink icon.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+
 const rootEl = document.getElementById("root");
 if (!rootEl) {
   throw new Error("missing root element");

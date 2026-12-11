@@ -38,17 +38,6 @@ type LucideIcon,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { localeOf, yesterdayWord } from "./i18n-ui";
-
-// The currently selected UI language, mirrored here by the settings
-// provider so the plain formatting helpers below (used all over the
-// views) format dates and amounts in the language the person picked.
-let uiLang = "sk";
-export function setUiLang(lang: string): void {
-  uiLang = lang;
-}
-export function getUiLang(): string {
-  return uiLang;
-}
 import eur10 from "./assets/edie-bankovka-10.png";
 import eur20 from "./assets/edie-bankovka-20.png";
 import eur30 from "./assets/edie-bankovka-30.jpg";
@@ -66,6 +55,28 @@ import eur350 from "./assets/edie-bankovka-350.jpg";
 import eur400 from "./assets/edie-bankovka-400.jpg";
 import eur450 from "./assets/edie-bankovka-450.jpg";
 import eur500 from "./assets/edie-bankovka-500.png";
+
+// The currently selected UI language, mirrored here by the settings
+// provider so the plain formatting helpers below (used all over the
+// views) format dates and amounts in the language the person picked.
+let uiLang = "sk";
+export function setUiLang(lang: string): void {
+  uiLang = lang;
+}
+export function getUiLang(): string {
+  return uiLang;
+}
+
+/** Every "Poslať darček" button wears the Menu button's colours —
+ * neon red with a neon-gold frame and glow — so the send button is
+ * the same unmistakable button everywhere (gallery, chat, video
+ * call, room, hotel, ATM). */
+export const SEND_GIFT_STYLE = {
+  background: "linear-gradient(135deg,#ff2a4d,#ff0033 45%,#d6002b)",
+  border: "2px solid #ffd700",
+  boxShadow:
+    "inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 24px rgba(120,0,20,0.45), 0 0 18px rgba(255,0,51,0.75), 0 0 22px rgba(255,215,0,0.85), 0 0 6px rgba(255,215,0,0.9)",
+} as const;
 
 export type Contact = ApiResponse<typeof api, "listContacts">["contacts"][number];
 export type Person = ApiResponse<typeof api, "searchPeople">["people"][number];
@@ -122,6 +133,12 @@ export type HotelCallParticipant = ApiResponse<
   typeof api,
   "joinHotelCall"
 >["participants"][number];
+export type AtmAccount = ApiResponse<typeof api, "getAtmAccount">;
+export type AtmReceipt = ApiResponse<
+  typeof api,
+  "listAtmReceipts"
+>["receipts"][number];
+export type AtmSetup = ApiResponse<typeof api, "getAtmSetup">;
 export type Marketplace = ApiResponse<typeof api, "getMarketplace">;
 export type ShopCurrency = Marketplace["currencies"][number];
 export type ShopPartner = Marketplace["partners"][number];

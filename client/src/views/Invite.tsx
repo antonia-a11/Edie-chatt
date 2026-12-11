@@ -149,11 +149,11 @@ export function InviteBySms({ fromName }: { fromName?: string }) {
         onClick={() => setOpen(true)}
         aria-label={t("inviteSms")}
         title={t("inviteSub")}
-        className="inline-flex items-center gap-2 rounded-full py-2 pl-3 pr-4 text-white shadow-sm"
+        className="lux-tile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full py-1.5 pl-2.5 pr-3 text-white"
         style={{ background: SEND_GRADIENT }}
       >
         <Send size={16} />
-        <span className="text-sm font-extrabold leading-tight">
+        <span className="text-[13px] font-extrabold leading-tight">
           {t("inviteShort")}
         </span>
       </button>

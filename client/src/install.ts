@@ -3,8 +3,9 @@
 // What this gives Ediechatt, exactly like a store app such as TikTok:
 //  - a standard-size icon on the phone's home screen (the phone itself
 //    decides the launcher size; the app only has to ship proper icons —
-//    192 px, 512 px and a maskable 512 px, all made from the owner's
-//    cat photo), and
+//    192 px, 512 px and a maskable 512 px: a real-looking phone with
+//    a gold frame, a neon-pink display and the name "Ediechat" right
+//    in the centre of the display, as the owner asked — not grey), and
 //  - tapping that icon opens Ediechatt on the WHOLE screen, with no
 //    browser address bar or browser buttons (the web app manifest asks
 //    for fullscreen, falling back to standalone).

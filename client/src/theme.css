@@ -80,12 +80,43 @@
   background-attachment: fixed;
 }
 
+/* The exact height of the visible screen inside the host shell:
+   the viewport minus the shell's own header, the top inset and
+   the shell's bottom bar. The app column must be exactly this
+   tall — never 100dvh. A 100dvh column is taller than the visible
+   area, so the outer page itself can scroll: sliding a finger up
+   dragged the whole app (Menu included) upward and uncovered a
+   big empty white area underneath it. At this height there is
+   nothing below the app to uncover, however the person scrolls. */
+.app-screen {
+  height: calc(
+    100dvh - var(--header-height, 0px) -
+      var(--twsa-safe-area-inset-top, 0px) -
+      max(var(--bottom-padding, 0px), var(--twsa-safe-area-inset-bottom, 0px))
+  );
+}
+.app-min-screen {
+  min-height: calc(
+    100dvh - var(--header-height, 0px) -
+      var(--twsa-safe-area-inset-top, 0px) -
+      max(var(--bottom-padding, 0px), var(--twsa-safe-area-inset-bottom, 0px))
+  );
+}
+
 /* Translucent panel that lets the backdrop glow through, used for the
    header, tab bar, composer and list cards. */
 .glass {
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.25);
-  backdrop-filter: blur(14px) saturate(1.25);
+  /* The surface share and blur are variables so the person's own
+     gallery-photo background (settings.tsx) can make the panels
+     see-through enough that the photo shows through them instead
+     of being covered; every other background keeps these defaults. */
+  background: color-mix(
+    in srgb,
+    var(--surface) var(--glass-surface-pct, 78%),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.25);
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.25);
   border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
 }
 
@@ -108,9 +139,18 @@
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
     min-height: 2rem;
   }
+  html,
+  body {
+    /* No rubber-band overscroll: dragging past the end of the
+       screen must never uncover an empty area beyond the app. */
+    overscroll-behavior: none;
+  }
   body {
     font-family: var(--font-sans);
-    background: var(--bg);
+    /* The app backdrop, never plain white: anything ever seen
+       beyond the app column is the same colourful background. */
+    background: var(--app-background);
+    background-attachment: fixed;
   }
 }
 
@@ -265,16 +305,14 @@ body::after {
     inset 0 0 8px rgba(255, 214, 64, 0.35);
 }
 
-/* ---- Every gift moves --------------------------------------------------- */
-/* Every gift tile gently floats up and down (the icon inside bobs as
-   well), so the whole gallery feels alive; tiles in a row are offset
-   with per-tile animation delays from the markup. */
-@keyframes gift-tile-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
+/* ---- Gift tiles stand still --------------------------------------------- */
+/* The tiles used to float up and down forever, which carried the
+   small Kúpiť / Poslať / Bankomat buttons with them — a moving
+   18px-tall Poslať button is hard to tap and read as "sending does
+   not work". Tiles now stand perfectly still; only the banknote
+   picture inside bobs gently. */
 .gift-tile-move {
-  animation: gift-tile-float 3.6s ease-in-out infinite;
+  animation: none;
 }
 
 /* ---- Neon gold frame around every gift --------------------------------- */
@@ -522,6 +560,84 @@ body::after {
   100% { transform: scale(1); opacity: 1; }
 }
 
+/* The owner's named ATM card standing in the middle of the phone
+   screen, waiting for a finger tap: it glows gently (without
+   moving, so the finger always lands on it) so it is impossible
+   to miss. On the tap it appears in the centre and
+   slowly slides up into the machine, shrinking toward the card
+   slot until it disappears inside — then the ATM asks for the PIN. */
+@keyframes atm-card-waiting {
+  0%, 100% {
+    box-shadow: 0 14px 28px rgba(0, 20, 70, 0.55), 0 0 0 0 rgba(255, 210, 63, 0.55);
+  }
+  50% {
+    box-shadow: 0 14px 28px rgba(0, 20, 70, 0.55), 0 0 26px 6px rgba(255, 210, 63, 0.55);
+  }
+}
+.atm-card-waiting {
+  animation: atm-card-waiting 3.2s ease-in-out infinite;
+}
+@keyframes atm-card-center-insert {
+  0% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+  22% { transform: translateY(-4%) scale(0.99) rotate(0deg); opacity: 1; }
+  58% { transform: translateY(-46%) scale(0.72) rotate(0deg); opacity: 1; }
+  82% { transform: translateY(-78%) scale(0.45) rotate(0deg); opacity: 0.95; }
+  100% { transform: translateY(-104%) scale(0.3) rotate(0deg); opacity: 0; }
+}
+.atm-card-center-insert {
+  animation: atm-card-center-insert 2.4s ease-in-out both;
+}
+
+/* The small ATM button standing in every section, in its own row
+   above the tab bar so it never covers content: a miniature
+   machine. One tap and the ATM grows from this button to the whole
+   phone screen; when the person finishes, it shrinks back into
+   this same place. */
+.atm-fab {
+  background: linear-gradient(160deg, #16386b 0%, #0f2a52 70%);
+  border: 1.5px solid rgba(255, 210, 63, 0.75);
+  box-shadow:
+    0 10px 22px rgba(10, 25, 60, 0.45),
+    0 0 0 0 rgba(255, 190, 0, 0.55);
+  animation: atm-fab-pulse 2.6s ease-out infinite;
+}
+@keyframes atm-fab-pulse {
+  0% { box-shadow: 0 10px 22px rgba(10, 25, 60, 0.45), 0 0 0 0 rgba(255, 190, 0, 0.5); }
+  70% { box-shadow: 0 10px 22px rgba(10, 25, 60, 0.45), 0 0 0 12px rgba(255, 190, 0, 0); }
+  100% { box-shadow: 0 10px 22px rgba(10, 25, 60, 0.45), 0 0 0 0 rgba(255, 190, 0, 0); }
+}
+@keyframes atm-zoom-in {
+  0% {
+    transform: scale(0.1);
+    opacity: 0.35;
+    border-radius: 48px;
+  }
+  60% { opacity: 1; }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+    border-radius: 0;
+  }
+}
+.atm-zoom-in {
+  transform-origin: calc(100% - 3.4rem) calc(100% - 8.5rem);
+  animation: atm-zoom-in 0.58s cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+@keyframes atm-zoom-out {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.1);
+    opacity: 0.3;
+  }
+}
+.atm-zoom-out {
+  transform-origin: calc(100% - 3.4rem) calc(100% - 8.5rem);
+  animation: atm-zoom-out 0.5s cubic-bezier(0.5, 0, 0.75, 0.4) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   body::after {
     animation: none;
@@ -564,4 +680,280 @@ body::after {
   .banknote-3d {
     animation: none !important;
   }
+}
+
+/* ---- Virtuálny bankomat Ediechatt: a real ATM machine ------------------- */
+/* The ATM is a physical machine filling the phone screen: a dark room
+   around it, a glowing Ediechatt sign on top, a brushed-metal fascia
+   with screws, a recessed screen, a card slot with a blinking green
+   light, a cash dispenser slot, a receipt slot and a chunky metal
+   keypad with the classic red Cancel / yellow Clear / green Enter
+   keys. The owner asked that a person feel they stand in front of a
+   real ATM; the wallet is gone and every payment, withdrawal,
+   purchase and conversion happens in this machine. */
+.atm-room {
+  background:
+    radial-gradient(900px 500px at 50% -10%, rgba(0, 132, 255, 0.35), rgba(0, 132, 255, 0) 60%),
+    linear-gradient(180deg, #10182e 0%, #0a0f20 55%, #05070f 100%);
+}
+.atm-machine {
+  background: linear-gradient(165deg, #4b5568 0%, #39424f 30%, #2c333f 55%, #232933 80%, #1b2029 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -18px 34px rgba(0, 0, 0, 0.45),
+    0 24px 60px rgba(0, 0, 0, 0.65);
+}
+.atm-sign {
+  background: linear-gradient(160deg, #0a6cff 0%, #0084ff 48%, #0057d9 85%, #0043ad 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -10px 22px rgba(0, 20, 70, 0.45),
+    0 0 26px rgba(0, 132, 255, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.atm-screen-bezel {
+  background: linear-gradient(180deg, #151a24, #0c1018);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 2px 14px rgba(0, 0, 0, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+    0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.atm-screen {
+  background:
+    radial-gradient(560px 340px at 50% -8%, rgba(0, 160, 255, 0.4), rgba(0, 160, 255, 0) 62%),
+    linear-gradient(180deg, #0b3d91 0%, #082c6b 45%, #061f4d 100%);
+  box-shadow: inset 0 0 42px rgba(0, 8, 40, 0.75);
+}
+.atm-slot {
+  background: linear-gradient(180deg, #05070c, #11161f 55%, #05070c);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.atm-panel {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.atm-screw {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #d7dee9, #7c8798 55%, #454e5c);
+  box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.6), 0 1px 1px rgba(0, 0, 0, 0.5);
+  position: relative;
+  flex: none;
+}
+.atm-screw::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  top: 50%;
+  height: 1.6px;
+  margin-top: -0.8px;
+  background: rgba(20, 26, 36, 0.75);
+  transform: rotate(38deg);
+  border-radius: 2px;
+}
+@keyframes atm-card-light {
+  0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(46, 230, 120, 0.95), 0 0 22px rgba(46, 230, 120, 0.5); }
+  50% { opacity: 0.35; box-shadow: 0 0 3px rgba(46, 230, 120, 0.4); }
+}
+.atm-card-light {
+  background: #2ee678;
+  animation: atm-card-light 1.6s ease-in-out infinite;
+}
+.atm-key {
+  background: linear-gradient(180deg, #e8edf4 0%, #c3ccd9 45%, #97a3b5 100%);
+  border: 1px solid rgba(10, 14, 22, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -3px 5px rgba(30, 40, 58, 0.35),
+    0 3px 6px rgba(0, 0, 0, 0.5);
+  color: #141a26;
+}
+.atm-key:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 3px rgba(30, 40, 58, 0.4),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.atm-key:disabled { opacity: 0.45; }
+.atm-key-cancel {
+  background: linear-gradient(180deg, #ff7a6e 0%, #e53224 50%, #b01c10 100%);
+  color: #fff;
+}
+.atm-key-clear {
+  background: linear-gradient(180deg, #ffe066 0%, #f5b301 50%, #c98f00 100%);
+  color: #3a2a00;
+}
+.atm-key-enter {
+  background: linear-gradient(180deg, #5ee08a 0%, #1fae54 50%, #12803c 100%);
+  color: #fff;
+}
+.atm-screen-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 10, 40, 0.4);
+  color: #fff;
+}
+.atm-screen-btn:active { transform: translateY(1px); }
+.atm-screen-panel {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* The printed statement: a slip of thermal paper with a torn-off
+   perforated bottom edge. In the machine it feeds out of the cash
+   withdrawal slot (VÝBER PEŇAZÍ) in stepped printer motion, so the
+   person sees the paper come out before it lands in their chat. */
+.atm-receipt-paper {
+  background:
+    repeating-linear-gradient(180deg, rgba(15, 42, 82, 0.025) 0 1px, transparent 1px 22px),
+    linear-gradient(180deg, #fffef8 0%, #fffdf0 55%, #f7f1dc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -14px 22px rgba(120, 96, 20, 0.08);
+}
+.atm-receipt-tray {
+  overflow: hidden;
+}
+@keyframes atm-receipt-print {
+  0% { transform: translateY(-102%); }
+  100% { transform: translateY(0); }
+}
+.atm-receipt-print {
+  animation: atm-receipt-print 1.55s steps(26, end) both;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
+}
+
+/* The virtual Ediechatt card: it appears out of nowhere under the
+   card slot and slowly slides up into the machine (clipped at the
+   slot line); on finishing it comes back out, returns the way it
+   came and disappears. */
+.atm-virtual-card {
+  background: linear-gradient(150deg, #0a6cff 0%, #0084ff 45%, #0043ad 100%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -16px 26px rgba(0, 20, 70, 0.45),
+    0 14px 24px rgba(0, 0, 0, 0.55);
+}
+.atm-card-chip {
+  width: 30px;
+  height: 22px;
+  border-radius: 5px;
+  background: linear-gradient(150deg, #ffe066, #f5b301 60%, #c98f00);
+  box-shadow: inset 0 0 0 1.5px rgba(90, 60, 0, 0.45);
+}
+@keyframes atm-card-insert {
+  0% { transform: translateY(118%); opacity: 0; }
+  16% { transform: translateY(96%); opacity: 1; }
+  42% { transform: translateY(52%); opacity: 1; }
+  58% { transform: translateY(46%); opacity: 1; }
+  100% { transform: translateY(-108%); opacity: 1; }
+}
+.atm-card-insert {
+  animation: atm-card-insert 2.7s ease-in-out both;
+}
+@keyframes atm-card-eject {
+  0% { transform: translateY(-108%); opacity: 1; }
+  38% { transform: translateY(46%); opacity: 1; }
+  54% { transform: translateY(54%); opacity: 1; }
+  84% { transform: translateY(98%); opacity: 1; }
+  100% { transform: translateY(120%); opacity: 0; }
+}
+.atm-card-eject {
+  animation: atm-card-eject 1.85s ease-in-out both;
+}
+
+/* Cash dispensing: the banknotes slide out of the VÝBER PEŇAZÍ slot,
+   a hand slowly reaches in from the right, grabs them and carries
+   them back out the way it came. */
+@keyframes atm-cash-out {
+  0% { transform: translateY(-88%); }
+  100% { transform: translateY(0); }
+}
+.atm-cash-out {
+  animation: atm-cash-out 1.25s ease-out both;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
+}
+@keyframes atm-hand-cash {
+  0%, 30% { transform: translateX(112%); }
+  62% { transform: translateX(6%); }
+  70% { transform: translateX(0); }
+  100% { transform: translateX(118%); }
+}
+.atm-hand-cash {
+  animation: atm-hand-cash 4.6s ease-in-out both;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
+}
+@keyframes atm-cash-take {
+  0%, 70% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(72%); opacity: 0; }
+}
+.atm-cash-take {
+  animation: atm-cash-take 4.6s ease-in-out both;
+}
+
+/* The printed slip: after it has fed out and the person has seen it,
+   a hand slowly reaches in, takes it and carries it away — the same
+   statement is already in their Ediechatt Bankomat chat. */
+@keyframes atm-hand-receipt {
+  0%, 58% { transform: translateX(112%); }
+  76% { transform: translateX(4%); }
+  82% { transform: translateX(0); }
+  100% { transform: translateX(118%); }
+}
+.atm-hand-receipt {
+  animation: atm-hand-receipt 7.3s ease-in-out both;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
+}
+@keyframes atm-receipt-take {
+  0%, 82% { transform: translateX(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateX(88%) rotate(3deg); opacity: 0; }
+}
+.atm-receipt-take {
+  animation: atm-receipt-take 7.3s ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atm-card-light { animation: none; }
+  .atm-receipt-print { animation: none; }
+  .atm-card-insert, .atm-card-eject { animation: none; opacity: 0; }
+  .atm-card-waiting, .atm-card-center-insert { animation: none; }
+  .atm-fab, .atm-zoom-in, .atm-zoom-out { animation: none; }
+  .atm-cash-out, .atm-cash-take, .atm-receipt-take { animation: none; }
+  .atm-hand-cash, .atm-hand-receipt { animation: none; opacity: 0; }
+}
+
+/* ---- Luxurious gold-trim chrome ---------------------------------------- */
+/* The owner asked that the app look luxurious and that everything be
+   visible on one screen: deep glass panels edged with a fine gold
+   line and a soft warm shadow, gold-labelled icon buttons on top and
+   a gold-trimmed tab bar. Decorative only — layout stays compact so
+   Domov and every section fit the phone screen without scrolling. */
+.lux-bar {
+  border-bottom: 1px solid rgba(212, 160, 32, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(255, 210, 63, 0.35),
+    0 10px 28px rgba(74, 50, 0, 0.18);
+}
+.lux-tile {
+  border: 1px solid rgba(212, 160, 32, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 8px 20px rgba(74, 50, 0, 0.14);
+}
+.lux-icon-btn {
+  border: 1px solid rgba(212, 160, 32, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 4px 12px rgba(74, 50, 0, 0.12);
 }

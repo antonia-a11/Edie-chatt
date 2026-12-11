@@ -1,15 +1,15 @@
 import { useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
-  ArrowLeft,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  User,
-  UserPlus,
-  X,
+ArrowLeft,
+ChevronRight,
+Eye,
+EyeOff,
+Lock,
+Mail,
+User,
+UserPlus,
+X,
 } from "lucide-react";
 import { actionFields } from "../fields";
 import type { Actions } from "../../../server/src/actions";
@@ -187,7 +187,11 @@ function FacebookIcon({ size = 20 }: { size?: number }) {
 export function AuthScreen({
   onSignedIn,
 }: {
-  onSignedIn: (token: string, user: CurrentUser) => void;
+  // isNewAccount is true only when this sign-in just created the
+  // account (e-mail registration, or a brand-new social account):
+  // the app then opens the virtual ATM setup full-screen, as every
+  // new user sets up their bank account and ATM PIN at registration.
+  onSignedIn: (token: string, user: CurrentUser, isNewAccount?: boolean) => void;
 }) {
   const { t, tu } = useSettings();
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -236,7 +240,7 @@ export function AuthScreen({
         adultConfirmed: adult,
         termsAccepted,
       }),
-    onSuccess: (res) => onSignedIn(res.token, res.user),
+    onSuccess: (res) => onSignedIn(res.token, res.user, true),
     onError: (e) => setError(e.message),
   });
 
@@ -293,7 +297,10 @@ export function AuthScreen({
         // right there in the chooser — one tap, no typing.
         rememberAccount(vars.provider, vars.name, vars.email);
         setSocialProvider(null);
-        onSignedIn(res.token, res.user);
+        // withAdult is sent only for a brand-new account (the second
+        // step after needs_adult_confirmation), so it marks a fresh
+        // registration — the ATM setup opens for it.
+        onSignedIn(res.token, res.user, vars.withAdult);
       } else {
         // Brand-new account: collect the 18+ confirmation first.
         setSocialStep("adult");

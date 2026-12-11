@@ -16,7 +16,21 @@ export interface Ctx {
   db: <TSchema extends Record<string, unknown> = Record<string, never>>() => Pick<
     BunSQLDatabase<TSchema>,
     "select" | "insert" | "update" | "delete"
-  >;
+  > & {
+    // SQLite batch() shim (synced actions use it for contact deletion
+    // and ATM receipt fees): runs the statements in order on Postgres.
+    batch: (statements: unknown[]) => Promise<unknown[]>;
+  };
+  // AI photo check (ATM card unblock selfie). Not available on the
+  // standalone Render server — complete() throws and the action
+  // reports in Slovak that selfie verification failed; it never
+  // silently approves.
+  inference: {
+    complete: (
+      prompt: string,
+      opts: unknown,
+    ) => Promise<{ faceVisible: boolean; cardVisible: boolean }>;
+  };
   blobs: BlobClient;
   viewer?: unknown;
   slug: string;

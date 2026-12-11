@@ -12,6 +12,7 @@
 
 import {
   boolean,
+  index,
   integer,
   pgTable,
   serial,
@@ -49,6 +50,10 @@ export const users = pgTable("users", {
   adultConfirmedAt: timestamp("adult_confirmed_at", { mode: "date", precision: 3 }),
   termsAcceptedAt: timestamp("terms_accepted_at", { mode: "date", precision: 3 }),
   termsVersion: text("terms_version"),
+  // Presence (Online/Offline) + account privacy (0 public, 1 private),
+  // synced 11 Dec 2026 from the live app.
+  lastSeenAt: timestamp("last_seen_at", { mode: "date", precision: 3 }),
+  isPrivate: integer("is_private").notNull().default(0),
   createdAt: timestamp("created_at", { mode: "date", precision: 3 })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -159,7 +164,7 @@ export const messages = pgTable("messages", {
   senderUserId: integer("sender_user_id"),
   senderName: text("sender_name"),
   // "text" for a normal bubble, "gift" for a gift card in the chat.
-  kind: text("kind", { enum: ["text", "gift"] }).notNull(),
+  kind: text("kind", { enum: ["text", "gift", "media"] }).notNull(),
   body: text("body").notNull(),
   giftId: text("gift_id"),
   giftName: text("gift_name"),
@@ -325,7 +330,7 @@ export const transactions = pgTable("transactions", {
   // The signed-in user the transaction belongs to.
   userId: integer("user_id"),
   kind: text("kind", {
-    enum: ["topup", "gift", "gift_received", "payout", "hotel", "shop"],
+    enum: ["topup", "gift", "gift_received", "payout", "hotel", "shop", "transfer", "transfer_received", "receipt_fee"],
   }).notNull(),
   label: text("label").notNull(),
   coinsDelta: integer("coins_delta").notNull(),
@@ -527,7 +532,7 @@ export const roomMessages = pgTable("room_messages", {  id: serial("id").primary
     .references(() => rooms.id),
   senderUserId: integer("sender_user_id"),
   senderName: text("sender_name"),
-  kind: text("kind", { enum: ["text", "gift"] }).notNull(),
+  kind: text("kind", { enum: ["text", "gift", "media"] }).notNull(),
   body: text("body").notNull(),
   giftId: text("gift_id"),
   giftName: text("gift_name"),
@@ -589,7 +594,7 @@ export const hotelMessages = pgTable("hotel_messages", {
   roomNumber: integer("room_number").notNull(),
   senderUserId: integer("sender_user_id"),
   senderName: text("sender_name"),
-  kind: text("kind", { enum: ["text", "gift"] }).notNull(),
+  kind: text("kind", { enum: ["text", "gift", "media"] }).notNull(),
   body: text("body").notNull(),
   giftId: text("gift_id"),
   giftName: text("gift_name"),
@@ -710,6 +715,147 @@ export const hotelCallSignals = pgTable("hotel_call_signals", {
   toUserId: integer("to_user_id").notNull(),
   kind: text("kind", { enum: ["offer", "answer", "ice"] }).notNull(),
   payload: text("payload").notNull(),
+  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+
+// ---------------------------------------------------------------------------
+// Synced 11 Dec 2026 from the live app (hotel entry requests, virtual
+// Bankomat ATM, message hide/trash, friend-request intro messages,
+// profile moderation/reports). PostgreSQL versions of the live SQLite
+// tables; created on Render by drizzle-pg/0002_sync_2026_12_11.sql.
+// ---------------------------------------------------------------------------
+
+export const hotelEntryRequests = pgTable("hotel_entry_requests", {
+  id: serial("id").primaryKey(),
+  roomNumber: integer("room_number").notNull(),
+  rentalId: integer("rental_id").notNull(),
+  requesterUserId: integer("requester_user_id").notNull(),
+  requesterName: text("requester_name").notNull(),
+  status: text("status", { enum: ["pending", "accepted", "declined"] })
+    .notNull()
+    .default("pending"),
+  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  decidedAt: timestamp("decided_at", { mode: "date", precision: 3 }),
+});
+
+export const atmAccounts = pgTable("atm_accounts", {
+  userId: integer("user_id").primaryKey(),
+  pinHash: text("pin_hash").notNull(),
+  pinSalt: text("pin_salt").notNull(),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { mode: "date", precision: 3 }),
+  cardBlocked: integer("card_blocked").notNull().default(0),
+  unblockFailedAttempts: integer("unblock_failed_attempts")
+    .notNull()
+    .default(0),
+  unblockLockedUntil: timestamp("unblock_locked_until", {
+    mode: "date",
+    precision: 3,
+  }),
+  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const atmConsents = pgTable("atm_consents", {
+  userId: integer("user_id").primaryKey(),
+  termsVersion: text("terms_version").notNull(),
+  consentedAt: timestamp("consented_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const atmReceipts = pgTable("atm_receipts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  kind: text("kind", {
+    enum: ["buy", "payout", "transfer", "statement"],
+  }).notNull(),
+  title: text("title").notNull(),
+  detail: text("detail").notNull(),
+  coinsDelta: integer("coins_delta").notNull(),
+  eurCents: integer("eur_cents"),
+  feeCoins: integer("fee_coins").notNull(),
+  feeEurCents: integer("fee_eur_cents").notNull(),
+  balanceAfterCoins: integer("balance_after_coins").notNull(),
+  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const messageHidden = pgTable("message_hidden", {
+  id: serial("id").primaryKey(),
+  scope: text("scope", { enum: ["chat", "room", "hotel"] }).notNull(),
+  messageId: integer("message_id").notNull(),
+  userId: integer("user_id").notNull(),
+  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const messageTrash = pgTable("message_trash", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  scope: text("scope", { enum: ["chat", "room", "hotel"] }).notNull(),
+  messageId: integer("message_id").notNull(),
+  contactName: text("contact_name"),
+  senderName: text("sender_name"),
+  kind: text("kind", { enum: ["text", "gift", "media"] }).notNull(),
+  body: text("body").notNull(),
+  giftName: text("gift_name"),
+  mediaBlobKey: text("media_blob_key"),
+  mediaType: text("media_type", { enum: ["photo", "video"] }),
+  deletedAt: timestamp("deleted_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  expiresAt: timestamp("expires_at", { mode: "date", precision: 3 }).notNull(),
+});
+
+export const friendRequestMessages = pgTable(
+  "friend_request_messages",
+  {
+    id: serial("id").primaryKey(),
+    requestId: integer("request_id").notNull(),
+    senderUserId: integer("sender_user_id").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index("friend_request_messages_request").on(t.requestId, t.id)],
+);
+
+export const profileModeration = pgTable(
+  "profile_moderation",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").notNull(),
+    targetUserId: integer("target_user_id").notNull(),
+    kind: text("kind", { enum: ["block", "restrict", "remove"] }).notNull(),
+    createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("profile_moderation_user_target").on(t.userId, t.targetUserId, t.kind),
+  ],
+);
+
+export const userReports = pgTable("user_reports", {
+  id: serial("id").primaryKey(),
+  reporterUserId: integer("reporter_user_id").notNull(),
+  reporterName: text("reporter_name").notNull(),
+  targetUserId: integer("target_user_id").notNull(),
+  targetName: text("target_name").notNull(),
+  reason: text("reason", {
+    enum: ["spam", "harassment", "scam", "inappropriate", "other"],
+  }).notNull(),
+  details: text("details"),
   createdAt: timestamp("created_at", { mode: "date", precision: 3 })
     .notNull()
     .$defaultFn(() => new Date()),

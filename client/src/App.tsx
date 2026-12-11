@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 Building2,
 Gift,
+Landmark,
+Menu as MenuIcon,
 Home as HomeIcon,
 LogOut,
 MessageCircle,
@@ -16,7 +18,7 @@ import { SafeAreaTopScrim } from "./sdk-client";
 import { api } from "./api";
 import { armCallNotificationPermission } from "./callAlert";
 import type { Contact, CurrentUser, Room } from "./lib";
-import { Avatar, ChatList } from "./views/ChatList";
+import { Avatar, ChatList, PresenceBadge } from "./views/ChatList";
 import { HomeView } from "./views/Home";
 import { Conversation } from "./views/Conversation";
 import { CallsView } from "./views/Calls";
@@ -31,6 +33,13 @@ GroupCallInviteOverlay,
 IncomingCallOverlay,
 } from "./views/CallScreen";
 import { AuthScreen } from "./views/Auth";
+import {
+AtmScreen,
+AtmSetupScreen,
+type AtmHotelIntent,
+type AtmOpenSection,
+} from "./views/Atm";
+import { AtmReceiptChat } from "./views/AtmReceipts";
 import { SplashScreen } from "./views/Splash";
 import { AgeBadge, AgeGate, TermsButton, TermsPanel } from "./views/Terms";
 import { InviteBySms } from "./views/Invite";
@@ -80,16 +89,58 @@ export function App() {
 }
 
 function AppInner() {
-  const { t, bgStyle } = useSettings();
+  const { t, tu, bgStyle } = useSettings();
   const queryClient = useQueryClient();
   const [token, setToken] = useState<string>(loadToken);
   const [tab, setTab] = useState<Tab>("home");
   const [openContact, setOpenContact] = useState<Contact | null>(null);
+  // The private "Ediechatt Bankomat" chat: the ATM sends its printed
+  // statements there as messages after every transaction.
+  const [receiptChatOpen, setReceiptChatOpen] = useState(false);
   const [openRoom, setOpenRoom] = useState<Room | null>(null);
   const [openHotelRoom, setOpenHotelRoom] = useState<number | null>(null);
   const [activeCall, setActiveCall] = useState<ActiveCall | null>(null);
   const [videoPickerOpen, setVideoPickerOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  // The virtual ATM: opened from the Bankomat button on Home, and —
+  // right after a fresh registration — its setup opens on its own,
+  // full-screen, asking for the bank account and the new PIN.
+  const [atmOpen, setAtmOpen] = useState(false);
+  const [atmSetupOpen, setAtmSetupOpen] = useState(false);
+  // Where the machine lands after the PIN. The Bankomat button next
+  // to every gift (and at the hotel and shopping payments) opens it
+  // through the ediechatt-open-atm event, straight on Nákup: coins
+  // are bought in the ATM first, then spent. The tile on Domov and
+  // in the gallery opens the menu.
+  const [atmSection, setAtmSection] = useState<AtmOpenSection>("menu");
+  // A hotel room waiting to be paid in the ATM (opened from its rent
+  // dialog) and, once paid, the room whose code the hotel must show.
+  const [atmHotelIntent, setAtmHotelIntent] = useState<AtmHotelIntent | null>(
+    null,
+  );
+  const [paidHotelRoom, setPaidHotelRoom] = useState<{
+    roomNumber: number;
+    code: string;
+    endsAt: string;
+  } | null>(null);
+  useEffect(() => {
+    const onOpenAtm = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ section?: AtmOpenSection; hotel?: AtmHotelIntent }>
+      ).detail;
+      setAtmSection(detail?.section ?? "buy");
+      setAtmHotelIntent(detail?.hotel ?? null);
+      setAtmOpen(true);
+    };
+    window.addEventListener("ediechatt-open-atm", onOpenAtm);
+    return () => window.removeEventListener("ediechatt-open-atm", onOpenAtm);
+  }, []);
+  const openAtmMenu = () => {
+    setAtmSection("menu");
+    setAtmHotelIntent(null);
+    setAtmOpen(true);
+  };
 
   const meQuery = useQuery({
     queryKey: ["me", token],
@@ -148,8 +199,9 @@ function AppInner() {
       : null;
 
   // Connection requests waiting for my answer — drives the badge on
-  // the Chats tab so a new request is never missed. The chat list reads
-  // the same query key, so the badge and the list always agree.
+  // the Menu button (and on Chaty inside the Menu panel) so a new
+  // request is never missed. The chat list reads the same query key,
+  // so the badge and the list always agree.
   const friendRequestsQuery = useQuery({
     queryKey: ["friendRequests", token],
     queryFn: () => api.listFriendRequests({ token }),
@@ -169,17 +221,26 @@ function AppInner() {
       }
       setToken("");
       setOpenContact(null);
+      setReceiptChatOpen(false);
       setOpenRoom(null);
       setOpenHotelRoom(null);
       setActiveCall(null);
       setVideoPickerOpen(false);
       setProfileOpen(false);
+      setAtmOpen(false);
+      setAtmHotelIntent(null);
+      setPaidHotelRoom(null);
+      setAtmSetupOpen(false);
       setTab("home");
       queryClient.clear();
     },
   });
 
-  const handleSignedIn = (newToken: string, _u: CurrentUser) => {
+  const handleSignedIn = (
+    newToken: string,
+    _u: CurrentUser,
+    isNewAccount = false,
+  ) => {
     try {
       localStorage.setItem(TOKEN_KEY, newToken);
     } catch {
@@ -189,8 +250,13 @@ function AppInner() {
     setToken(newToken);
     setTab("home");
     setOpenContact(null);
+    setReceiptChatOpen(false);
     setOpenRoom(null);
     setOpenHotelRoom(null);
+    // A brand-new account goes straight into the ATM setup: the
+    // full-screen bankomat asks for the real bank account (IBAN)
+    // and then for the user's own new 4-digit PIN.
+    if (isNewAccount) setAtmSetupOpen(true);
   };
 
   const openChatById = (contactId: number) => {
@@ -200,6 +266,7 @@ function AppInner() {
     const found = list?.contacts.find((c) => c.id === contactId);
     if (found) {
       setOpenContact(found);
+      setReceiptChatOpen(false);
       setTab("chats");
     }
   };
@@ -207,13 +274,13 @@ function AppInner() {
   // Signed out (or session still loading with no token): auth screen.
   if (!token) {
     return (
-      <div className="app-bg flex min-h-dvh flex-col" style={bgStyle}>
+      <div className="app-bg app-min-screen flex flex-col" style={bgStyle}>
         <SafeAreaTopScrim backgroundColor="transparent" />
-        <div className="mx-auto flex w-full max-w-md justify-end gap-2 px-4 pt-3">
-          <TermsButton compact />
-          <SecurityWidget token="" />
-          <LanguageButton />
-          <SettingsButton />
+        <div className="mx-auto grid w-full max-w-md grid-cols-4 gap-1.5 px-4 pt-3">
+          <TermsButton labelled />
+          <SecurityWidget token="" labelled />
+          <LanguageButton labelled />
+          <SettingsButton labelled />
         </div>
         <div className="mx-auto w-full max-w-md px-4 pt-3">
           <InviteBySms />
@@ -232,7 +299,7 @@ function AppInner() {
   if (meQuery.isPending) {
     return (
       <div
-        className="app-bg flex min-h-dvh items-center justify-center"
+        className="app-bg app-min-screen flex items-center justify-center"
         style={bgStyle}
       >
         <p className="font-bold text-[var(--dim)]">{t("loading")}</p>
@@ -242,7 +309,7 @@ function AppInner() {
 
   if (!user) {
     return (
-      <div className="app-bg min-h-dvh" style={bgStyle}>
+      <div className="app-bg app-min-screen" style={bgStyle}>
         <SafeAreaTopScrim backgroundColor="transparent" />
         <div className="mx-auto max-w-md px-4 pt-16 text-center">
           <p className="font-bold text-[var(--text)]">{t("sessionExpired")}</p>
@@ -282,13 +349,13 @@ function AppInner() {
   // locks every paid function for them as well.
   if (user.needsAdultConfirmation) {
     return (
-      <div className="app-bg flex min-h-dvh flex-col" style={bgStyle}>
+      <div className="app-bg app-min-screen flex flex-col" style={bgStyle}>
         <SafeAreaTopScrim backgroundColor="transparent" />
-        <div className="mx-auto flex w-full max-w-md justify-end gap-2 px-4 pt-3">
-          <TermsButton compact />
-          <SecurityWidget token={token} />
-          <LanguageButton />
-          <SettingsButton />
+        <div className="mx-auto grid w-full max-w-md grid-cols-4 gap-1.5 px-4 pt-3">
+          <TermsButton labelled />
+          <SecurityWidget token={token} labelled />
+          <LanguageButton labelled />
+          <SettingsButton labelled />
         </div>
         <div className="mt-2 flex justify-center">
           <TypingCat size={84} />
@@ -305,88 +372,111 @@ function AppInner() {
     );
   }
 
+  const inReceiptChat = receiptChatOpen && tab === "chats";
   const inConversation = openContact != null && tab === "chats";
   const inRoom = openRoom != null && tab === "rooms";
   const inHotelRoom = openHotelRoom != null && tab === "hotel";
-  const fullScreen = inConversation || inRoom || inHotelRoom;
+  const fullScreen =
+    inConversation || inReceiptChat || inRoom || inHotelRoom;
+  // Tapping any section — Chaty, Hovory, Miestnosť, Darčeky, Hotel
+  // or Obchod — opens it on the whole screen: the top header and
+  // the invite button step aside (they live on Domov) so the
+  // section fills the phone from top to bottom and nothing has to
+  // be hunted for by scrolling. Only the Menu button stays in the
+  // bottom bar, so the person can still reach everything.
+  const tabFullScreen = tab !== "home" && !fullScreen;
+  const hideChrome = fullScreen || tabFullScreen;
+  // Whenever the app header steps aside (a full-screen section, an
+  // open chat, room or hotel room), <main> takes the top safe-area
+  // padding itself — without it the view's own header (back arrow,
+  // avatar, camera/videohovor and members icons in a room) slides
+  // under the shell's top edge and is clipped half-hidden.
 
   return (
-    <div
-      className={`app-bg flex flex-col ${
-        fullScreen ? "h-dvh" : "min-h-dvh"
-      }`}
-      style={bgStyle}
-    >
-      {!fullScreen && (
-        <header className="glass sticky top-0 z-30 shadow-sm pt-safe">
-          <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-center gap-2 px-4 pt-2 sm:gap-3">
-            <TypingCat size={52} />
-            <button
-              type="button"
-              onClick={() => setVideoPickerOpen(true)}
-              aria-label={t("videoCall")}
-              className="flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 font-extrabold text-[#4a3200] shadow-[0_0_14px_rgba(255,190,0,0.55)]"
-              style={{
-                background:
-                  "linear-gradient(135deg,#ffe066,#ffd23f 45%,#f5a623)",
-              }}
-            >
-              <Video size={19} />
-              <span className="hidden sm:inline">{t("videoCall")}</span>
-            </button>
-            <TermsButton compact />
-            <SecurityWidget token={token} />
-            <LanguageButton />
-            <SettingsButton />
-            <button
-              type="button"
-              onClick={() => logout.mutate()}
-              disabled={logout.isPending}
-              aria-label={t("logout")}
-              className="header-neon-gold flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface-alt)] px-3.5 font-bold disabled:opacity-60"
-            >
-              <LogOut size={18} />
-              <span className="hidden sm:inline">{t("logout")}</span>
-            </button>
-          </div>
-          <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 pb-2.5 pt-1 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setProfileOpen(true)}
-              aria-label={t("profile")}
-              className="flex min-w-0 flex-1 items-center gap-3 text-left"
-            >
-              <Avatar
-                name={user.name}
-                color={user.color}
-                size={40}
-                photoUrl={user.photoUrl}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 truncate font-extrabold leading-tight text-[var(--text)]">
-                    {user.name}
+    <div className="app-bg app-screen flex flex-col" style={bgStyle}>
+      {!hideChrome && (
+        <header className="glass lux-bar sticky top-0 z-30 pt-safe">
+          <div className="mx-auto w-full max-w-2xl px-3 pb-2 pt-1.5">
+            <div className="flex items-center gap-2">
+              <TypingCat size={38} />
+              <button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                aria-label={t("profile")}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              >
+                <Avatar
+                  name={user.name}
+                  color={user.color}
+                  size={36}
+                  photoUrl={user.photoUrl}
+                  online={user.online}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <span className="break-words font-extrabold leading-tight text-[var(--text)]">
+                      {user.name}
+                    </span>
+                    <AgeBadge />
                   </span>
-                  <AgeBadge />
+                  <PresenceBadge online={user.online} />
                 </span>
-              </span>
-            </button>
+              </button>
+              <InviteBySms fromName={user.name} />
+            </div>
+            {/* Every top icon carries its written name underneath,
+                in full — nobody has to guess what a picture means. */}
+            <div className="mt-1.5 grid grid-cols-6 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setVideoPickerOpen(true)}
+                aria-label={t("videoCall")}
+                className="lux-icon-btn flex min-h-[50px] w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 font-extrabold text-[#4a3200] shadow-[0_0_14px_rgba(255,190,0,0.55)]"
+                style={{
+                  background:
+                    "linear-gradient(135deg,#ffe066,#ffd23f 45%,#f5a623)",
+                }}
+              >
+                <Video size={19} className="shrink-0" />
+                <span className="whitespace-nowrap text-center text-[8px] leading-[1.1] tracking-[-0.02em]">
+                  {t("videoCall")}
+                </span>
+              </button>
+              <TermsButton labelled />
+              <SecurityWidget token={token} labelled />
+              <LanguageButton labelled />
+              <SettingsButton labelled />
+              <button
+                type="button"
+                onClick={() => logout.mutate()}
+                disabled={logout.isPending}
+                aria-label={t("logout")}
+                className="header-neon-gold lux-icon-btn flex min-h-[50px] w-full flex-col items-center justify-center gap-0.5 rounded-2xl bg-[var(--surface-alt)] px-0.5 py-1 font-extrabold disabled:opacity-60"
+              >
+                <LogOut size={19} className="shrink-0" />
+                <span className="whitespace-nowrap text-center text-[8px] leading-[1.1] tracking-[-0.02em]">
+                  {t("logout")}
+                </span>
+              </button>
+            </div>
           </div>
         </header>
       )}
 
-      {!fullScreen && (
-        <div className="mx-auto w-full max-w-2xl px-4 pt-3">
-          <InviteBySms fromName={user.name} />
-        </div>
-      )}
-
       <main
-        className={`min-h-0 w-full flex-1 ${
+        className={`min-h-0 w-full flex-1 overscroll-contain ${
           fullScreen ? "overflow-hidden" : "overflow-y-auto"
-        }`}
+        } ${hideChrome ? "pt-safe" : ""}`}
       >
-        {inConversation && openContact ? (
+        {inReceiptChat ? (
+          <div className="h-full">
+            <AtmReceiptChat
+              token={token}
+              user={user}
+              onBack={() => setReceiptChatOpen(false)}
+            />
+          </div>
+        ) : inConversation && openContact ? (
           <div className="h-full">
             <Conversation
               token={token}
@@ -423,6 +513,7 @@ function AppInner() {
                 onNavigate={(target) => setTab(target)}
                 onOpenChat={(contact) => {
                   setOpenContact(contact);
+                  setReceiptChatOpen(false);
                   setTab("chats");
                 }}
               />
@@ -430,7 +521,14 @@ function AppInner() {
             {tab === "chats" && (
               <ChatList
                 token={token}
-                onOpen={setOpenContact}
+                onOpen={(contact) => {
+                  setReceiptChatOpen(false);
+                  setOpenContact(contact);
+                }}
+                onOpenReceiptChat={() => {
+                  setOpenContact(null);
+                  setReceiptChatOpen(true);
+                }}
                 onVideoCall={(contact) =>
                   setActiveCall({ contact, type: "video" })
                 }
@@ -448,68 +546,184 @@ function AppInner() {
               <RoomsView token={token} onOpen={setOpenRoom} />
             )}
             {tab === "gifts" && (
-              <GiftsView token={token} onSendToChat={openChatById} />
+              <GiftsView
+                token={token}
+                onSendToChat={openChatById}
+                onOpenAtm={openAtmMenu}
+              />
             )}
             {tab === "hotel" && (
-              <HotelView token={token} onOpenRoom={setOpenHotelRoom} />
+              <HotelView
+                token={token}
+                onOpenRoom={setOpenHotelRoom}
+                paidRoom={paidHotelRoom}
+                onPaidRoomClear={() => setPaidHotelRoom(null)}
+              />
             )}
             {tab === "shop" && <ShopView token={token} />}
           </>
         )}
       </main>
 
-      {!fullScreen && (
-        <nav
-          className="glass sticky bottom-0 z-30 shadow-[0_-2px_14px_rgba(20,24,60,0.08)] pb-host-safe"
-          aria-label={t("mainNav")}
+      {/* The bottom holds ONLY the Menu button: Domov, Chaty,
+          Hovory, Miestnosť, Darčeky, Hotel, Obchod, Videohovor and
+          Bankomat all live inside the Menu panel, so they no longer
+          stand at the bottom as well. One tap on Menu opens the
+          panel and the person picks the section there. There is NO
+          bar behind the button — no glass, no white band, nothing
+          that could cover the tiles or reappear while scrolling:
+          the gold button stands directly on the app background,
+          exactly as tall as the button itself. */}
+      <nav
+        className="relative z-30 shrink-0 bg-transparent"
+        aria-label={t("mainNav")}
+      >
+        <div className="mx-auto flex w-full max-w-2xl justify-center px-3 py-1.5">
+          <button
+            type="button"
+            aria-label="Menu"
+            onClick={() => setMenuOpen(true)}
+            className="relative flex h-11 items-center gap-2 rounded-full pl-5 pr-6 font-black text-white"
+            style={{
+              background:
+                "linear-gradient(135deg,#ff2a4d,#ff0033 45%,#d6002b)",
+              border: "2px solid #ffd700",
+              boxShadow:
+                "inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 24px rgba(120,0,20,0.45), 0 0 18px rgba(255,0,51,0.75), 0 0 22px rgba(255,215,0,0.85), 0 0 6px rgba(255,215,0,0.9)",
+            }}
+          >
+            <MenuIcon size={20} className="shrink-0" />
+            <span className="text-base leading-none">Menu</span>
+            {pendingRequestCount > 0 && (
+              <span className="absolute -right-2 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-black leading-none text-white">
+                {pendingRequestCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </nav>
+
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-[68] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          onClick={() => setMenuOpen(false)}
         >
-          <div className="mx-auto grid w-full max-w-2xl grid-cols-7">
-            <TabButton
-              active={tab === "home"}
-              onClick={() => setTab("home")}
-              icon={<HomeIcon size={24} />}
-              label={t("home")}
-            />
-            <TabButton
-              active={tab === "chats"}
-              onClick={() => setTab("chats")}
-              icon={<MessageCircle size={24} />}
-              label={t("chats")}
-              badge={pendingRequestCount}
-            />
-            <TabButton
-              active={tab === "calls"}
-              onClick={() => setTab("calls")}
-              icon={<Phone size={24} />}
-              label={t("calls")}
-            />
-            <TabButton
-              active={tab === "rooms"}
-              onClick={() => setTab("rooms")}
-              icon={<Users size={24} />}
-              label={t("rooms")}
-            />
-            <TabButton
-              active={tab === "gifts"}
-              onClick={() => setTab("gifts")}
-              icon={<Gift size={24} />}
-              label={t("gifts")}
-              giftAccent
-            />
-            <TabButton
-              active={tab === "hotel"}
-              onClick={() => setTab("hotel")}
-              icon={<Building2 size={24} />}
-              label={t("hotel")}
-            />
-            <TabButton
-              active={tab === "shop"}
-              onClick={() => setTab("shop")}
-              icon={<Store size={24} />}
-              label={t("shop")}
-            />
+          <div
+            className="w-full max-w-md rounded-[28px] p-4 pb-safe shadow-2xl"
+            style={{
+              background:
+                "linear-gradient(160deg,#16386b 0%,#0f2a52 55%,#0a1c3a 100%)",
+              border: "1px solid rgba(255,210,63,0.65)",
+              boxShadow:
+                "inset 0 1px 0 rgba(255,255,255,0.35), 0 24px 60px rgba(0,0,0,0.55), 0 0 32px rgba(255,190,0,0.28)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center gap-2">
+              <span
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[#4a3200]"
+                style={{
+                  background:
+                    "linear-gradient(135deg,#ffe066,#ffd23f 45%,#f5a623)",
+                }}
+              >
+                <MenuIcon size={20} />
+              </span>
+              <h2 className="min-w-0 flex-1 text-xl font-black text-white">
+                Menu
+              </h2>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label={t("close")}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { tab: "home", icon: <HomeIcon size={26} />, label: t("home") },
+                  { tab: "chats", icon: <MessageCircle size={26} />, label: t("chats"), badge: pendingRequestCount },
+                  { tab: "calls", icon: <Phone size={26} />, label: t("calls") },
+                  { tab: "rooms", icon: <Users size={26} />, label: t("rooms") },
+                  { tab: "gifts", icon: <Gift size={26} />, label: t("gifts") },
+                  { tab: "hotel", icon: <Building2 size={26} />, label: t("hotel") },
+                  { tab: "shop", icon: <Store size={26} />, label: t("shop") },
+                ] as { tab: Tab; icon: ReactNode; label: string; badge?: number }[]
+              ).map((item) => (
+                <button
+                  key={item.tab}
+                  type="button"
+                  aria-label={item.label}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setOpenContact(null);
+                    setReceiptChatOpen(false);
+                    setOpenRoom(null);
+                    setOpenHotelRoom(null);
+                    setTab(item.tab);
+                  }}
+                  className="relative flex flex-col items-center gap-1.5 rounded-3xl bg-white/10 px-1 py-3.5 text-[#ffd23f]"
+                  style={{
+                    border: "1px solid rgba(255,210,63,0.4)",
+                    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.25)",
+                  }}
+                >
+                  {(item.badge ?? 0) > 0 && (
+                    <span className="absolute right-2 top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-black leading-none text-white">
+                      {item.badge}
+                    </span>
+                  )}
+                  {item.icon}
+                  <span className="whitespace-nowrap text-[13px] font-extrabold leading-tight text-white">
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-label={t("videoCall")}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setVideoPickerOpen(true);
+                }}
+                className="flex flex-col items-center gap-1.5 rounded-3xl bg-white/10 px-1 py-3.5 text-[#ffd23f]"
+                style={{
+                  border: "1px solid rgba(255,210,63,0.4)",
+                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.25)",
+                }}
+              >
+                <Video size={26} />
+                <span className="whitespace-nowrap text-[13px] font-extrabold leading-tight text-white">
+                  {t("videoCall")}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label={tu("atmTileTitle")}
+                onClick={() => {
+                  setMenuOpen(false);
+                  openAtmMenu();
+                }}
+                className="flex flex-col items-center gap-1.5 rounded-3xl bg-white/10 px-1 py-3.5 text-[#ffd23f]"
+                style={{
+                  border: "1px solid rgba(255,210,63,0.4)",
+                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.25)",
+                }}
+              >
+                <Landmark size={26} />
+                <span className="whitespace-nowrap text-[13px] font-extrabold leading-tight text-white">
+                  {tu("atmHomeBtn")}
+                </span>
+              </button>
+            </div>
           </div>
-        </nav>
+        </div>
       )}
 
       <SettingsPanel />
@@ -585,9 +799,13 @@ function AppInner() {
                       color={c.color}
                       size={44}
                       photoUrl={c.photoUrl}
+                      online={c.online}
                     />
-                    <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">
-                      {c.name}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold text-[var(--text)]">
+                        {c.name}
+                      </span>
+                      <PresenceBadge online={c.online} />
                     </span>
                     <span
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white"
@@ -640,6 +858,7 @@ function AppInner() {
                 lastMessage: null,
                 lastMessageAt: null,
                 blocked: false,
+                online: true,
               },
               type: callInvite.type,
               groupJoin: { sessionId: callInvite.sessionId },
@@ -648,6 +867,53 @@ function AppInner() {
           onDismiss={() =>
             queryClient.invalidateQueries({ queryKey: ["callInvite"] })
           }
+        />
+      )}
+
+      {atmSetupOpen && (
+        <AtmSetupScreen
+          token={token}
+          userName={user.name}
+          onDone={() => setAtmSetupOpen(false)}
+          onSkip={() => setAtmSetupOpen(false)}
+        />
+      )}
+
+      {atmOpen && (
+        <AtmScreen
+          token={token}
+          userName={user.name}
+          initialSection={atmSection}
+          hotelIntent={atmHotelIntent}
+          onHotelPaid={(roomNumber, code, endsAt) => {
+            // The room payment in the ATM is finished: move the
+            // person to the hotel and show them the room code there.
+            setAtmOpen(false);
+            setAtmHotelIntent(null);
+            setOpenHotelRoom(null);
+            setTab("hotel");
+            setPaidHotelRoom({ roomNumber, code, endsAt });
+            queryClient.invalidateQueries({ queryKey: ["hotel"] });
+            queryClient.invalidateQueries({ queryKey: ["shop"] });
+          }}
+          onClose={() => {
+            setAtmOpen(false);
+            setAtmHotelIntent(null);
+            // Coins bought in the ATM must show at once wherever the
+            // user was paying — the gift sheet, the hotel, the shop.
+            queryClient.invalidateQueries({ queryKey: ["shop"] });
+            queryClient.invalidateQueries({ queryKey: ["hotel"] });
+          }}
+          onOpenGifts={() => {
+            setAtmOpen(false);
+            setTab("gifts");
+          }}
+          onOpenReceiptChat={() => {
+            setAtmOpen(false);
+            setOpenContact(null);
+            setTab("chats");
+            setReceiptChatOpen(true);
+          }}
         />
       )}
 
@@ -666,39 +932,5 @@ function AppInner() {
         />
       )}
     </div>
-  );
-}
-
-function TabButton({
-  active,
-  onClick,
-  icon,
-  label,
-  badge = 0,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: ReactNode;
-  label: string;
-  giftAccent?: boolean;
-  badge?: number;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? "page" : undefined}
-      className="tab-neon-gold flex flex-col items-center gap-0.5 py-2"
-    >
-      <span className="relative">
-        {icon}
-        {badge > 0 && (
-          <span className="absolute -right-2.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-black leading-none text-white">
-            {badge}
-          </span>
-        )}
-      </span>
-      <span className="text-xs font-extrabold">{label}</span>
-    </button>
   );
 }

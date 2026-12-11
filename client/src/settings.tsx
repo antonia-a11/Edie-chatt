@@ -9,7 +9,7 @@ type ChangeEvent,
 type CSSProperties,
 type ReactNode,
 } from "react";
-import { BellRing, Check, Download, Globe, MapPin, Palette, Play, Search, Smartphone, Square, Trash, Upload, X } from "lucide-react";
+import { BellRing, Check, Download, Globe, ImagePlus, MapPin, Palette, Play, Search, Smartphone, Square, Trash, Upload, X } from "lucide-react";
 import {
 CUSTOM_RINGTONE_MAX_BYTES,
 DEFAULT_RINGTONE_ID,
@@ -23,6 +23,12 @@ saveCustomRingtone,
 saveRingtoneId,
 } from "./sound";
 import { useInstallState } from "./install";
+import {
+CUSTOM_BG_THEME_ID,
+deleteCustomBgPhoto,
+getCustomBgUrl,
+saveCustomBgPhoto,
+} from "./customBg";
 import { translateUi, type UKey, type UVars } from "./i18n-ui";
 import { setUiLang } from "./lib";
 import {
@@ -76,6 +82,12 @@ interface SettingsValue {
   theme: BgTheme;
   themeId: string;
   setThemeId: (id: string) => void;
+  /** Object URL of the person's own gallery photo background, if set. */
+  customBgUrl: string | null;
+  /** Saves a gallery photo as the background and applies it at once. */
+  setCustomBgPhoto: (file: File) => Promise<boolean>;
+  /** Removes the own photo and falls back to the default background. */
+  removeCustomBgPhoto: () => Promise<void>;
   t: (key: TKey) => string;
   /** Translator for the chat / calls / rooms / gifts / hotel / shop /
    *  security UI strings (i18n-ui), with {placeholder} substitution. */
@@ -114,6 +126,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [themeId, setThemeIdState] = useState<string>(() =>
     load(BG_KEY, "default"),
   );
+  const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
@@ -128,10 +141,26 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [langAuto, detected.lang]);
 
-  // Keep the document language in step for screen readers / browsers,
-  // and mirror the language into lib's formatting helpers.
+  // The own-photo background lives in IndexedDB: load its object URL
+  // once on open so a chosen photo is back right away.
   useEffect(() => {
-    setUiLang(lang);
+    let alive = true;
+    void getCustomBgUrl().then((url) => {
+      if (alive && url) setCustomBgUrl(url);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Mirror the language into lib's formatting helpers during render,
+  // before any child formats a date or amount: doing it in an effect
+  // left every formatted date in the PREVIOUS language until the
+  // next navigation re-rendered the view.
+  setUiLang(lang);
+
+  // Keep the document language in step for screen readers / browsers.
+  useEffect(() => {
     try {
       document.documentElement.lang = lang;
     } catch {
@@ -142,7 +171,27 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SettingsValue>(() => {
     const theme = bgThemeById(themeId);
     const bgStyle: CSSProperties = {};
-    if (theme.css) {
+    if (themeId === CUSTOM_BG_THEME_ID && customBgUrl) {
+      // The person's own gallery photo covers the whole app.
+      const s = bgStyle as Record<string, string>;
+      s["--app-background"] =
+        `url("${customBgUrl}") center / cover no-repeat`;
+      // The photo must stay visible, not covered: the glass panels
+      // (greeting, search, recent chats, header…) go mostly
+      // see-through with only a light blur, so the picture shows
+      // through them, and the small surface-alt buttons turn
+      // translucent too. Text stays dark on the light veil, so it
+      // remains readable over the photo in light and dark mode
+      // alike. Only this background changes — the built-in themes
+      // keep their opaque panels.
+      s["--glass-surface-pct"] = "35%";
+      s["--glass-blur"] = "3px";
+      s["--surface"] = "#ffffff";
+      s["--surface-alt"] = "rgba(255, 255, 255, 0.45)";
+      s["--text"] = "#12142a";
+      s["--dim"] = "#333a58";
+      s["--border"] = "rgba(255, 255, 255, 0.6)";
+    } else if (theme.css) {
       (bgStyle as Record<string, string>)["--app-background"] = theme.css;
     }
     if (theme.dark) {
@@ -183,6 +232,24 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         save(BG_KEY, id);
         setThemeIdState(id);
       },
+      customBgUrl,
+      setCustomBgPhoto: async (file: File) => {
+        const ok = await saveCustomBgPhoto(file);
+        if (!ok) return false;
+        const url = await getCustomBgUrl();
+        setCustomBgUrl(url);
+        save(BG_KEY, CUSTOM_BG_THEME_ID);
+        setThemeIdState(CUSTOM_BG_THEME_ID);
+        return true;
+      },
+      removeCustomBgPhoto: async () => {
+        await deleteCustomBgPhoto();
+        setCustomBgUrl(null);
+        if (themeId === CUSTOM_BG_THEME_ID) {
+          save(BG_KEY, "default");
+          setThemeIdState("default");
+        }
+      },
       t: (key: TKey) => translate(lang, key),
       tu: (key: UKey, vars?: UVars) => translateUi(lang, key, vars),
       bgStyle,
@@ -193,7 +260,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       termsOpen,
       setTermsOpen,
     };
-  }, [lang, langAuto, detected, themeId, open, langOpen, termsOpen]);
+  }, [lang, langAuto, detected, themeId, customBgUrl, open, langOpen, termsOpen]);
 
   return (
     <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>
@@ -206,8 +273,31 @@ export function useSettings(): SettingsValue {
   return ctx;
 }
 
-export function SettingsButton({ compact = false }: { compact?: boolean }) {
+export function SettingsButton({
+  compact = false,
+  labelled = false,
+}: {
+  compact?: boolean;
+  // Icon over its written name, always visible on the phone — the
+  // owner asked that every top icon carry its label.
+  labelled?: boolean;
+}) {
   const { t, setOpen } = useSettings();
+  if (labelled) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t("settings")}
+        className="header-neon-gold lux-icon-btn flex min-h-[50px] w-full flex-col items-center justify-center gap-0.5 rounded-2xl bg-[var(--surface-alt)] px-0.5 py-1 font-extrabold"
+      >
+        <Palette size={19} className="shrink-0" />
+        <span className="whitespace-nowrap text-center text-[8px] leading-[1.1] tracking-[-0.02em]">
+          {t("settings")}
+        </span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -226,9 +316,32 @@ export function SettingsButton({ compact = false }: { compact?: boolean }) {
  * this single button — tapping it opens the language picker with all
  * 40 European languages and nothing else.
  */
-export function LanguageButton({ compact = false }: { compact?: boolean }) {
+export function LanguageButton({
+  compact = false,
+  labelled = false,
+}: {
+  compact?: boolean;
+  labelled?: boolean;
+}) {
   const { t, lang, setLangOpen } = useSettings();
   const current = LANGUAGES.find((l) => l.code === lang);
+  if (labelled) {
+    // "Jazyk / Language" written in full under the globe, on two
+    // lines when the column is narrow — never cut with "…".
+    return (
+      <button
+        type="button"
+        onClick={() => setLangOpen(true)}
+        aria-label={t("language")}
+        className="header-neon-gold lux-icon-btn flex min-h-[50px] w-full flex-col items-center justify-center gap-0.5 rounded-2xl bg-[var(--surface-alt)] px-0.5 py-1 font-extrabold"
+      >
+        <Globe size={19} className="shrink-0" />
+        <span className="whitespace-nowrap text-center text-[8px] leading-[1.1] tracking-[-0.02em]">
+          {t("languageShort")}
+        </span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -248,7 +361,28 @@ export function LanguageButton({ compact = false }: { compact?: boolean }) {
 
 /** Background picker only — languages moved to their own button/panel. */
 export function SettingsPanel() {
-  const { open, setOpen, t, lang, themeId, setThemeId } = useSettings();
+  const {
+    open,
+    setOpen,
+    t,
+    tu,
+    lang,
+    themeId,
+    setThemeId,
+    customBgUrl,
+    setCustomBgPhoto,
+    removeCustomBgPhoto,
+  } = useSettings();
+  const [bgError, setBgError] = useState("");
+  const bgFileRef = useRef<HTMLInputElement>(null);
+  const onBgFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBgError("");
+    const ok = await setCustomBgPhoto(file);
+    if (!ok) setBgError(tu("customBgError"));
+  };
   if (!open) return null;
 
   return (
@@ -316,6 +450,69 @@ export function SettingsPanel() {
               );
             })}
           </div>
+
+          {/* Own photo from the gallery as the app background. */}
+          <h3 className="mt-6 flex items-center gap-2 font-extrabold text-[var(--text)]">
+            <ImagePlus size={17} /> {tu("customBgTitle")}
+          </h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">{tu("customBgText")}</p>
+          {customBgUrl && (
+            <button
+              type="button"
+              onClick={() => setThemeId(CUSTOM_BG_THEME_ID)}
+              aria-label={tu("customBgTitle")}
+              aria-pressed={themeId === CUSTOM_BG_THEME_ID}
+              className={`relative mt-3 block h-28 w-full overflow-hidden rounded-2xl border-2 ${
+                themeId === CUSTOM_BG_THEME_ID
+                  ? "border-[var(--accent)]"
+                  : "border-transparent"
+              }`}
+            >
+              <img
+                src={customBgUrl}
+                alt={tu("customBgTitle")}
+                className="h-full w-full object-cover"
+              />
+              {themeId === CUSTOM_BG_THEME_ID && (
+                <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white text-black shadow">
+                  <Check size={14} strokeWidth={3} />
+                </span>
+              )}
+            </button>
+          )}
+          <input
+            ref={bgFileRef}
+            type="file"
+            accept="image/*"
+            aria-label={tu("customBgPick")}
+            className="hidden"
+            onChange={(e) => void onBgFile(e)}
+          />
+          <button
+            type="button"
+            onClick={() => bgFileRef.current?.click()}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full py-2.5 font-extrabold text-white"
+            style={{
+              background:
+                "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+            }}
+          >
+            <ImagePlus size={18} /> {tu("customBgPick")}
+          </button>
+          {customBgUrl && (
+            <button
+              type="button"
+              onClick={() => void removeCustomBgPhoto()}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border)] py-2.5 font-bold text-red-500"
+            >
+              <Trash size={17} /> {tu("customBgRemove")}
+            </button>
+          )}
+          {bgError && (
+            <p className="mt-2 rounded-2xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
+              {bgError}
+            </p>
+          )}
 
           <RingtoneSection />
 

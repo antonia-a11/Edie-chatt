@@ -1,45 +1,37 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+ArrowDownLeft,
+ArrowLeftRight,
 BadgePercent,
-Building2,
-Check,
-Coins,
-CreditCard,
+Building2, Check, Coins,
 Gift,
 History,
 Landmark,
-Smartphone,
+Receipt,
+Send,
 TrendingUp,
-Wallet,
-X,
+X
 } from "lucide-react";
 import { api } from "../api";
 import {
-PAYMENT_METHODS,
+SEND_GIFT_STYLE,
 banknoteDims,
 banknoteImage,
 formatClock,
 formatEur,
 formatFullDate,
 type GiftDef,
-type PackDef,
-type PaymentMethodId,
 } from "../lib";
 import {
-  giftNameFor,
-  localeOf,
-  packLabelFor,
-  paymentMethodHint,
-  paymentMethodLabel,
+giftNameFor,
+localeOf,
 } from "../i18n-ui";
 import { useSettings } from "../settings";
 import { Avatar } from "./ChatList";
-import { PayoutSection } from "./Payouts";
-import { AgeBadge } from "./Terms";
 import { GiftEffect } from "./GiftEffect";
-import { BuyCoinsSheet } from "./BuyCoins";
 import { AdBanner } from "./Ads";
+import { AtmBuyButton, AtmTile, openAtmMachine } from "./Atm";
 
 export type ShopFees = {
   buyerFeeCoins: number;
@@ -52,12 +44,14 @@ export type ShopFees = {
 };
 
 /**
- * The three actions every gift in the gallery offers, as one button
- * row: Vybrať (select — opens the gift sheet with the price
- * breakdown), Kúpiť (buy — opens the sheet at its payment step) and
- * Odoslať (send — opens the sheet at the send step when the wallet
- * covers the gift, otherwise at the payment step, because a gift is
- * always paid before it is sent).
+ * The actions every gift offers, as one button row: Vybrať (select —
+ * opens the gift sheet with the price breakdown), Kúpiť (buy — opens
+ * the sheet), Poslať (send — sends at once when the ATM balance
+ * covers the gift, otherwise opens the sheet where the big Poslať
+ * button waits under the Bankomat coin purchase) and Bankomat, right
+ * next to every gift: everything in Ediechatt is paid through the
+ * ATM, so the coins for the gift are bought in the machine first and
+ * only then spent on it.
  */
 export function GiftActionRow({
   gift,
@@ -77,26 +71,29 @@ export function GiftActionRow({
   // The small variant sits inside the compact 5-per-row tiles: its
   // buttons are deliberately shorter than the global 2rem tap-target
   // default (min-h wins over the base layer) so a tile stays short.
-  // Vybrať and Kúpiť share the first row and Odoslať spans the row
-  // under them, so the whole action row is about half as tall as the
-  // three stacked buttons it replaces.
+  // Kúpiť and Poslať share the first row, Bankomat sits in the row
+  // under them, so the whole action row is about half as tall as
+  // stacked buttons. Poslať must stay readable at tile size — it is
+  // the button people look for after buying.
   const cls = small
-    ? "min-h-[15px] w-full truncate rounded-full px-0 py-0 text-[8px] font-extrabold leading-none"
+    ? "min-h-[18px] w-full whitespace-nowrap rounded-full px-0 py-0 text-[8px] font-black leading-none tracking-[-0.02em]"
     : "rounded-full py-2.5 text-sm font-extrabold";
   return (
     <div
       className={
-        small ? "grid w-full grid-cols-2 gap-px" : "grid grid-cols-3 gap-2"
+        small ? "grid w-full grid-cols-2 gap-px" : "grid grid-cols-4 gap-2"
       }
     >
-      <button
-        type="button"
-        onClick={onSelect}
-        aria-label={`${tu("selectGiftBtn")}: ${gName}`}
-        className={`${cls} bg-white/70 text-[var(--text)] dark:bg-black/25`}
-      >
-        {tu("selectGiftBtn")}
-      </button>
+      {!small && (
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-label={`${tu("selectGiftBtn")}: ${gName}`}
+          className={`${cls} bg-white/70 text-[var(--text)] dark:bg-black/25`}
+        >
+          {tu("selectGiftBtn")}
+        </button>
+      )}
       <button
         type="button"
         onClick={onBuy}
@@ -112,178 +109,79 @@ export function GiftActionRow({
         type="button"
         onClick={onSend}
         aria-label={tu("sendGiftAria", { name: gName, coins: gift.coins })}
-        className={`${cls} ${small ? "col-span-2" : ""} text-white`}
-        style={{ background: "var(--gift)" }}
+        className={`${cls} text-white`}
+        style={SEND_GIFT_STYLE}
       >
         {tu("sendGiftWord")}
       </button>
+      {small ? (
+        <AtmBuyButton small ariaLabel={tu("atmNextToGiftAria", { name: gName })} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => openAtmMachine("buy")}
+          aria-label={tu("atmNextToGiftAria", { name: gName })}
+          className={`${cls} flex items-center justify-center gap-1.5 text-[#ffd23f]`}
+          style={{ background: "#0f2a52" }}
+        >
+          <Landmark size={16} />
+          {tu("atmHomeBtn")}
+        </button>
+      )}
     </div>
   );
 }
 
-const METHOD_ICONS: Record<PaymentMethodId, typeof CreditCard> = {
-  card: CreditCard,
-  transfer: Landmark,
-  paypal: Wallet,
-  apple_pay: Smartphone,
-  google_pay: Smartphone,
-};
-
 /**
- * Every payment method, ALWAYS visible at a gift's buy step — payment
- * card, bank transfer, PayPal, Apple Pay and Google Pay — with the
- * coin packs under it. Picking a method and then a pack opens the
- * payment sheet with that method preselected; the bought coins top
- * the wallet up. Shared by the gallery's gift sheet and the chat /
- * room / hotel gift catalogs, so buying works the same way at
- * every gift.
- */
-export function PayMethodsAndPacks({
-  token,
-  packs,
-  onBought,
-}: {
-  token: string;
-  packs: PackDef[];
-  onBought: (pack: PackDef) => void;
-}) {
-  const { tu, lang } = useSettings();
-  const [payMethod, setPayMethod] = useState<PaymentMethodId>("card");
-  const [buyingPack, setBuyingPack] = useState<PackDef | null>(null);
-  return (
-    <>
-      <p className="mt-4 font-extrabold text-[var(--text)]">
-        {tu("payWithMethodHeading")}
-      </p>
-      <div
-        className="mt-2 flex flex-col gap-2"
-        role="radiogroup"
-        aria-label={tu("paymentMethodAria")}
-      >
-        {PAYMENT_METHODS.map((pm) => {
-          const MIcon = METHOD_ICONS[pm.id];
-          const active = payMethod === pm.id;
-          return (
-            <button
-              key={pm.id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => setPayMethod(pm.id)}
-              className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left ${
-                active
-                  ? "border-[var(--accent)] bg-[var(--surface-alt)]"
-                  : "border-[var(--border)]"
-              }`}
-            >
-              <MIcon size={22} className="shrink-0 text-[var(--accent)]" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-extrabold text-[var(--text)]">
-                  {paymentMethodLabel(lang, pm.id)}
-                </span>
-                <span className="block text-xs font-semibold text-[var(--dim)]">
-                  {paymentMethodHint(lang, pm.id)}
-                </span>
-              </span>
-              <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
-                  active
-                    ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                    : "border-[var(--border)] text-transparent"
-                }`}
-              >
-                <Check size={14} />
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        {packs.map((p) => (
-          <div
-            key={p.id}
-            className="rounded-3xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-center"
-          >
-            <Coins className="mx-auto text-amber-500" size={26} />
-            <p className="mt-1 text-xl font-black text-[var(--text)]">
-              {p.coins.toLocaleString(localeOf(lang))}
-            </p>
-            <p className="text-xs font-bold text-[var(--dim)]">
-              {tu("coinsPerPack", {
-                label: packLabelFor(lang, p.id, p.label),
-              })}
-            </p>
-            <button
-              type="button"
-              onClick={() => setBuyingPack(p)}
-              aria-label={tu("buyPackAria", {
-                coins: p.coins,
-                price: formatEur(p.eurCents),
-              })}
-              className="mt-2 w-full rounded-full py-2 font-extrabold text-white"
-              style={{
-                background:
-                  "linear-gradient(135deg,var(--accent),var(--accent-deep))",
-              }}
-            >
-              {formatEur(p.eurCents)}
-            </button>
-          </div>
-        ))}
-      </div>
-      {buyingPack && (
-        <BuyCoinsSheet
-          token={token}
-          pack={buyingPack}
-          initialMethod={payMethod}
-          onClose={() => setBuyingPack(null)}
-          onBought={(pack) => {
-            setBuyingPack(null);
-            onBought(pack);
-          }}
-        />
-      )}
-    </>
-  );
-}
-
-/**
- * The two-step purchase flow every gift uses, everywhere (gallery,
- * chat, rooms, hotel): step 1 is the payment — pay from the wallet
- * when it covers the gift, and ALWAYS every payment method (card,
- * bank transfer, PayPal, Apple Pay, Google Pay) with the coin packs,
- * whether the wallet covers the gift or not. Step 2 — the send —
- * unlocks only once the gift is paid. The gallery passes its own
- * step-2 content (the recipient list) as children; everywhere else
- * the default "Odoslať darček" button calls onSend.
+ * The gift sheet body every gift uses, everywhere (gallery, chat,
+ * rooms, hotel). One clear flow with the big Poslať button ALWAYS
+ * visible — buying used to hide the send behind a separate payment
+ * step, so people could buy but could not find how to send. Now:
+ * price breakdown, ATM balance, the recipient picker (gallery passes
+ * it as children), then the big "Poslať darček" button — sticky at
+ * the sheet's bottom edge, so it is visible without scrolling. Tapping it
+ * pays from the ATM balance and sends in one go (the server debits
+ * the price, credits the recipient minus the founder's 3.50 EUR and
+ * records the share). Poslať NEVER switches to the ATM — tapping it
+ * either sends the gift or, when the balance does not cover it,
+ * shows right there how many coins are missing; buying coins is
+ * the separate Bankomat button's job, tapped only when the person
+ * chooses it. After buying and closing the ATM the balance
+ * refreshes and Poslať sends right away. The button is never
+ * greyed out — a dead button reads as "sending is broken".
  */
 export function GiftPayStep({
-  token,
   gift,
   fees,
   balance,
-  packs,
-  initialPaid = false,
   onSend,
   sendPending = false,
+  sendDisabled = false,
+  onSendBlocked,
+  sendLabel,
   sendAria,
   children,
 }: {
-  token: string;
   gift: GiftDef;
   fees?: ShopFees;
   balance?: number;
-  packs: PackDef[];
-  initialPaid?: boolean;
   onSend?: () => void;
   sendPending?: boolean;
+  // Extra block on sending (the gallery: no recipient picked yet).
+  // The button stays tappable and reports the block through
+  // onSendBlocked, so a tap always answers — a grey dead button is
+  // what made people say "the gift cannot be sent anywhere".
+  sendDisabled?: boolean;
+  onSendBlocked?: () => void;
+  // Button text override (the gallery names the recipient).
+  sendLabel?: string;
   sendAria?: string;
   children?: ReactNode;
 }) {
   const { tu, lang } = useSettings();
-  const [paidFromWallet, setPaidFromWallet] = useState(false);
-  const [boughtForGift, setBoughtForGift] = useState(false);
-  const [boughtPack, setBoughtPack] = useState<PackDef | null>(null);
+  // Set when Poslať is tapped without enough coins: the answer
+  // appears right under the button instead of switching screens.
+  const [missingTapped, setMissingTapped] = useState(false);
   // Every gift costs its price alone — nothing is added on top (the
   // founder's flat 3.50 EUR share comes out of the price, it is not
   // charged extra; totalFeeCoins is 0).
@@ -291,86 +189,101 @@ export function GiftPayStep({
     gift.eurCents != null || gift.ownerShareEurCents != null || !fees
       ? gift.coins
       : gift.coins + fees.totalFeeCoins;
-  const paid =
-    initialPaid ||
-    paidFromWallet ||
-    (boughtForGift && balance != null && balance >= total);
+  const affordable = balance != null && balance >= total;
   return (
     <>
       {fees && <FeeBreakdown gift={gift} fees={fees} />}
       <p className="mt-2 text-sm font-semibold text-[var(--dim)]">
         {tu("inWalletYouHave", { balance: balance ?? "…" })}
       </p>
-      {boughtPack && (
-        <p className="mt-3 flex items-center gap-1.5 rounded-2xl bg-green-50 px-3 py-2 text-sm font-bold text-green-700 dark:bg-green-950 dark:text-green-300">
-          <Check size={16} /> {tu("creditedToast", { coins: boughtPack.coins })}
+      {/* Not enough coins: the system warns FIRST, right under the
+          balance and above the recipient list, so the warning is
+          seen without scrolling. The Bankomat button stands with
+          it — the person chooses it themselves, buys coins and
+          then taps Poslať. */}
+      {balance != null && !affordable && (
+        <>
+          <p
+            role="alert"
+            className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200"
+          >
+            {tu("needMoreCoins", {
+              missing: (total - balance).toLocaleString(localeOf(lang)),
+            })}
+          </p>
+          <div className="mt-2.5">
+            <AtmBuyButton
+              ariaLabel={tu("atmNextToGiftAria", {
+                name: giftNameFor(lang, gift.id, gift.name),
+              })}
+            />
+          </div>
+        </>
+      )}
+      {children}
+      {!children && (
+        <p className="mt-2 text-sm font-semibold text-[var(--dim)]">
+          {tu("giftPaidNoteGeneric")}
         </p>
       )}
-      {!paid ? (
-        <>
-          <p className="mt-4 font-extrabold text-[var(--text)]">
-            {tu("callGiftStep1")}
-          </p>
-          {balance != null && balance >= total ? (
-            <button
-              type="button"
-              onClick={() => setPaidFromWallet(true)}
-              aria-label={tu("payFromWallet", {
-                total: total.toLocaleString(localeOf(lang)),
-              })}
-              className="mt-3 w-full rounded-full py-3 text-lg font-black text-white"
-              style={{
-                background:
-                  "linear-gradient(135deg,var(--accent),var(--accent-deep))",
-              }}
+      {/* Poslať darček — smaller than before, in the Menu button's
+          neon red with a neon-gold frame, and ALWAYS tappable:
+          with enough coins it sends at once. It NEVER switches to
+          the ATM: when coins are missing the tap only shows, right
+          under the button, how many coins are missing — the
+          Bankomat button above is there for buying them when the
+          person chooses it. With no recipient picked it says so
+          instead of sitting grey. */}
+      {/* Poslať and, after a tap without enough coins, the warning
+          stick together at the sheet's bottom edge, so the answer
+          to the tap is always on screen — never hidden below the
+          recipient list and never a switch to the ATM. */}
+      <div className="sticky bottom-2 z-10 mt-4 flex flex-col items-center gap-2">
+        {missingTapped && balance != null && !affordable && (
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] p-2 shadow-xl ring-1 ring-red-300 dark:ring-red-800">
+            <p
+              role="alert"
+              className="rounded-2xl bg-red-50 px-3.5 py-2.5 text-center text-sm font-bold text-red-700 dark:bg-red-950 dark:text-red-200"
             >
-              {tu("payFromWallet", {
-                total: total.toLocaleString(localeOf(lang)),
-              })}
-            </button>
-          ) : (
-            <p className="mt-1 text-sm font-semibold text-[var(--dim)]">
               {tu("needMoreCoins", {
-                missing: (total - (balance ?? 0)).toLocaleString(
-                  localeOf(lang),
-                ),
+                missing: (total - balance).toLocaleString(localeOf(lang)),
               })}
             </p>
-          )}
-          <PayMethodsAndPacks
-            token={token}
-            packs={packs}
-            onBought={(pack) => {
-              setBoughtPack(pack);
-              setBoughtForGift(true);
-            }}
-          />
-        </>
-      ) : (
-        <>
-          <p className="mt-4 font-extrabold text-[var(--text)]">
-            {tu("callGiftStep2")}
-          </p>
-          {children ?? (
-            <>
-              <p className="mt-1 text-sm font-semibold text-[var(--dim)]">
-                {tu("giftPaidNoteGeneric")}
-              </p>
-              <button
-                type="button"
-                disabled={sendPending}
-                onClick={onSend}
-                aria-label={sendAria}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-full py-3 text-lg font-black text-white disabled:opacity-60"
-                style={{ background: "var(--gift)" }}
-              >
-                <Gift size={20} />
-                {sendPending ? tu("sending") : tu("sendGiftNowBtn")}
-              </button>
-            </>
-          )}
-        </>
-      )}
+            {/* The person chooses the ATM themselves — Poslať never
+                switches them there. After buying coins and closing
+                the machine this sheet is still here and Poslať sends. */}
+            <div className="mt-2">
+              <AtmBuyButton
+                ariaLabel={tu("atmNextToGiftAria", {
+                  name: giftNameFor(lang, gift.id, gift.name),
+                })}
+              />
+            </div>
+          </div>
+        )}
+        <button
+          type="button"
+          disabled={sendPending}
+          onClick={() => {
+            if (sendDisabled) {
+              onSendBlocked?.();
+              return;
+            }
+            if (balance != null && !affordable) {
+              setMissingTapped(true);
+              return;
+            }
+            setMissingTapped(false);
+            onSend?.();
+          }}
+          aria-label={sendAria ?? sendLabel ?? tu("sendGiftNowBtn")}
+          className="flex w-fit items-center justify-center gap-2 rounded-full px-7 py-2.5 text-base font-black text-white disabled:opacity-60"
+          style={SEND_GIFT_STYLE}
+        >
+          <Send size={18} />
+          {sendPending ? tu("sending") : (sendLabel ?? tu("sendGiftNowBtn"))}
+        </button>
+      </div>
     </>
   );
 }
@@ -442,20 +355,20 @@ export function FeeBreakdown({ gift, fees }: { gift: GiftDef; fees: ShopFees }) 
 export function GiftsView({
   token,
   onSendToChat,
+  onOpenAtm,
 }: {
   token: string;
   onSendToChat: (contactId: number) => void;
+  onOpenAtm: () => void;
 }) {
   const { tu, lang } = useSettings();
   const queryClient = useQueryClient();
-  const [buyingPack, setBuyingPack] = useState<PackDef | null>(null);
-  const [boughtPack, setBoughtPack] = useState<PackDef | null>(null);
   const [chosenGift, setChosenGift] = useState<GiftDef | null>(null);
   const [giftError, setGiftError] = useState("");
-  // The chosen gift's purchase step (same two-step flow as in a call):
-  // the recipient list — the send step — unlocks only once the gift
-  // is paid, from the wallet or by buying a coin pack.
-  const [giftPaidFromWallet, setGiftPaidFromWallet] = useState(false);
+  // Who the chosen gift goes to. The first contact is pre-picked when
+  // the sheet opens (the big Poslať button names them, so there is no
+  // doubt who receives it) and tapping another name switches.
+  const [recipientId, setRecipientId] = useState<number | null>(null);
   const [fx, setFx] = useState<{ gift: GiftDef; contactId: number } | null>(
     null,
   );
@@ -494,7 +407,7 @@ export function GiftsView({
       queryClient.invalidateQueries({ queryKey: ["messages"] });
       queryClient.invalidateQueries({ queryKey: ["owner-revenue"] });
       setChosenGift(null);
-      setGiftPaidFromWallet(false);
+      setRecipientId(null);
       // Play the gift celebration first, then jump into the chat.
       setFx({ gift: args.gift, contactId: args.contactId });
     },
@@ -504,130 +417,46 @@ export function GiftsView({
   const balance = shop.data?.balanceCoins;
   const fees = shop.data?.fees;
   const banknotes = (shop.data?.gifts ?? []).filter((g) => g.eurCents != null);
-  const openBuy = (pack: PackDef) => {
-    setBuyingPack(pack);
-  };
+  const recipient =
+    (contacts.data?.contacts ?? []).find((c) => c.id === recipientId) ?? null;
 
-  // The full price of a gift in coins: the buyer pays the gift's
-  // price alone — a banknote's face value — with nothing added on
-  // top (the founder's flat 3.50 EUR share comes out of the price;
-  // totalFeeCoins is 0).
-  const giftTotal = (g: GiftDef): number =>
-    g.eurCents != null || g.ownerShareEurCents != null || !fees
-      ? g.coins
-      : g.coins + fees.totalFeeCoins;
-
-  const pickGift = (g: GiftDef, mode: "select" | "buy" | "send" = "select") => {
+  // Kúpiť, Poslať and tapping the tile all open the same sheet, where
+  // the big Poslať button is always visible; the first contact is
+  // pre-picked as the recipient so Poslať works right away.
+  const pickGift = (g: GiftDef) => {
     setGiftError("");
-    // "Odoslať" jumps straight to the send step when the wallet
-    // already covers the gift; otherwise the payment step comes first.
-    setGiftPaidFromWallet(
-      mode === "send" && balance != null && balance >= giftTotal(g),
-    );
+    setRecipientId(contacts.data?.contacts[0]?.id ?? null);
     setChosenGift(g);
   };
 
   const closeChosenGift = () => {
     setChosenGift(null);
-    setGiftPaidFromWallet(false);
+    setRecipientId(null);
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-4">
-      {/* Wallet */}
-      <section
-        className="rounded-[28px] p-5 text-white shadow-lg"
-        style={{
-          background: "linear-gradient(135deg,#5B2BE0,#8B3DFF 45%,#F43F8E)",
-        }}
-        aria-label={tu("walletAria")}
-      >
-        <p className="flex items-center gap-1.5 text-sm font-bold text-white/85">
-          <Coins size={16} /> {tu("yourWallet")}
-        </p>
-        <p className="mt-1 text-4xl font-black">
-          {balance ?? "…"}{" "}
-          <span className="text-xl font-extrabold text-white/85">{tu("coinsWord")}</span>
-        </p>
-        <p className="mt-1 text-sm text-white/80">{tu("walletText")}</p>
-        <p className="mt-2 flex items-center gap-2 text-sm font-bold text-white">
-          <AgeBadge />
-          {tu("wallet18Note")}
-        </p>
-      </section>
-
-      {/* Ad space — banner in the gifts tab, next to the wallet */}
-      <div className="mt-4">
-        <AdBanner />
-      </div>
-
-      {/* Coin packs */}
-      <h2 className="mt-6 text-xl font-black text-[var(--text)]">
-        {tu("buyCoinsTitle")}
-      </h2>
-      <p className="text-sm text-[var(--dim)]">{tu("buyCoinsText")}</p>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        {(shop.data?.packs ?? []).map((p) => (
-          <div
-            key={p.id}
-            className="glass rounded-3xl p-4 text-center shadow-sm"
-          >
-            <Coins className="mx-auto text-amber-500" size={30} />
-            <p className="mt-1 text-2xl font-black text-[var(--text)]">
-              {p.coins}
-            </p>
-            <p className="text-xs font-bold text-[var(--dim)]">
-              {tu("coinsPerPack", {
-                label: packLabelFor(lang, p.id, p.label),
-              })}
-            </p>
-            <button
-              type="button"
-              onClick={() => openBuy(p)}
-              aria-label={tu("buyPackAria", {
-                coins: p.coins,
-                price: formatEur(p.eurCents),
-              })}
-              className="mt-3 w-full rounded-full py-2 font-extrabold text-white"
-              style={{
-                background:
-                  "linear-gradient(135deg,var(--accent),var(--accent-deep))",
-              }}
-            >
-              {formatEur(p.eurCents)}
-            </button>
-          </div>
-        ))}
-      </div>
-      {shop.isPending && (
-        <p className="py-6 text-center text-[var(--dim)]">{tu("loadingShop")}</p>
-      )}
-      {shop.error && (
-        <p className="py-6 text-center font-semibold text-red-500">
-          {tu("shopLoadError")}
-        </p>
-      )}
-
-      {/* Banknotes — the main gifts */}
-      <h2 className="mt-7 text-xl font-black text-[var(--text)]">
+    <div className="mx-auto w-full max-w-2xl px-3 pb-2 pt-2">
+      {/* The gift panel opens first, filling the screen: the
+          banknotes are the main gifts, seen at once on tapping
+          Darčeky. The ATM tile and ad space follow below. */}
+      <h2 className="text-[22px] font-black leading-tight text-[var(--text)]">
         {tu("banknotesTitle")}
       </h2>
       <span
-        className="mt-1.5 block h-1 w-12 rounded-full"
+        className="mt-1 block h-1 w-12 rounded-full"
         style={{
           background: "linear-gradient(90deg,#ffd23f,var(--gift))",
         }}
       />
-      <p className="text-sm text-[var(--dim)]">{tu("banknotesText")}</p>
-      {/* Banknotes in a TikTok-style window: compact tiles, five in
+            {/* Banknotes in a TikTok-style window: compact tiles, five in
           a row, each with the
           note's picture, its price in euros and its coin count. The
           picture keeps its width/height attributes, so its box is
           reserved before it loads and the grid never jumps. Tapping a
-          tile (or Kúpiť / Odoslať under it) opens the same gift sheet
+          tile (or Kúpiť / Poslať under it) opens the same gift sheet
           as before, with the big 3D banknote presentation. */}
-      <div className="glass mt-3 rounded-[26px] p-2 shadow-sm ring-1 ring-black/5">
-        <div className="grid grid-cols-5 gap-2">
+      <div className="glass lux-tile mt-2 rounded-[26px] p-1.5 ring-1 ring-black/5">
+        <div className="grid grid-cols-5 gap-1.5">
           {banknotes.map((g, i) => {
             const img = banknoteImage(g.id);
             const gName = giftNameFor(lang, g.id, g.name);
@@ -644,7 +473,7 @@ export function GiftsView({
               >
                 <button
                   type="button"
-                  onClick={() => pickGift(g, "select")}
+                  onClick={() => pickGift(g)}
                   aria-label={tu("banknoteCardAria", {
                     name: gName,
                     value: g.eurCents != null ? formatEur(g.eurCents) : "",
@@ -666,7 +495,7 @@ export function GiftsView({
                       />
                     )}
                   </span>
-                  <span className="mt-px block truncate text-[9px] font-extrabold leading-tight text-[var(--text)]">
+                  <span className="mt-px block break-words text-[8px] font-extrabold leading-[1.1] text-[var(--text)]">
                     {gName}
                   </span>
                   <span
@@ -691,9 +520,9 @@ export function GiftsView({
                   <GiftActionRow
                     gift={g}
                     small
-                    onSelect={() => pickGift(g, "select")}
-                    onBuy={() => pickGift(g, "buy")}
-                    onSend={() => pickGift(g, "send")}
+                    onSelect={() => pickGift(g)}
+                    onBuy={() => pickGift(g)}
+                    onSend={() => pickGift(g)}
                   />
                 </div>
               </div>
@@ -702,11 +531,22 @@ export function GiftsView({
         </div>
       </div>
 
-      {/* Cash out */}
-      <PayoutSection token={token} />
+      {/* Virtuálny bankomat — replaces the wallet: coin purchases,
+          withdrawals and every other payment happen in the ATM,
+          which opens full-screen on tap. */}
+      <p className="mt-3 text-[13px] leading-snug text-[var(--dim)]">{tu("banknotesText")}</p>
 
-      {/* Wallet history */}
-      <h2 className="mt-6 flex items-center gap-2 text-xl font-black text-[var(--text)]">
+      <div className="mt-3">
+        <AtmTile onOpen={onOpenAtm} />
+      </div>
+
+      {/* Ad space — banner in the gifts tab, next to the ATM */}
+      <div className="mt-2.5">
+        <AdBanner />
+      </div>
+
+      {/* ATM history: purchases, gifts sent and received, payouts */}
+      <h2 className="mt-4 flex items-center gap-2 text-lg font-black text-[var(--text)]">
         <History size={20} /> {tu("walletHistory")}
       </h2>
       {transactions.data && transactions.data.transactions.length === 0 && (
@@ -730,7 +570,13 @@ export function GiftsView({
                       ? "rgba(25,113,194,0.14)"
                       : t.kind === "hotel"
                         ? "rgba(232,161,0,0.16)"
-                        : "rgba(244,63,142,0.14)",
+                        : t.kind === "transfer_received"
+                          ? "rgba(43,138,62,0.14)"
+                          : t.kind === "transfer"
+                            ? "rgba(25,113,194,0.14)"
+                            : t.kind === "receipt_fee"
+                              ? "rgba(245,166,35,0.16)"
+                              : "rgba(244,63,142,0.14)",
                 color:
                   t.kind === "topup"
                     ? "#2B8A3E"
@@ -738,7 +584,13 @@ export function GiftsView({
                       ? "#1971C2"
                       : t.kind === "hotel"
                         ? "#B8860B"
-                        : "var(--gift)",
+                        : t.kind === "transfer_received"
+                          ? "#2B8A3E"
+                          : t.kind === "transfer"
+                            ? "#1971C2"
+                            : t.kind === "receipt_fee"
+                              ? "#B8860B"
+                              : "var(--gift)",
               }}
             >
               {t.kind === "topup" ? (
@@ -747,6 +599,12 @@ export function GiftsView({
                 <Landmark size={19} />
               ) : t.kind === "hotel" ? (
                 <Building2 size={19} />
+              ) : t.kind === "transfer" ? (
+                <ArrowLeftRight size={19} />
+              ) : t.kind === "transfer_received" ? (
+                <ArrowDownLeft size={19} />
+              ) : t.kind === "receipt_fee" ? (
+                <Receipt size={19} />
               ) : (
                 <Gift size={19} />
               )}
@@ -829,11 +687,21 @@ export function GiftsView({
               </span>
               <span className="block text-xs font-semibold text-[var(--dim)]">
                 {formatFullDate(e.createdAt)} · {formatClock(e.createdAt)} ·
-                {e.giftId.startsWith("obchod-")
+                {e.giftId.startsWith("balicek-")
+                  ? tu("revenuePackageShare", {
+                      total: formatEur(e.totalEurCents),
+                    })
+                  : e.giftId.startsWith("obchod-")
                   ? tu("revenueShopShare", {
                       total: formatEur(e.totalEurCents),
                     })
-                  : e.recipientFeeEurCents > 0
+                  : e.giftId.startsWith("vyplata-")
+                    ? tu("revenuePayoutFees", {
+                        transfer: formatEur(e.buyerFeeEurCents),
+                        sms: formatEur(e.recipientFeeEurCents),
+                        total: formatEur(e.totalEurCents),
+                      })
+                    : e.recipientFeeEurCents > 0
                     ? tu("revenueBuyerRecipient", {
                         buyer: formatEur(e.buyerFeeEurCents),
                         recipient: formatEur(e.recipientFeeEurCents),
@@ -854,37 +722,6 @@ export function GiftsView({
         ))}
       </ul>
         </>
-      )}
-
-      {/* Payment sheet — shared with the in-call gift panel */}
-      {buyingPack && (
-        <BuyCoinsSheet
-          token={token}
-          pack={buyingPack}
-          onClose={() => setBuyingPack(null)}
-          onBought={(pack) => {
-            setBuyingPack(null);
-            setBoughtPack(pack);
-          }}
-        />
-      )}
-
-      {/* Purchase done toast */}
-      {boughtPack && (
-        <div className="fixed inset-x-0 bottom-24 z-40 flex justify-center px-4">
-          <div className="flex items-center gap-2 rounded-full bg-green-600 px-4 py-2.5 font-bold text-white shadow-lg">
-            <Check size={18} />
-            {tu("creditedToast", { coins: boughtPack.coins })}
-            <button
-              type="button"
-              aria-label={tu("closeToastAria")}
-              onClick={() => setBoughtPack(null)}
-              className="ml-1 flex h-7 w-7 items-center justify-center rounded-full bg-white/20"
-            >
-              <X size={15} />
-            </button>
-          </div>
-        </div>
       )}
 
       {/* Choose recipient + price breakdown */}
@@ -924,7 +761,7 @@ export function GiftsView({
                   })}
                   width={banknoteDims(chosenGift.id)?.w}
                   height={banknoteDims(chosenGift.id)?.h}
-                  className="banknote-3d mx-auto h-auto w-full max-w-sm"
+                  className="banknote-3d mx-auto h-auto w-full max-w-[210px]"
                   draggable={false}
                 />
               </div>
@@ -936,45 +773,93 @@ export function GiftsView({
             )}
             <div className="mt-3">
               <GiftPayStep
-                key={`${chosenGift.id}-${giftPaidFromWallet ? "send" : "pay"}`}
-                token={token}
                 gift={chosenGift}
                 fees={fees}
                 balance={balance}
-                packs={shop.data?.packs ?? []}
-                initialPaid={giftPaidFromWallet}
+                onSend={() => {
+                  if (recipient) {
+                    sendGift.mutate({
+                      contactId: recipient.id,
+                      gift: chosenGift,
+                    });
+                  }
+                }}
+                sendPending={sendGift.isPending}
+                sendDisabled={recipient == null}
+                onSendBlocked={() =>
+                  setGiftError(
+                    contacts.data && contacts.data.contacts.length === 0
+                      ? tu("noContactsGifts")
+                      : tu("pickRecipientFirst"),
+                  )
+                }
+                sendLabel={
+                  recipient
+                    ? tu("sendGiftToNameBtn", { name: recipient.name })
+                    : tu("sendGiftNowBtn")
+                }
+                sendAria={
+                  recipient
+                    ? tu("sendGiftToAria", {
+                        gift: giftNameFor(lang, chosenGift.id, chosenGift.name),
+                        name: recipient.name,
+                      })
+                    : tu("sendGiftNowBtn")
+                }
               >
-                <p className="mt-1 text-sm font-semibold text-[var(--dim)]">
+                <p className="mt-3 text-sm font-semibold text-[var(--dim)]">
                   {tu("giftPaidNoteGallery")}
                 </p>
-                <ul className="mt-3">
-                  {(contacts.data?.contacts ?? []).map((c) => (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        disabled={sendGift.isPending}
-                        onClick={() =>
-                          sendGift.mutate({ contactId: c.id, gift: chosenGift })
-                        }
-                        aria-label={tu("sendGiftToAria", {
-                          gift: giftNameFor(lang, chosenGift.id, chosenGift.name),
-                          name: c.name,
-                        })}
-                        className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left disabled:opacity-60"
-                      >
-                        <Avatar name={c.name} color={c.color} size={44} photoUrl={c.photoUrl} />
-                        <span className="font-bold text-[var(--text)]">
-                          {c.name}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
+                <ul className="mt-2">
+                  {(contacts.data?.contacts ?? []).map((c) => {
+                    const picked = c.id === recipientId;
+                    return (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          disabled={sendGift.isPending}
+                          onClick={() => setRecipientId(c.id)}
+                          aria-pressed={picked}
+                          aria-label={tu("sendGiftToAria", {
+                            gift: giftNameFor(lang, chosenGift.id, chosenGift.name),
+                            name: c.name,
+                          })}
+                          className={`flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left disabled:opacity-60 ${
+                            picked
+                              ? "bg-[var(--surface-alt)] ring-2 ring-[var(--gift)]"
+                              : ""
+                          }`}
+                        >
+                          <Avatar name={c.name} color={c.color} size={44} photoUrl={c.photoUrl} />
+                          <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">
+                            {c.name}
+                          </span>
+                          {picked && (
+                            <span
+                              className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black text-white"
+                              style={{ background: "var(--gift)" }}
+                            >
+                              <Check size={14} />
+                              {tu("recipientSelectedWord")}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
                   {contacts.data && contacts.data.contacts.length === 0 && (
                     <li className="py-6 text-center text-sm text-[var(--dim)]">
                       {tu("noContactsGifts")}
                     </li>
                   )}
                 </ul>
+                {contacts.data &&
+                  contacts.data.contacts.length > 0 &&
+                  recipient == null && (
+                    <p className="mt-2 text-sm font-bold text-[var(--text)]">
+                      {tu("pickRecipientFirst")}
+                    </p>
+                  )}
               </GiftPayStep>
             </div>
           </div>

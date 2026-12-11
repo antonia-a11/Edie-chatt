@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { Heart, Sparkles, Star } from "lucide-react";
 import {
 GIFT_ICONS,
@@ -117,11 +117,39 @@ export function GiftEffect({
   const image = banknoteImage(gift.id);
   const isBanknote = image != null;
 
+  // The celebration runs exactly once per gift and always ends on
+  // its own. onDone is read through a ref, never an effect
+  // dependency: every parent passes a fresh inline callback and the
+  // chat/hotel/room screens re-render on their 3-second message
+  // poll — with onDone in the dependencies each poll restarted the
+  // jingle and reset the closing timer before it could fire, so
+  // the banknote stuck on screen, the picture jumped and the sound
+  // never stopped. Finishing (timer or tap) also silences the
+  // jingle at once.
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+  const stopSoundRef = useRef<(() => void) | null>(null);
+  const finishedRef = useRef(false);
+  const finish = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    stopSoundRef.current?.();
+    stopSoundRef.current = null;
+    onDoneRef.current();
+  };
+
   useEffect(() => {
-    playGiftSound(isBanknote ? "banknote" : "classic");
-    const t = setTimeout(onDone, isBanknote ? 3050 : 2450);
-    return () => clearTimeout(t);
-  }, [onDone, isBanknote]);
+    finishedRef.current = false;
+    stopSoundRef.current = playGiftSound(isBanknote ? "banknote" : "classic");
+    const t = setTimeout(finish, isBanknote ? 3050 : 2450);
+    return () => {
+      clearTimeout(t);
+      stopSoundRef.current?.();
+      stopSoundRef.current = null;
+    };
+    // One run per gift shown; finish/onDone stay stable via refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gift.id, isBanknote]);
 
   if (isBanknote) {
     return (
@@ -129,7 +157,7 @@ export function GiftEffect({
         className="fx-overlay-banknote fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-black/70 backdrop-blur-[3px]"
         role="status"
         aria-label={tu("banknoteSentAria", { name: giftName })}
-        onClick={onDone}
+        onClick={finish}
       >
         <Particles color={gift.color} />
         <div className="relative flex w-full flex-col items-center px-5">
@@ -159,7 +187,7 @@ export function GiftEffect({
       className="fx-overlay fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-black/35"
       role="status"
       aria-label={tu("giftSentAria", { name: giftName })}
-      onClick={onDone}
+      onClick={finish}
     >
       <Particles color={gift.color} />
       <div className="relative flex flex-col items-center px-6">

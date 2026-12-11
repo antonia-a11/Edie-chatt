@@ -1,4 +1,19 @@
-# Edie chatt — standalone server (SYNCED 2026-12-11 with the live app)
+# Edie chatt — standalone server (SYNCED 2026-12-11 evening with the live app)
+
+**Sync 2026-12-11 ~21:52 CET (Anton approved: "Áno, zosynchronizuj
+Ediechatt na Render"):** latest live app synced — virtual Bankomat (ATM)
+replacing the wallet, hotel entry requests, Online/Offline, private
+account, gift packages, Menu-only navigation, message trash, own-photo
+background, profile moderation, raised daily limits, terms
+`18plus-v16-2026-12-11`, 113 actions, and the home-screen icon (real
+phone, gold frame, neon-pink display, "Ediechat" in the centre) served
+at stable URLs (`/manifest.webmanifest`, `/icons/icon-*.png`, `/sw.js`)
+so "Add to home screen" shows the pink icon. New PostgreSQL migration
+`drizzle-pg/0002_sync_2026_12_11.sql` (9 new tables + users
+last_seen_at/is_private, idempotent). Founder fee unchanged: flat
+€3.50 per gift. Payments/payouts/SMS remain SIMULATED. Note: ATM card
+unblock selfie check needs AI inference, unavailable on Render — it
+fails safe with a Slovak error, never silently approves.
 
 **Status: Synced 2026-12-11 with the CURRENT live Edie chatt artifact
 (`messenger-aplikacia`) — Steps 3 + 4 DONE, plus the 11 Dec sync below.

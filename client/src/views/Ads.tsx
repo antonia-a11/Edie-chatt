@@ -1,13 +1,13 @@
 import { useState } from "react";
 import {
-  Megaphone,
-  X,
-  ChevronDown,
-  MessagesSquare,
-  Gift,
-  LogIn,
-  Check,
-  Info,
+Megaphone,
+X,
+ChevronDown,
+MessagesSquare,
+Gift,
+LogIn,
+Check,
+Info,
 } from "lucide-react";
 import { useSettings } from "../settings";
 
@@ -108,7 +108,7 @@ export function AdCard() {
   const [infoOpen, setInfoOpen] = useState(false);
   if (!open) {
     return (
-      <div className="mt-3 flex">
+      <div className="mt-2 flex">
         <AdToggleButton onOpen={() => setOpen(true)} />
       </div>
     );

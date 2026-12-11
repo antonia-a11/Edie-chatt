@@ -48,7 +48,7 @@ curl -s "$BASE/healthz" | grep -q '"db":"postgres"' || { echo "FAIL healthz not 
 DOB='{"dateOfBirth":"1990-01-01","adultConfirmed":true,"termsAccepted":true}'
 
 # --- register founder Anton + second user ---
-A_OUT=$(step "register Anton (founder)" '"ok":true' "$(act register "{\"name\":\"Anton Schmid\",\"email\":\"anton@test.local\",\"password\":\"heslo1234\",\"dateOfBirth\":\"1990-01-01\",\"adultConfirmed\":true,\"termsAccepted\":true}")")
+A_OUT=$(step "register Anton (founder)" '"ok":true' "$(act register "{\"name\":\"Anton Schmid\",\"email\":\"ediechatt@gmail.com\",\"password\":\"heslo1234\",\"dateOfBirth\":\"1990-01-01\",\"adultConfirmed\":true,\"termsAccepted\":true}")")
 A_TOK=$(printf '%s' "$A_OUT" | jq -r '.result.token')
 [ "$A_TOK" = "null" ] || [ -z "$A_TOK" ] && { echo "FAIL no token for Anton"; FAIL=1; }
 echo "Anton user id: $(printf '%s' "$A_OUT" | jq -r '.result.user.id') terms: $(printf '%s' "$A_OUT" | jq -r '.result.user.termsVersion')"
@@ -58,17 +58,21 @@ B_TOK=$(printf '%s' "$B_OUT" | jq -r '.result.token')
 B_ID=$(printf '%s' "$B_OUT" | jq -r '.result.user.id')
 
 step "register under-18 refused" '18' "$(act register "{\"name\":\"Kid\",\"email\":\"kid@test.local\",\"password\":\"heslo1234\",\"dateOfBirth\":\"2015-01-01\",\"adultConfirmed\":true,\"termsAccepted\":true}")" >/dev/null
-step "login Anton" '"ok":true' "$(act login "{\"email\":\"anton@test.local\",\"password\":\"heslo1234\"}")" >/dev/null
-step "login wrong password refused" 'Nespr' "$(act login "{\"email\":\"anton@test.local\",\"password\":\"wrongpass1\"}")" >/dev/null
+step "login Anton" '"ok":true' "$(act login "{\"email\":\"ediechatt@gmail.com\",\"password\":\"heslo1234\"}")" >/dev/null
+step "login wrong password refused" 'Nespr' "$(act login "{\"email\":\"ediechatt@gmail.com\",\"password\":\"wrongpass1\"}")" >/dev/null
 step "me" '"ok":true' "$(act me "{\"token\":\"$A_TOK\"}")" >/dev/null
 
 # --- shop / coins ---
 SHOP=$(step "getShop 17 banknotes ownerShare 350" '"ownerShareEurCents":350' "$(act getShop "{\"token\":\"$A_TOK\"}")")
 echo "gifts count: $(printf '%s' "$SHOP" | jq -r '.result.gifts | length')"
-# packs: pack-100=100c, pack-550, pack-1200, pack-3000. Buy 3000+3000+100 = 6100c.
-step "buyCoins pack-3000" '"balanceCoins":3000' "$(act buyCoins "{\"token\":\"$A_TOK\",\"packId\":\"pack-3000\",\"paymentMethod\":\"card\"}")" >/dev/null
-step "buyCoins pack-3000 again" '"balanceCoins":6000' "$(act buyCoins "{\"token\":\"$A_TOK\",\"packId\":\"pack-3000\",\"paymentMethod\":\"card\"}")" >/dev/null
-step "buyCoins pack-100" '"balanceCoins":6100' "$(act buyCoins "{\"token\":\"$A_TOK\",\"packId\":\"pack-100\",\"paymentMethod\":\"card\"}")" >/dev/null
+# Coin purchases go through the virtual Bankomat (ATM) since 11 Dec 2026:
+# consent + PIN first; every ATM transaction deducts the 10-coin receipt
+# fee, so pack-3000 credits 2990 net. Buy 3000+3000+100 = 6070c net.
+step "acceptAtmTerms" '"ok":true' "$(act acceptAtmTerms "{\"token\":\"$A_TOK\"}")" >/dev/null
+step "createAtmPin" '"ok":true' "$(act createAtmPin "{\"token\":\"$A_TOK\",\"pin\":\"1234\"}")" >/dev/null
+step "atmBuyCoins pack-3000" '"balanceCoins":2990' "$(act atmBuyCoins "{\"token\":\"$A_TOK\",\"pin\":\"1234\",\"packId\":\"pack-3000\",\"paymentMethod\":\"card\"}")" >/dev/null
+step "atmBuyCoins pack-3000 again" '"balanceCoins":5980' "$(act atmBuyCoins "{\"token\":\"$A_TOK\",\"pin\":\"1234\",\"packId\":\"pack-3000\",\"paymentMethod\":\"card\"}")" >/dev/null
+step "atmBuyCoins pack-100" '"balanceCoins":6070' "$(act atmBuyCoins "{\"token\":\"$A_TOK\",\"pin\":\"1234\",\"packId\":\"pack-100\",\"paymentMethod\":\"card\"}")" >/dev/null
 
 # --- friend request / accept / message ---
 FR=$(step "sendFriendRequest Anton->Mama" '"ok":true' "$(act sendFriendRequest "{\"token\":\"$A_TOK\",\"userId\":$B_ID}")")
@@ -83,8 +87,8 @@ if [ -n "$REQ_ID" ]; then
     step "sendMessage" '"ok":true' "$(act sendMessage "{\"token\":\"$A_TOK\",\"contactId\":$CONTACT_ID,\"body\":\"Ahoj, test z Postgresu!\"}")" >/dev/null
     MSGS=$(curl -s -X POST "$BASE/actions" -H 'Content-Type: application/json' -d "$(act listMessages "{\"token\":\"$B_TOK\",\"contactId\":$CONTACT_ID}")")
     echo "messages: $(printf '%s' "$MSGS" | jq -r '.result.messages | length') last: $(printf '%s' "$MSGS" | jq -r '.result.messages[-1].body')"
-    # --- gift: banka-10 = 1000 coins (6100 -> 5100) ---
-    GIFT_OUT=$(step "sendGift banka-10" '"balanceCoins":5100' "$(act sendGift "{\"token\":\"$A_TOK\",\"contactId\":$CONTACT_ID,\"giftId\":\"banka-10\"}")")
+    # --- gift: banka-10 = 1000 coins (6070 -> 5070) ---
+    GIFT_OUT=$(step "sendGift banka-10" '"balanceCoins":5070' "$(act sendGift "{\"token\":\"$A_TOK\",\"contactId\":$CONTACT_ID,\"giftId\":\"banka-10\"}")")
     echo "gift totalCoins: $(printf '%s' "$GIFT_OUT" | jq -r '.result.totalCoins') messageId: $(printf '%s' "$GIFT_OUT" | jq -r '.result.messageId')"
     GIFT_FAIL=$(step "sendGift banka-500 refused (insufficient)" 'error' "$(act sendGift "{\"token\":\"$A_TOK\",\"contactId\":$CONTACT_ID,\"giftId\":\"banka-500\"}")")
     step "sendGift srdce refused (removed gift)" 'error' "$(act sendGift "{\"token\":\"$A_TOK\",\"contactId\":$CONTACT_ID,\"giftId\":\"srdce\"}")"

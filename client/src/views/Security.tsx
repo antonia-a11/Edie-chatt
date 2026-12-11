@@ -1,21 +1,21 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
-  Ban,
-  BellRing,
-  Clock3,
-  CreditCard,
-  Flag,
-  KeyRound,
-  Landmark,
-  Lock,
-  LogOut,
-  MailWarning,
-  MessageSquareWarning,
-  ShieldCheck,
-  Smartphone,
-  X,
+AlertTriangle,
+Ban,
+BellRing,
+Clock3,
+CreditCard,
+Flag,
+KeyRound,
+Landmark,
+Lock,
+LogOut,
+MailWarning,
+MessageSquareWarning,
+ShieldCheck,
+Smartphone,
+X,
 } from "lucide-react";
 import { api } from "../api";
 import { formatEur, formatFullDate } from "../lib";
@@ -152,7 +152,14 @@ function ProtectionRow({
 
 /** Header button + the security panel. Without a token (sign-in
  *  screen) the panel shows only the general protections and tips. */
-export function SecurityWidget({ token }: { token: string }) {
+export function SecurityWidget({
+  token,
+  labelled = false,
+}: {
+  token: string;
+  // Icon over its written name, always visible on the phone.
+  labelled?: boolean;
+}) {
   const { t, tu, lang } = useSettings();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -189,15 +196,29 @@ export function SecurityWidget({ token }: { token: string }) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={t("security")}
-        className="header-neon-gold flex h-11 items-center gap-1.5 rounded-full bg-[var(--surface-alt)] px-3.5 font-bold"
-      >
-        <ShieldCheck size={18} />
-        <span className="hidden sm:inline">{t("security")}</span>
-      </button>
+      {labelled ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={t("security")}
+          className="header-neon-gold lux-icon-btn flex min-h-[50px] w-full flex-col items-center justify-center gap-0.5 rounded-2xl bg-[var(--surface-alt)] px-0.5 py-1 font-extrabold"
+        >
+          <ShieldCheck size={19} className="shrink-0" />
+          <span className="whitespace-nowrap text-center text-[8px] leading-[1.1] tracking-[-0.02em]">
+            {t("security")}
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={t("security")}
+          className="header-neon-gold flex h-11 items-center gap-1.5 rounded-full bg-[var(--surface-alt)] px-3.5 font-bold"
+        >
+          <ShieldCheck size={18} />
+          <span className="hidden sm:inline">{t("security")}</span>
+        </button>
+      )}
 
       {open && (
         <div

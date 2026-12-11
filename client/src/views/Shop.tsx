@@ -1,41 +1,42 @@
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  BadgeCheck,
-  Building2,
-  Check,
-  Coins,
-  Dumbbell,
-  HandCoins,
-  Home,
-  Loader,
-  Package,
-  Plus,
-  Shirt,
-  ShoppingBag,
-  Store,
-  Trash2,
-  Truck,
-  Tv,
-  Wallet,
-  X,
+BadgeCheck,
+Building2,
+Check,
+Coins,
+Dumbbell,
+HandCoins,
+Home,
+Loader,
+Package,
+Plus,
+Shirt,
+ShoppingBag,
+Store,
+Trash2,
+Truck,
+Tv,
+Wallet,
+X,
 } from "lucide-react";
 import { actionFields } from "../fields";
 import type { Actions } from "../../../server/src/actions";
 import { api } from "../api";
 import { COUNTRIES } from "../i18n";
 import {
-  formatClock,
-  formatEur,
-  formatFullDate,
-  getUiLang,
-  type ShopCurrency,
-  type ShopPartner,
-  type ShopProduct,
+formatClock,
+formatEur,
+formatFullDate,
+getUiLang,
+type ShopCurrency,
+type ShopPartner,
+type ShopProduct,
 } from "../lib";
 import { categoryLabel, localeOf } from "../i18n-ui";
 import { useSettings } from "../settings";
 import { AgeBadge } from "./Terms";
+import { AtmBuyButton } from "./Atm";
 
 const FIELDS = actionFields<typeof Actions>();
 
@@ -292,55 +293,19 @@ export function ShopView({ token }: { token: string }) {
     : 0;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-6 pt-4">
-      <h1 className="flex items-center gap-2 text-2xl font-black text-[var(--text)]">
+    <div className="mx-auto w-full max-w-2xl px-3 pb-3 pt-2">
+      <h1 className="flex items-center gap-2 text-[22px] font-black leading-tight text-[var(--text)]">
         <Store size={24} /> {t("shop")}
       </h1>
-      <p className="mt-1 text-sm font-semibold text-[var(--dim)]">
+      <p className="mt-0.5 text-[13px] font-semibold leading-snug text-[var(--dim)]">
         {tu("sIntro")}
       </p>
 
-      {/* How it works */}
-      <div className="glass mt-4 rounded-3xl p-4 shadow-sm">
-        <h2 className="font-extrabold text-[var(--text)]">{tu("sHowTitle")}</h2>
-        <ol className="mt-2 flex flex-col gap-2 text-sm font-semibold text-[var(--dim)]">
-          <li className="flex gap-2">
-            <HandCoins size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" />
-            <span>
-              <strong className="text-[var(--text)]">{tu("sHow1Bold")}</strong>{" "}
-              {tu("sHow1")}
-            </span>
-          </li>
-          <li className="flex gap-2">
-            <ShoppingBag size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" />
-            <span>
-              <strong className="text-[var(--text)]">{tu("sHow2Bold")}</strong>{" "}
-              {tu("sHow2")}
-            </span>
-          </li>
-          <li className="flex gap-2">
-            <Truck size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" />
-            <span>
-              <strong className="text-[var(--text)]">{tu("sHow3Bold")}</strong>{" "}
-              {tu("sHow3")}
-            </span>
-          </li>
-        </ol>
-        <p className="mt-3 rounded-2xl bg-amber-500/10 px-3 py-2 text-sm font-semibold text-[var(--dim)]">
-          {tu("sSimNoteA")}
-          <strong className="text-[var(--text)]">{tu("sSimNoteBold")}</strong>
-          {tu("sSimNoteB")}
-        </p>
-        <p className="mt-2 flex items-center gap-2 text-sm font-bold text-[var(--text)]">
-          <AgeBadge /> {tu("sAdultNote")}
-        </p>
-      </div>
-
       {/* Convert coins */}
-      <h2 className="mt-6 flex items-center gap-2 text-xl font-black text-[var(--text)]">
+      <h2 className="mt-3 flex items-center gap-2 text-lg font-black text-[var(--text)]">
         <Coins size={21} /> {tu("sConvertTitle")}
       </h2>
-      <div className="glass mt-3 rounded-3xl p-4 shadow-sm">
+      <div className="glass lux-tile mt-2 rounded-3xl px-3.5 py-3">
         <p className="text-sm font-semibold text-[var(--dim)]">
           {tu("sWalletA")}
           <strong className="text-[var(--text)]">
@@ -350,7 +315,7 @@ export function ShopView({ token }: { token: string }) {
         </p>
         <label
           htmlFor="shop-country"
-          className="mt-4 block text-sm font-bold text-[var(--text)]"
+          className="mt-2.5 block text-sm font-bold text-[var(--text)]"
         >
           {tu("sCountryLabel")}
         </label>
@@ -358,7 +323,7 @@ export function ShopView({ token }: { token: string }) {
           id="shop-country"
           value={countryCode}
           onChange={(e) => setCountryCode(e.target.value)}
-          className="mt-1.5 w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-base font-semibold text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-base font-semibold text-[var(--text)] outline-none focus:border-[var(--accent)]"
         >
           {COUNTRIES.map((c) => (
             <option key={c.code} value={c.code}>
@@ -379,7 +344,7 @@ export function ShopView({ token }: { token: string }) {
         )}
         <label
           htmlFor="shop-coins"
-          className="mt-4 block text-sm font-bold text-[var(--text)]"
+          className="mt-2.5 block text-sm font-bold text-[var(--text)]"
         >
           {tu("sCoinsAsk")}
         </label>
@@ -389,7 +354,7 @@ export function ShopView({ token }: { token: string }) {
           type="number"
           value={coinsInput}
           onChange={(e) => setCoinsInput(e.target.value)}
-          className="mt-1.5 w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-2xl font-black text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-xl font-black text-[var(--text)] outline-none focus:border-[var(--accent)]"
         />
         <div className="mt-3 flex flex-wrap gap-2">
           {[500, 1000, 2500, 5000].map((v) => (
@@ -429,11 +394,17 @@ export function ShopView({ token }: { token: string }) {
             {convertDone}
           </p>
         )}
+        <p className="mt-2.5 text-sm font-semibold text-[var(--dim)]">
+          {tu("atmPayFirstText")}
+        </p>
+        <div className="mt-2.5">
+          <AtmBuyButton />
+        </div>
         <button
           type="button"
           disabled={convert.isPending}
           onClick={submitConvert}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-full py-3 font-extrabold text-white disabled:opacity-60"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full py-2.5 font-extrabold text-white disabled:opacity-60"
           style={{ background: "linear-gradient(135deg,#2B8A3E,#37B24D)" }}
         >
           {convert.isPending ? (
@@ -473,6 +444,42 @@ export function ShopView({ token }: { token: string }) {
             </ul>
           </div>
         )}
+      </div>
+
+      {/* How it works */}
+      <div className="glass lux-tile mt-2.5 rounded-3xl px-3.5 py-3">
+        <h2 className="font-extrabold text-[var(--text)]">{tu("sHowTitle")}</h2>
+        <ol className="mt-1.5 flex flex-col gap-1.5 text-[13px] font-semibold leading-snug text-[var(--dim)]">
+          <li className="flex gap-2">
+            <HandCoins size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+            <span>
+              <strong className="text-[var(--text)]">{tu("sHow1Bold")}</strong>{" "}
+              {tu("sHow1")}
+            </span>
+          </li>
+          <li className="flex gap-2">
+            <ShoppingBag size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+            <span>
+              <strong className="text-[var(--text)]">{tu("sHow2Bold")}</strong>{" "}
+              {tu("sHow2")}
+            </span>
+          </li>
+          <li className="flex gap-2">
+            <Truck size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+            <span>
+              <strong className="text-[var(--text)]">{tu("sHow3Bold")}</strong>{" "}
+              {tu("sHow3")}
+            </span>
+          </li>
+        </ol>
+        <p className="mt-3 rounded-2xl bg-amber-500/10 px-3 py-2 text-sm font-semibold text-[var(--dim)]">
+          {tu("sSimNoteA")}
+          <strong className="text-[var(--text)]">{tu("sSimNoteBold")}</strong>
+          {tu("sSimNoteB")}
+        </p>
+        <p className="mt-2 flex items-center gap-2 text-sm font-bold text-[var(--text)]">
+          <AgeBadge /> {tu("sAdultNote")}
+        </p>
       </div>
 
       {/* Partners + products */}

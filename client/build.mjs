@@ -1,6 +1,6 @@
 // Standalone client bundler (replaces @hatch/space-sdk/build).
 // Bundles client/index.html -> client/dist/ with Tailwind, production mode.
-import { cp, rm } from "node:fs/promises";
+import { cp, mkdir, rm } from "node:fs/promises";
 import tailwindPlugin from "bun-plugin-tailwind";
 
 const OUTDIR = "./client/dist";
@@ -30,6 +30,15 @@ if (!result.success) {
   for (const log of result.logs) console.error(log);
   throw new Error("build:client failed");
 }
-// Static PWA manifest next to the built client.
-await cp("./client/public/manifest.webmanifest", `${OUTDIR}/manifest.webmanifest`).catch(() => {});
+// Static PWA manifest + home-screen icons + service worker next to the
+// built client, at stable URLs (/manifest.webmanifest, /icons/*.png,
+// /sw.js) so Chrome's "Add to home screen" uses the owner's icon:
+// a real phone, gold frame, neon-pink display, "Ediechat" in the centre.
+await cp("./client/public/manifest.webmanifest", `${OUTDIR}/manifest.webmanifest`);
+await cp("./client/public/sw.js", `${OUTDIR}/sw.js`);
+await mkdir(`${OUTDIR}/icons`, { recursive: true });
+for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
+  await cp(`./client/src/assets/${icon}`, `${OUTDIR}/icons/${icon}`);
+}
+await cp("./client/icon-180.png", `${OUTDIR}/icon-180.png`);
 console.log("build:client ok ->", OUTDIR);

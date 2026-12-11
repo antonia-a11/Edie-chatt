@@ -128,6 +128,17 @@ export const GENERATED_FIELDS = {
       "maxLength": 200
     }
   },
+  "setAccountPrivacy": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "isPrivate": {
+      "name": "isPrivate"
+    }
+  },
   "listContacts": {
     "token": {
       "name": "token",
@@ -197,6 +208,67 @@ export const GENERATED_FIELDS = {
     },
     "accept": {
       "name": "accept"
+    }
+  },
+  "sendRequestMessage": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "userId": {
+      "name": "userId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "body": {
+      "name": "body",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 2000
+    }
+  },
+  "moderateProfile": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "userId": {
+      "name": "userId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "action": {
+      "name": "action"
+    }
+  },
+  "reportUser": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "userId": {
+      "name": "userId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "reason": {
+      "name": "reason"
+    },
+    "details": {
+      "name": "details",
+      "maxLength": 500
     }
   },
   "addContact": {
@@ -331,7 +403,53 @@ export const GENERATED_FIELDS = {
       "maxLength": 2000
     }
   },
-  "getShop": {
+  "sendChatMedia": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "contactId": {
+      "name": "contactId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "mediaType": {
+      "name": "mediaType"
+    },
+    "mimeType": {
+      "name": "mimeType",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 80
+    },
+    "dataBase64": {
+      "name": "dataBase64",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 24000000
+    }
+  },
+  "purgeExpiredChatMedia": {},
+  "deleteMessage": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "messageId": {
+      "name": "messageId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "listTrash": {
     "token": {
       "name": "token",
       "minLength": 1,
@@ -339,20 +457,21 @@ export const GENERATED_FIELDS = {
       "maxLength": 200
     }
   },
-  "buyCoins": {
+  "emptyTrash": {
     "token": {
       "name": "token",
       "minLength": 1,
       "required": true,
       "maxLength": 200
-    },
-    "packId": {
-      "name": "packId",
+    }
+  },
+  "purgeExpiredTrash": {},
+  "getShop": {
+    "token": {
+      "name": "token",
       "minLength": 1,
-      "required": true
-    },
-    "paymentMethod": {
-      "name": "paymentMethod"
+      "required": true,
+      "maxLength": 200
     }
   },
   "sendGift": {
@@ -473,22 +592,6 @@ export const GENERATED_FIELDS = {
     "bankName": {
       "name": "bankName",
       "maxLength": 60
-    }
-  },
-  "requestPayout": {
-    "token": {
-      "name": "token",
-      "minLength": 1,
-      "required": true,
-      "maxLength": 200
-    },
-    "coins": {
-      "name": "coins",
-      "type": "number",
-      "step": 1,
-      "required": true,
-      "min": 1,
-      "max": 10000000
     }
   },
   "listPayouts": {
@@ -985,6 +1088,28 @@ export const GENERATED_FIELDS = {
       "maxLength": 2000
     }
   },
+  "deleteRoomMessage": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "roomId": {
+      "name": "roomId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "messageId": {
+      "name": "messageId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
   "sendRoomGift": {
     "token": {
       "name": "token",
@@ -1109,9 +1234,6 @@ export const GENERATED_FIELDS = {
       "required": true,
       "min": 1,
       "max": 30
-    },
-    "paymentMethod": {
-      "name": "paymentMethod"
     }
   },
   "enterHotelRoom": {
@@ -1132,6 +1254,35 @@ export const GENERATED_FIELDS = {
     "code": {
       "name": "code",
       "maxLength": 10
+    },
+    "enteredNow": {
+      "name": "enteredNow"
+    }
+  },
+  "respondHotelEntryRequest": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "roomNumber": {
+      "name": "roomNumber",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1,
+      "max": 30
+    },
+    "requestId": {
+      "name": "requestId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "accept": {
+      "name": "accept"
     }
   },
   "listHotelMessages": {
@@ -1177,6 +1328,29 @@ export const GENERATED_FIELDS = {
       "minLength": 1,
       "required": true,
       "maxLength": 2000
+    }
+  },
+  "deleteHotelMessage": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "roomNumber": {
+      "name": "roomNumber",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1,
+      "max": 30
+    },
+    "messageId": {
+      "name": "messageId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
     }
   },
   "sendHotelGift": {
@@ -1536,6 +1710,200 @@ export const GENERATED_FIELDS = {
       "minLength": 1,
       "required": true,
       "maxLength": 200
+    }
+  },
+  "getAtmSetup": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    }
+  },
+  "acceptAtmTerms": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    }
+  },
+  "createAtmPin": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "pin": {
+      "name": "pin"
+    }
+  },
+  "verifyAtmPin": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "pin": {
+      "name": "pin"
+    }
+  },
+  "changeAtmPin": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "currentPin": {
+      "name": "currentPin"
+    },
+    "newPin": {
+      "name": "newPin"
+    }
+  },
+  "unblockAtmCard": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "iban": {
+      "name": "iban",
+      "minLength": 15,
+      "required": true,
+      "maxLength": 42
+    },
+    "selfie": {
+      "dataBase64": {
+        "name": "dataBase64",
+        "minLength": 1,
+        "required": true,
+        "maxLength": 3000000
+      },
+      "mimeType": {
+        "name": "mimeType",
+        "minLength": 1,
+        "required": true,
+        "maxLength": 60
+      }
+    }
+  },
+  "getAtmAccount": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "pin": {
+      "name": "pin"
+    }
+  },
+  "atmBuyCoins": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "pin": {
+      "name": "pin"
+    },
+    "packId": {
+      "name": "packId",
+      "minLength": 1,
+      "required": true
+    },
+    "paymentMethod": {
+      "name": "paymentMethod"
+    }
+  },
+  "atmRequestPayout": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "pin": {
+      "name": "pin"
+    },
+    "coins": {
+      "name": "coins",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1,
+      "max": 10000000
+    }
+  },
+  "atmTransferCoins": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "pin": {
+      "name": "pin"
+    },
+    "contactId": {
+      "name": "contactId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "packageId": {
+      "name": "packageId",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 40
+    }
+  },
+  "atmRequestStatement": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "pin": {
+      "name": "pin"
+    }
+  },
+  "listAtmReceipts": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "limit": {
+      "name": "limit",
+      "type": "number",
+      "step": 1,
+      "min": 1,
+      "max": 200
+    }
+  },
+  "deleteAtmReceipt": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "receiptId": {
+      "name": "receiptId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
     }
   }
 } as const;
