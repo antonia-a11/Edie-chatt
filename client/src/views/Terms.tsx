@@ -1,0 +1,1120 @@
+import { useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, LogOut, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { api } from "../api";
+import type { CurrentUser } from "../lib";
+import { useSettings } from "../settings";
+
+// The global 18+ terms of Edie chatt: the adults-only rule applies to
+// the WHOLE app (chats, video calls, the room, the paid gift gallery,
+// coin purchases and cash-out payouts), in line with Slovak and EU
+// law. The legally binding text is Slovak; the version string and the
+// effective date below must match TERMS_VERSION in server actions.
+export const TERMS_VERSION_LABEL = "18plus-v11-2026-12-10";
+export const TERMS_EFFECTIVE_LABEL = "10. decembra 2026";
+
+/** The red 18+ pill shown in the header, on the auth screen and in the
+ *  paid sections, so the adults-only rule is visible everywhere. */
+export function AgeBadge() {
+  const { t } = useSettings();
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-red-600 px-2.5 py-1 text-xs font-black leading-none text-white"
+      aria-label={t("age18Only")}
+      title={t("age18Only")}
+    >
+      <ShieldAlert size={13} strokeWidth={2.6} />
+      {t("age18Badge")}
+    </span>
+  );
+}
+
+/** Button that opens the global 18+ terms panel from anywhere. */
+export function TermsButton({ compact = false }: { compact?: boolean }) {
+  const { t, setTermsOpen } = useSettings();
+  return (
+    <button
+      type="button"
+      onClick={() => setTermsOpen(true)}
+      aria-label={t("terms")}
+      className="header-neon-gold flex h-11 items-center gap-1.5 rounded-full bg-[var(--surface-alt)] px-3.5 font-bold"
+    >
+      <ShieldCheck size={18} />
+      {!compact && <span className="hidden sm:inline">{t("terms")}</span>}
+    </button>
+  );
+}
+
+/** "YYYY-MM-DD" (the format the server stores and checks) shown the
+ *  way people write it by hand: DD.MM.YYYY. */
+function isoToDobDisplay(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return "";
+  return `${m[3]}.${m[2]}.${m[1]}`;
+}
+
+/** Eight typed digits (DDMMYYYY) turned back into "YYYY-MM-DD", or
+ *  null when they are not a real calendar date — the same check the
+ *  server makes, so an impossible date is flagged right here. */
+function dobDigitsToIso(digits: string): string | null {
+  if (digits.length !== 8) return null;
+  const day = Number(digits.slice(0, 2));
+  const month = Number(digits.slice(2, 4));
+  const year = Number(digits.slice(4, 8));
+  if (year < 1900 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== month - 1 ||
+    d.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${digits.slice(4, 8)}-${digits.slice(2, 4)}-${digits.slice(0, 2)}`;
+}
+
+/** Formats the digits typed so far as DD.MM.YYYY, inserting the dots
+ *  by itself so the person only types numbers. */
+function formatDobDigits(digits: string): string {
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}.${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4)}`;
+}
+
+/**
+ * The shared 18+ confirmation inputs: date of birth, the "I am 18 or
+ * older" checkbox and the "I accept the terms" checkbox, with a link
+ * that opens the full terms. Used at registration and at the age gate
+ * for accounts created before the 18+ terms existed.
+ */
+export function AdultConfirmationFields({
+  dob,
+  setDob,
+  adult,
+  setAdult,
+  terms,
+  setTerms,
+  dobFieldProps,
+  idPrefix = "adult",
+}: {
+  dob: string;
+  setDob: (v: string) => void;
+  adult: boolean;
+  setAdult: (v: boolean) => void;
+  terms: boolean;
+  setTerms: (v: boolean) => void;
+  dobFieldProps?: InputHTMLAttributes<HTMLInputElement>;
+  // Distinct id prefix when the fields are shown twice on one screen
+  // (e.g. the social sign-in panel over the registration form).
+  idPrefix?: string;
+}) {
+  const { t, setTermsOpen } = useSettings();
+  // The date of birth is simply typed by hand (DD.MM.YYYY) — no
+  // calendar picker. The text shown here is the hand-written form;
+  // the value handed to the parent (and on to the server, whose 18+
+  // check is unchanged) stays "YYYY-MM-DD", converted the moment the
+  // typed date is complete and real, and empty until then.
+  const [dobText, setDobText] = useState(() => isoToDobDisplay(dob));
+  const dobDigits = dobText.replace(/\D/g, "");
+  const dobInvalid = dobDigits.length === 8 && dobDigitsToIso(dobDigits) === null;
+  const handleDobChange = (raw: string) => {
+    // A date pasted in the stored ISO form still lands correctly.
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+    if (isoMatch) {
+      setDobText(`${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1]}`);
+      setDob(raw.trim());
+      return;
+    }
+    const digits = raw.replace(/\D/g, "").slice(0, 8);
+    setDobText(formatDobDigits(digits));
+    setDob(dobDigitsToIso(digits) ?? "");
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <label
+          htmlFor={`${idPrefix}-dob`}
+          className="text-sm font-bold text-[var(--text)]"
+        >
+          {t("dobLabel")}
+        </label>
+        <div className="relative mt-1.5">
+          <CalendarDays
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]"
+            size={18}
+          />
+          <input
+            id={`${idPrefix}-dob`}
+            {...dobFieldProps}
+            type="text"
+            inputMode="numeric"
+            value={dobText}
+            onChange={(e) => handleDobChange(e.target.value)}
+            autoComplete="bday"
+            placeholder={t("dobPlaceholder")}
+            aria-invalid={dobInvalid}
+            className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] py-3 pl-11 pr-3 text-base text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          />
+        </div>
+        {dobInvalid ? (
+          <p className="mt-1.5 text-xs font-bold text-red-600 dark:text-red-300">
+            {t("dobInvalid")}
+          </p>
+        ) : (
+          <p className="mt-1.5 text-xs font-semibold text-[var(--dim)]">
+            {t("dobWriteHint")} {t("dobHint")}
+          </p>
+        )}
+      </div>
+      <label
+        htmlFor={`${idPrefix}-confirm`}
+        className="flex cursor-pointer items-start gap-3 rounded-2xl bg-[var(--surface-alt)] px-3.5 py-3"
+      >
+        <input
+          id={`${idPrefix}-confirm`}
+          type="checkbox"
+          checked={adult}
+          onChange={(e) => setAdult(e.target.checked)}
+          className="mt-0.5 h-5 w-5 shrink-0 accent-red-600"
+        />
+        <span className="text-sm font-bold text-[var(--text)]">
+          {t("adultConfirmLabel")}
+        </span>
+      </label>
+      <label
+        htmlFor={`${idPrefix}-terms`}
+        className="flex cursor-pointer items-start gap-3 rounded-2xl bg-[var(--surface-alt)] px-3.5 py-3"
+      >
+        <input
+          id={`${idPrefix}-terms`}
+          type="checkbox"
+          checked={terms}
+          onChange={(e) => setTerms(e.target.checked)}
+          className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]"
+        />
+        <span className="text-sm font-bold text-[var(--text)]">
+          {t("termsAcceptLabel")}{" "}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              setTermsOpen(true);
+            }}
+            className="font-extrabold text-[var(--accent)] underline"
+          >
+            {t("viewTerms")}
+          </button>
+        </span>
+      </label>
+    </div>
+  );
+}
+
+function TermsSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-4">
+      <h3 className="font-extrabold text-[var(--text)]">{title}</h3>
+      <div className="mt-1 flex flex-col gap-1.5 text-sm leading-relaxed text-[var(--dim)]">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** The full terms text (Slovak — the legally binding wording). It is
+ *  the single binding price/fees source: every price or fee shown
+ *  anywhere in the app (gift gallery, payout flow, hotel) must match
+ *  section 6 here, and every payment-related claim must match the
+ *  simulated-operation disclosure in section 5. */
+export function TermsContent() {
+  return (
+    <div>
+      <p className="text-sm leading-relaxed text-[var(--dim)]">
+        Prevádzkovateľom aplikácie Edie chatt je jej majiteľ Anton Schmid
+        (ďalej len „prevádzkovateľ“), Zur alten Höhle 1, 35325 Mücke,
+        Nemecko. Kontaktovať prevádzkovateľa môžeš e-mailom na adrese{" "}
+        <a
+          href="mailto:ediechatt@gmail.com"
+          className="font-bold text-[var(--accent)] underline"
+        >
+          ediechatt@gmail.com
+        </a>
+        , telefón{" "}
+        <a
+          href="tel:+491631879282"
+          className="font-bold text-[var(--accent)] underline"
+        >
+          +49 163 1879282
+        </a>{" "}
+        alebo priamo v aplikácii — nájdi Antona Schmida cez „Pridať
+        človeka“.
+        Tieto podmienky platia globálne pre celú aplikáciu Edie chatt —
+        pre všetky obrazovky a funkcie — a sú účinné od{" "}
+        {TERMS_EFFECTIVE_LABEL} (verzia {TERMS_VERSION_LABEL}). Záväzné
+        je slovenské znenie.
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
+        Prevádzkovateľ zatiaľ nemá pridelené IČO ani IČ DPH, pretože
+        živnosť (Gewerbe) ešte nie je zaregistrovaná. Hneď po registrácii
+        živnosti sa IČO a prípadné IČ DPH do týchto podmienok doplnia
+        novou verziou podmienok. Toto znenie podmienok je úplné podľa
+        najlepšieho vedomia prevádzkovateľa, ale konečná právnická
+        kontrola podmienok právnikom ešte prebehne; dovtedy zostáva
+        Edie chatt v skúšobnej prevádzke so simulovanými platbami podľa
+        bodu 5.
+      </p>
+
+      <TermsSection title="1. Edie chatt je len pre dospelých (18+)">
+        <p>
+          Edie chatt smú používať výlučne osoby, ktoré dovŕšili 18 rokov.
+          Platí to pre všetko: registráciu a prihlásenie, chaty,
+          videohovory a hlasové hovory, miestnosť, galériu darčekov, nákup
+          mincí aj premenu mincí na peniaze a výplaty na bankový účet.
+          Osoba mladšia ako 18 rokov si účet vytvoriť nesmie a aplikáciu
+          používať nesmie.
+        </p>
+        <p>
+          Dôvod je zákonný: plná spôsobilosť na právne úkony vzniká
+          dovŕšením 18. roku veku (Občiansky zákonník). Nákup mincí,
+          posielanie platených darčekov a výplata peňazí sú právne úkony
+          a platobné operácie, ktoré môže samostatne vykonávať len
+          dospelá osoba; vzťahujú sa na ne aj pravidlá ochrany
+          spotrebiteľa a platobných služieb platné v Slovenskej republike
+          a v Európskej únii.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="2. Overenie veku">
+        <p>
+          Pri registrácii každý používateľ uvedie svoj dátum narodenia,
+          potvrdí, že má 18 rokov alebo viac, a vyjadrí súhlas s týmito
+          podmienkami. Vek sa počíta z dátumu narodenia na serveri —
+          ak z neho nevyjde 18 rokov a viac, účet sa nevytvorí.
+        </p>
+        <p>
+          Účty vytvorené pred zavedením týchto podmienok musia vek 18+
+          a súhlas s podmienkami potvrdiť dodatočne na osobitnej
+          obrazovke. Kým tak používateľ neurobí, aplikáciu nemôže
+          používať a platené funkcie (nákup mincí, odosielanie darčekov,
+          uloženie bankového účtu a výplaty) sú mu zamknuté aj na
+          serveri.
+        </p>
+        <p>
+          Prevádzkovateľ môže pred výplatou peňazí požiadať o dodatočné
+          overenie totožnosti a veku dokladom totožnosti, ako to
+          vyžadujú právne predpisy o ochrane spotrebiteľa a o prevencii
+          legalizácie príjmov z trestnej činnosti. Výplata je možná len
+          na bankový účet vedený na meno samotného používateľa.
+        </p>
+        <p>
+          Uvedenie nepravdivého dátumu narodenia alebo nepravdivé
+          potvrdenie veku je hrubým porušením týchto podmienok.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="3. Súhlas a jeho záznam">
+        <p>
+          Spolu so súhlasom zaznamenávame dátum narodenia, čas potvrdenia
+          veku a prijatia podmienok a verziu prijatých podmienok. Ak
+          vydáme novú verziu podmienok, používateľ ju musí prijať znova —
+          dovtedy platí rovnaké obmedzenie ako pri nepotvrdenom veku.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="4. Zákaz obchádzania vekovej hranice">
+        <p>
+          Je zakázané vytvárať účet pre maloletú osobu, požičať svoj účet
+          maloletej osobe, používať cudzí účet alebo akokoľvek obchádzať
+          overenie veku. Pri porušení môže prevádzkovateľ účet zrušiť,
+          zablokovať platené funkcie a výplatu pozastaviť do riadneho
+          overenia veku a totožnosti.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="5. Dôležité: skúšobná prevádzka — platby sú simulované">
+        <p>
+          Edie chatt je zatiaľ v skúšobnej (uzavretej) prevádzke. Nie je
+          napojený žiadny skutočný poskytovateľ platieb ani bankový
+          prevod, preto všetky platby v aplikácii — nákup mincí, platba
+          za hotelovú izbu, výplaty aj nákupy v sekcii Obchod vrátane
+          priamych platieb partnerským firmám — prebiehajú len
+          simulovane vnútri aplikácie: z tvojho bankového účtu ani karty
+          sa nikdy nič nestiahne a na tvoj účet nikdy neprídu skutočné
+          peniaze. Údaje karty, ktoré zadáš pri simulovanej platbe, sa
+          nikam neodosielajú ani neukladajú.
+        </p>
+        <p>
+          Mince sú preto len herná mena vnútri aplikácie bez skutočnej
+          peňažnej hodnoty. Výplata je len záznam v aplikácii: po
+          požiadaní má 5 minút stav „spracováva sa“ a potom sa označí ako
+          „vyplatená“ — nejde o skutočný bankový prevod. Aj SMS
+          upozornenie „Váš prevod bol odoslaný.“ sa zobrazuje len
+          v aplikácii; skutočná SMS sa neposiela.
+        </p>
+        <p>
+          Kým prevádzkovateľ nepripojí skutočného poskytovateľa platieb
+          a výplat a neoznámi to novou verziou týchto podmienok, nesmie
+          sa žiadny text v aplikácii vykladať ako sľub skutočnej platby
+          alebo skutočnej výplaty. Ceny a poplatky v bode 6 popisujú, ako
+          bude platená prevádzka fungovať a ako sa sumy počítajú
+          v minciach už teraz.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="6. Mince, ceny a poplatky — úplný cenník">
+        <p>
+          Platené funkcie môžu používať len dospelí používatelia
+          s potvrdeným vekom 18+. Základný kurz je 100 mincí = 1 €.
+          Balíčky mincí: 100 mincí za 0,99 €, 550 mincí za 4,99 €,
+          1 200 mincí za 9,99 € a 3 000 mincí za 19,99 €. Používateľ vidí
+          cenu a rozpis poplatkov vždy pred potvrdením; iný poplatok, než
+          aký je uvedený tu a zobrazený pred potvrdením, sa neúčtuje.
+          Všetky ceny v tomto bode aj v aplikácii sú konečné — pre
+          spotrebiteľa vrátane prípadnej dane z pridanej hodnoty.
+        </p>
+        <p>
+          Poplatky spracovateľov pri skutočných platbách: keď sa
+          pripojí skutočný poskytovateľ platieb (bod 5), poplatok
+          spracovateľa za platbu znáša prevádzkovateľ — kupujúcemu sa
+          nad zobrazenú cenu nikdy nič nepripočítava a príjemcovi sa
+          z pripísanej sumy pre spracovateľa nič navyše nestŕha nad
+          rámec rozpisu v bode 7. Sadzby spracovateľov sú: Stripe
+          1,5 % + 0,25 € za platbu kartou z EÚ (bez zriaďovacieho
+          a mesačného poplatku, výplaty na bankový účet prevádzkovateľa
+          zdarma), Google Play 15 % z ceny pri nákupe cez aplikáciu
+          v Google Play a PayPal 2,99 % + 0,39 € za platbu. Na jednu
+          platbu sa vzťahuje vždy len jeden poplatok spracovateľa —
+          podľa toho, kde a ako sa platí (v aplikácii z Google Play
+          poplatok Google Play, na webe poplatok Stripe alebo PayPal).
+          Ak spracovateľ svoje sadzby zmení, prevádzkovateľ to oznámi
+          novou verziou týchto podmienok skôr, než sa zmena dotkne
+          používateľov. V skúšobnej prevádzke podľa bodu 5 sa žiadne
+          skutočné poplatky spracovateľov neúčtujú, pretože žiadne
+          skutočné platby neprebiehajú.
+        </p>
+        <p>
+          Darčeky — jednotná cena: každý darček v galérii okrem
+          bankoviek stojí rovnako 25 € (2 500 mincí). Platí to pre
+          klasické darčeky, celú luxusnú sériu 30 darčekov v troch
+          oknách galérie, video darček „Tancujúce myšky“ aj vlastné
+          foto a video darčeky z exkluzívnej sekcie. K cene týchto
+          darčekov sa nič ďalšie nepripočítava. Z ceny KAŽDÉHO
+          darčeka — bez výnimky a bez percent — dostane zakladateľ
+          Edie chatt pevný podiel 3,50 €; príjemcovi sa pripíše
+          zvyšok ceny darčeka v minciach, teda 2 150 mincí
+          (podrobnosti v bode 7).
+        </p>
+        <p>
+          Bankovkové darčeky: bankovka stojí presne toľko, koľko je na
+          nej napísané — jej nominálna hodnota je zároveň jej cenou
+          (bankovka 10 € stojí 10 €, teda 1 000 mincí; bankovka 500 €
+          stojí 500 €, teda 50 000 mincí). Z každej zakúpenej bankovky
+          dostane zakladateľ Edie chatt rovnaký pevný podiel ako
+          z každého iného darčeka — 3,50 €; príjemcovi sa pripíše
+          hodnota bankovky v minciach znížená o týchto 3,50 €
+          (podrobnosti v bode 7). Kupujúcemu sa nad cenu bankovky nič ďalšie
+          nepripočítava. Bankovky sú vlastné hracie bankovky Edie
+          chatt vo hodnotách 10, 20, 30, 40, 50, 60, 70, 80, 100, 150,
+          200, 250, 300, 350, 400, 450 a 500 € — aj v hodnotách,
+          ktoré pri skutočných peniazoch neexistujú: zvlnené,
+          skreslené obrázky s mačičkou a nápisom HRACIA BANKOVKA.
+          Nevyzerajú ako skutočné peniaze, nie sú platidlom a mimo
+          aplikácie nemajú žiadnu hodnotu.
+        </p>
+        <p>
+          Vlastné darčeky z exkluzívnej sekcie: video darček aj foto
+          darček stoja rovnako ako každý iný darček 25 € (2 500
+          mincí). Jedna platba platí
+          na jedno odoslanie, poradie je vždy najprv platba, až potom
+          odoslanie; video sa v chate prehrá len 5 sekúnd, aj keď je
+          dlhšie.
+        </p>
+        <p>
+          Hotel: prenájom izby stojí 30 € (3 000 mincí) na 48 hodín
+          a platí sa z peňaženky mincami; podrobnosti sú v bode 9.
+          Výplata vlastných mincí: poplatok za prevod 1,50 € a SMS
+          upozornenie 0,49 €, spolu 1,99 €, ktoré sa strhnú z vyplácanej
+          sumy; minimálna výplata je 5 €. Podrobnosti sú v bode 8.
+        </p>
+        <p>
+          Obchod (sprostredkovateľ): svoje mince si môžeš premeniť na
+          nákupný zostatok v mene svojej krajiny (napríklad Veľká
+          Británia — libry, USA — doláre) kurzom Edie chatt zverejneným
+          v sekcii Obchod; základ je vždy 100 mincí = 1 €. Za premenený
+          zostatok nakupuješ produkty partnerských firiem, s ktorými
+          zakladateľ uzavrel dohodu. Na tvoju žiadosť Edie chatt ako
+          sprostredkovateľ zaplatí cenu priamo na účet firmy — peniaze
+          nejdú na tvoj bankový účet — a firma ti tovar doručí.
+          Zakladateľ si z každého predaja ponechá percentá podľa dohody
+          s danou firmou; výška percent je uvedená pri firme a celý
+          rozpis (cena, suma pre firmu a podiel zakladateľa) vidíš vždy
+          pred potvrdením objednávky. V skúšobnej prevádzke sú aj tieto
+          platby len simulované záznamy podľa bodu 5.
+        </p>
+        <p>
+          Obchod — dodanie a vrátenie tovaru: tovar z Obchodu dodáva
+          partnerská firma, nie prevádzkovateľ; dodacia lehota a cena
+          dopravy sú uvedené pri každom produkte a vidíš ich pred
+          potvrdením objednávky. Dodanie potvrdzuješ v aplikácii ty
+          sám po prevzatí tovaru. Na tovar z Obchodu sa vzťahuje
+          zákonné právo na odstúpenie do 14 dní od prevzatia tovaru
+          podľa bodu 10 (okrem zákonných výnimiek, napríklad tovaru
+          vyrobeného na mieru alebo hygienicky uzavretého tovaru po
+          otvorení); odstúpenie oznámiš prevádzkovateľovi e-mailom
+          alebo v aplikácii, tovar vrátiš firme nepoškodený a úplný
+          a po jeho prevzatí firmou ti Edie chatt vráti premenené
+          mince späť do peňaženky v plnej výške ceny vráteného
+          tovaru. Vady tovaru (reklamáciu) rieši firma, ktorá tovar
+          dodala, podľa zákona; prevádzkovateľ ti s vybavením pomôže
+          a reklamáciu firme postúpi. V skúšobnej prevádzke podľa
+          bodu 5 sa žiadny skutočný tovar neobjednáva ani nedodáva —
+          objednávky sú len simulované záznamy a tieto pravidlá
+          dodania a vrátenia začnú platiť až so skutočnými objednávkami.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="7. Čo dostane príjemca darčeka">
+        <p>
+          Príjemca dostane darček ako kartu v chate (pri bankovke
+          obrázok vlastnej hracej bankovky Ediechatt) a zároveň sa mu hneď
+          automaticky pripíše hodnota darčeka v minciach do jeho
+          vlastnej peňaženky. Z každého darčeka dostane zakladateľ
+          pevný podiel 3,50 € — žiadne percentá. Pri darčekoch
+          s jednotnou cenou sa príjemcovi pripíše 2 150 mincí (cena
+          25 € znížená o 3,50 €). Pri bankovke je to jej nominálna
+          hodnota v minciach znížená o 3,50 € pre zakladateľa —
+          napríklad pri bankovke 10 € sa príjemcovi pripíše 650
+          mincí a pri bankovke 500 € sa mu pripíše 49 650 mincí.
+          Príjemca neplatí žiadny
+          poplatok — ani po pripojení skutočných platieb sa mu
+          z pripísanej sumy nestŕha poplatok spracovateľa (Stripe,
+          Google Play, PayPal); ten znáša prevádzkovateľ podľa
+          bodu 6. Pripísané mince si môže hneď premeniť na peniaze
+          a vyplatiť na svoj bankový účet postupom podľa bodu 8, alebo
+          ich premeniť na nákupný zostatok v sekcii Obchod podľa
+          bodu 6. Mince sa pripisujú len registrovanému používateľovi,
+          ktorý má v Edie chatt účet a peňaženku; darček poslaný
+          kontaktu bez účtu zostáva len kartou v chate.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="8. Výplaty">
+        <p>
+          Premeniť na peniaze si môže len dospelý používateľ
+          s potvrdeným vekom 18+, a len na bankový účet vedený na svoje
+          vlastné meno. Kurz je 100 mincí = 1 €, minimálna výplata je
+          5 €. Z výplaty sa strhne poplatok za prevod 1,50 € a poplatok
+          za SMS upozornenie „Váš prevod bol odoslaný.“ 0,49 €, spolu
+          1,99 € — čistá suma po odpočítaní poplatkov je vždy zobrazená
+          pred potvrdením.
+        </p>
+        <p>
+          V skúšobnej prevádzke je výplata len záznam v aplikácii podľa
+          bodu 5: stav „vyplatená“ po 5 minútach neznamená, že peniaze
+          odišli z banky, a SMS upozornenie sa zobrazí len v aplikácii.
+          Prevádzkovateľ môže pred výplatou požiadať o overenie
+          totožnosti a veku dokladom (bod 2).
+        </p>
+      </TermsSection>
+
+      <TermsSection title="9. Hotel — prenájom izieb">
+        <p>
+          Pre hotelové izby platia aj „Podmienky prenájmu a pravidlá
+          hotela“ zobrazené v záložke Hotel, ktoré musí nájomca prijať
+          pred zaplatením. Zhrnutie: prenájom stojí 30 € (3 000 mincí)
+          na 48 hodín, tajný kód izby sa vygeneruje nový pre každý
+          prenájom až po odpočítaní mincí z peňaženky, za prenajatú izbu
+          zodpovedá nájomca, správy a darčeky v izbe sa po 24 hodinách
+          automaticky mažú a videohovory sa nenahrávajú.
+        </p>
+        <p>
+          Pri predčasnom ukončení prenájmu nájomcom sa zaplatené mince
+          nevracajú. Tým nie je dotknuté zákonné právo na odstúpenie
+          podľa bodu 10, ak ešte nezačalo plnenie služby.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="10. Odstúpenie od zmluvy, reklamácie a riešenie sporov">
+        <p>
+          Spotrebiteľ má pri zmluve uzavretej na diaľku právo odstúpiť
+          bez udania dôvodu do 14 dní podľa zákona č. 108/2024 Z. z.
+          o ochrane spotrebiteľa a smernice 2011/83/EÚ. Pri digitálnom
+          obsahu a službách, ktoré sa začnú plniť hneď po zaplatení
+          (pripísanie mincí, odoslanie darčeka, sprístupnenie hotelovej
+          izby), používateľ výslovne súhlasí so začatím plnenia pred
+          uplynutím lehoty a berie na vedomie, že úplným poskytnutím
+          plnenia právo na odstúpenie zaniká; pri čiastočnom plnení má
+          nárok na vrátenie pomernej časti. V skúšobnej prevádzke podľa
+          bodu 5 sa skutočné peniaze neplatia, takže nevzniká ani nárok
+          na ich vrátenie.
+        </p>
+        <p>
+          Reklamáciu alebo sťažnosť pošli prevádzkovateľovi e-mailom na{" "}
+          <a
+            href="mailto:ediechatt@gmail.com"
+            className="font-bold text-[var(--accent)] underline"
+          >
+            ediechatt@gmail.com
+          </a>{" "}
+          alebo priamo v aplikácii (nájdi Antona Schmida cez „Pridať
+          človeka“); prevádzkovateľ ju vybaví bez zbytočného odkladu,
+          najneskôr do 30 dní. Spotrebiteľ sa môže obrátiť aj na Slovenskú obchodnú
+          inšpekciu ako orgán dozoru a využiť alternatívne riešenie
+          sporov pred subjektom alternatívneho riešenia spotrebiteľských
+          sporov. Platforma Európskej komisie na riešenie sporov online
+          (ODR) bola 20. júla 2025 zrušená; aktuálny zoznam subjektov
+          riešenia spotrebiteľských sporov v členských štátoch EÚ
+          nájdeš na stránke Európskej komisie:{" "}
+          <a
+            href="https://consumer-redress.ec.europa.eu/dispute-resolution-bodies"
+            target="_blank"
+            rel="noreferrer"
+            className="font-bold text-[var(--accent)] underline"
+          >
+            consumer-redress.ec.europa.eu/dispute-resolution-bodies
+          </a>
+          .
+        </p>
+      </TermsSection>
+
+      <TermsSection title="11. Ochrana osobných údajov (GDPR)">
+        <p>
+          Prevádzkovateľom osobných údajov je Anton Schmid, majiteľ
+          Edie chatt, Zur alten Höhle 1, 35325 Mücke, Nemecko (e-mail:{" "}
+          <a
+            href="mailto:ediechatt@gmail.com"
+            className="font-bold text-[var(--accent)] underline"
+          >
+            ediechatt@gmail.com
+          </a>
+          ). Spracúvame len údaje potrebné na prevádzku účtu
+          a služieb: meno, e-mail a heslo (uložené len ako zabezpečený
+          odtlačok), dátum narodenia, profilovú fotku, ak si ju pridáš,
+          správy a darčeky, ktoré odošleš, históriu mincí a transakcií,
+          záznamy o pokusoch o prihlásenie a bezpečnostné udalosti účtu
+          (bod 15), a pri výplate meno držiteľa účtu a IBAN.
+        </p>
+        <p>
+          Právne základy: plnenie zmluvy (čl. 6 ods. 1 písm. b) GDPR) —
+          účet, chaty, hovory a mince; plnenie právnej povinnosti
+          (čl. 6 ods. 1 písm. c) GDPR) — overenie veku 18+ z dátumu
+          narodenia a účtovné záznamy; oprávnený záujem (čl. 6 ods. 1
+          písm. f) GDPR) — bezpečnosť a prevencia zneužitia vrátane
+          nahlásení a blokovaní. Údaje nepredávame a neposkytujeme ich
+          na marketingové účely.
+        </p>
+        <p>
+          Ako dlho údaje držíme (lehoty uchovania): údaje účtu (meno,
+          e-mail, dátum narodenia, profilová fotka) po dobu existencie
+          účtu; po zrušení účtu sa vymažú najneskôr do 30 dní od
+          zrušenia. Správy a darčeky v bežných chatoch a v miestnosti
+          sa uchovávajú po dobu existencie účtu, aby si k nim mal
+          prístup; správy a darčeky v hotelových izbách sa mažú
+          automaticky po 24 hodinách a videohovory sa nenahrávajú.
+          Záznamy o transakciách mincí, darčekoch, výplatách
+          a objednávkach v Obchode, ktoré sú účtovnými záznamami, sa
+          uchovávajú 10 rokov od konca účtovného roka, ktorého sa
+          týkajú, ako vyžaduje zákon o účtovníctve. Bezpečnostné
+          záznamy účtu (prihlásenia, pokusy o prihlásenie, zmeny
+          bankového účtu, operácie zastavené na limite — bod 15) sa
+          uchovávajú 12 mesiacov. Nahlásenia a blokovania sa
+          uchovávajú po dobu potrebnú na ich vybavenie a na ochranu
+          komunity, najdlhšie 24 mesiacov od vybavenia. Dátum
+          narodenia sa používa výlučne na overenie veku. Po uplynutí
+          lehoty sa údaje vymažú alebo anonymizujú.
+        </p>
+        <p>
+          Tvoje práva: prístup k údajom, ich oprava, vymazanie,
+          obmedzenie spracúvania, prenosnosť, námietka proti
+          spracúvaniu a odvolanie súhlasu tam, kde je spracúvanie na
+          súhlase založené. Uplatníš ich u prevádzkovateľa e-mailom na{" "}
+          <a
+            href="mailto:ediechatt@gmail.com"
+            className="font-bold text-[var(--accent)] underline"
+          >
+            ediechatt@gmail.com
+          </a>{" "}
+          alebo priamo v aplikácii. Máš aj právo podať sťažnosť na Úrad
+          na ochranu osobných údajov Slovenskej republiky.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="12. Pravidlá komunity">
+        <p>
+          Tieto pravidlá komunity sú súčasťou podmienok a platia pre
+          všetok obsah a správanie v celej aplikácii — v chatoch,
+          videohovoroch a hlasových hovoroch, v miestnosti,
+          v hotelových izbách, v profile (meno a profilová fotka)
+          aj v darčekoch vrátane vlastných foto a video darčekov.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            12.1 Zakázaný obsah a správanie.
+          </strong>{" "}
+          Zakázané je najmä:
+        </p>
+        <p>
+          • Nenávistné prejavy — obsah, ktorý útočí na osobu alebo
+          skupinu, ponižuje ju alebo proti nej podnecuje nenávisť či
+          násilie pre jej rasu, farbu pleti, národnosť, etnický pôvod,
+          náboženstvo alebo vieru, pohlavie, sexuálnu orientáciu,
+          rodovú identitu, zdravotné postihnutie, vek alebo inú
+          zákonom chránenú vlastnosť.
+        </p>
+        <p>
+          • Diskriminácia — vylučovanie, ponižovanie alebo
+          znevýhodňovanie osôb z dôvodov uvedených pri nenávistných
+          prejavoch, vrátane odmietania komunikácie alebo služieb
+          v aplikácii len z takéhoto dôvodu.
+        </p>
+        <p>
+          • Sexuálny obsah — pornografický alebo sexuálne explicitný
+          obsah, sexuálne návrhy voči osobe, ktorá o ne nestojí,
+          a akýkoľvek sexuálny obsah v miestnosti, v hotelových
+          izbách a v profile.
+        </p>
+        <p>
+          • Násilný obsah — zobrazenie alebo oslavovanie násilia,
+          týrania alebo mučenia, vyhrážanie sa násilím alebo
+          ublížením, a návody na výrobu zbraní alebo na násilné činy.
+        </p>
+        <p>
+          • Obsah ohrozujúci deti — akýkoľvek obsah, ktorý deti
+          sexualizuje, zneužíva alebo ohrozuje, vrátane pokusov
+          o nadviazanie kontaktu s maloletou osobou. Takýto obsah
+          prevádzkovateľ bezodkladne odstraňuje, účet ruší a oznamuje
+          orgánom činným v trestnom konaní. Edie chatt je len pre
+          dospelých (bod 1) — prítomnosť maloletej osoby v aplikácii
+          je sama osebe zakázaná.
+        </p>
+        <p>
+          • Sebapoškodzovanie — obsah, ktorý povzbudzuje, oslavuje
+          alebo dáva návod na sebapoškodzovanie alebo samovraždu.
+          Obsah, v ktorom osoba hovorí o vlastných ťažkostiach bez
+          povzbudzovania iných, nie je zakázaný; prevádzkovateľ môže
+          takej osobe poslať kontakty na odbornú pomoc.
+        </p>
+        <p>
+          • Nezákonný obsah — obsah, ktorého zverejnenie alebo šírenie
+          porušuje zákon, vrátane ponúk drog a iných zakázaných látok,
+          nelegálnych zbraní, návodov na trestnú činnosť a obchodovania
+          s ľuďmi.
+        </p>
+        <p>
+          • Podvody — podvodné ponuky a súťaže, vydávanie falošných
+          sľubov zárobku, phishing (vylákanie hesla, údajov karty alebo
+          iných prístupových údajov), žiadanie peňazí pod falošnou
+          zámienkou a iná podvodná činnosť. Prevádzkovateľ ani Edie
+          chatt nikdy nepýtajú heslo (bod 15).
+        </p>
+        <p>
+          • Vydávanie sa za iného — vydávanie sa za inú skutočnú
+          osobu, za prevádzkovateľa, zamestnanca alebo podporu Edie
+          chatt, alebo používanie cudzieho mena či cudzej fotky tak,
+          aby to iných uviedlo do omylu, kto si.
+        </p>
+        <p>
+          • Zverejňovanie cudzích údajov — zverejnenie alebo poslanie
+          osobných údajov inej osoby bez jej súhlasu, napríklad jej
+          adresy, telefónneho čísla, e-mailu, IBAN, čísla dokladu,
+          hesla alebo súkromných správ a fotiek.
+        </p>
+        <p>
+          • Porušovanie práv iných — obsah, ku ktorému nemáš práva
+          (autorské práva, ochranné známky, právo na ochranu
+          osobnosti a súkromia), a obsah, ktorý porušuje práva iných
+          osôb akýmkoľvek iným spôsobom.
+        </p>
+        <p>
+          • Spam a obťažovanie — nevyžiadané hromadné správy, opakované
+          nechcené kontaktovanie, obťažovanie, prenasledovanie
+          (stalking) a kontaktovanie osoby, ktorá ťa zablokovala,
+          z iného účtu.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            12.2 Pravidlá pre chaty.
+          </strong>{" "}
+          V chatoch píš len obsah, ktorý by si povedal aj osobne.
+          Zakázané je posielať zakázaný obsah podľa bodu 12.1, reťazové
+          správy a spam, nevyžiadanú reklamu a odkazy na podvodné
+          stránky. Rešpektuj blokovanie: ak ťa niekto zablokuje, nesmieš
+          ho kontaktovať z iného účtu ani cez iného používateľa.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            12.3 Pravidlá pre videohovory a hlasové hovory.
+          </strong>{" "}
+          Počas hovoru platia rovnaké zákazy ako v chatoch; zakázaný je
+          najmä sexuálny alebo násilný obsah namierený voči účastníkom
+          hovoru a akékoľvek správanie, s ktorým účastníci nesúhlasia.
+          Je zakázané nahrávať hovor, zhotovovať z neho zvukový alebo
+          obrazový záznam, snímku obrazovky alebo fotografiu bez
+          výslovného súhlasu všetkých účastníkov hovoru; taký záznam
+          sa nesmie ani ďalej šíriť. Edie chatt hovory sám nenahráva.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            12.4 Pravidlá pre miestnosť a hotel.
+          </strong>{" "}
+          V miestnosti platia pravidlá komunity v celom rozsahu;
+          zakladateľ miestnosti môže pridať vlastné pravidlá, ktoré
+          týmto pravidlám nesmú odporovať. Pre hotelové izby platia aj
+          „Podmienky prenájmu a pravidlá hotela“ (bod 9): za prenajatú
+          izbu a za to, čo sa v nej deje, zodpovedá nájomca; do izby
+          smie pozvať len dospelé osoby a kód izby smie dať len im.
+          Zakázaný obsah v miestnosti alebo v hotelovej izbe môže
+          prevádzkovateľ odstrániť a miestnosť alebo prenájom
+          predčasne ukončiť bez vrátenia mincí.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            12.5 Vlastné foto a video darčeky.
+          </strong>{" "}
+          Pre vlastné foto a video darčeky z exkluzívnej sekcie platí:
+          odoslať smieš len vlastnú fotku alebo video, ku ktorým máš
+          práva. Je zakázané posielať obsah, ktorý zobrazuje inú osobu
+          bez jej súhlasu, alebo akýkoľvek nezákonný obsah; za obsah
+          vlastného darčeka zodpovedá odosielateľ.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            12.6 Nahlasovanie a jeho vybavenie.
+          </strong>{" "}
+          Každý používateľ môže kontakt alebo obsah nahlásiť alebo
+          kontakt zablokovať priamo v konverzácii; nahlásenie je voči
+          nahlásenej osobe anonymné. Prevádzkovateľ každé nahlásenie
+          posúdi a vybaví bez zbytočného odkladu, najneskôr do 7 dní
+          od jeho prijatia; nahlásenia obsahu ohrozujúceho deti alebo
+          bezprostredného nebezpečenstva vybavuje prednostne
+          a bezodkladne. O výsledku vybavenia nahlásenia prevádzkovateľ
+          nahlasujúceho informuje v aplikácii alebo e-mailom, ak je to
+          možné.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            12.7 Sankcie.
+          </strong>{" "}
+          Pri porušení pravidiel komunity alebo týchto podmienok
+          prevádzkovateľ podľa závažnosti a opakovania porušenia
+          postupuje v tomto poradí: (1) upozornenie používateľa,
+          (2) odstránenie zakázaného obsahu, (3) dočasné obmedzenie
+          funkcií (posielanie správ, hovory alebo platené funkcie),
+          (4) trvalé obmedzenie platených funkcií, (5) zrušenie účtu.
+          Pri závažnom porušení — najmä pri obsahu ohrozujúcom deti,
+          podvode, vyhrážaní sa násilím alebo opakovanom porušovaní po
+          upozornení — môže prevádzkovateľ účet zrušiť okamžite, bez
+          predchádzajúcich krokov. Zrušením účtu zaniká aj nárok na
+          mince a nákupný zostatok na účte; v skúšobnej prevádzke
+          (bod 5) mince nemajú skutočnú peňažnú hodnotu.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            12.8 Odvolanie.
+          </strong>{" "}
+          Proti sankcii podľa bodu 12.7 sa môžeš odvolať e-mailom na{" "}
+          <a
+            href="mailto:ediechatt@gmail.com"
+            className="font-bold text-[var(--accent)] underline"
+          >
+            ediechatt@gmail.com
+          </a>{" "}
+          do 14 dní od jej oznámenia. Prevádzkovateľ odvolanie preskúma
+          a rozhodne o ňom do 14 dní od doručenia; ak bola sankcia
+          uložená nesprávne, zruší ju a obmedzené funkcie alebo účet
+          obnoví.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="13. Zodpovednosť a rozhodné právo">
+        <p>
+          Tieto podmienky sa riadia právom Slovenskej republiky; tým nie
+          sú dotknuté kogentné práva spotrebiteľa podľa práva Európskej
+          únie a štátu jeho obvyklého pobytu. Nič v týchto podmienkach
+          neobmedzuje zodpovednosť prevádzkovateľa, ktorú podľa zákona
+          nemožno obmedziť. V skúšobnej prevádzke (bod 5) prevádzkovateľ
+          nezodpovedá za peňažnú hodnotu mincí, pretože mince žiadnu
+          skutočnú peňažnú hodnotu nemajú.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="14. Zmeny podmienok">
+        <p>
+          Prevádzkovateľ môže tieto podmienky zmeniť, najmä ak sa zmení
+          zákon. Nová verzia platí až po tom, čo ju používateľ v aplikácii
+          uvidí a prijme; dovtedy sa účet správa ako účet bez potvrdeného
+          súhlasu (bod 2).
+        </p>
+      </TermsSection>
+
+      <TermsSection title="15. Ochrana proti podvodom a bezpečnosť účtu">
+        <p>
+          Heslo sa ukladá len ako zabezpečený odtlačok (hash so soľou),
+          nikdy nie v čitateľnej podobe. Pri registrácii musí mať heslo
+          aspoň 8 znakov a obsahovať písmená aj číslice. Po 5
+          neúspešných pokusoch o prihlásenie v priebehu 15 minút sa
+          prihlásenie na účet z bezpečnostných dôvodov na 15 minút
+          zamkne; úspešné prihlásenie počítadlo neúspešných pokusov
+          vynuluje.
+        </p>
+        <p>
+          Proti zneužitiu účtu platia denné bezpečnostné limity
+          (posledných 24 hodín): nákup mincí najviac 500 €, odoslané
+          darčeky najviac 1 000 € v minciach, premena mincí na nákupný
+          zostatok najviac 1 000 € a výplaty najviac 3, pričom medzi
+          dvoma výplatami musí byť prestávka aspoň 10 minút. Operáciu
+          nad limit server odmietne a pokus sa zaznamená. Proti spamu
+          platí limit 60 správ za minútu z jedného účtu.
+        </p>
+        <p>
+          Prihlásenia a neúspešné pokusy o prihlásenie, uloženie
+          a zmena bankového účtu, výplaty a operácie zastavené na limite
+          sa zapisujú do bezpečnostného záznamu účtu, ktorý si
+          používateľ môže kedykoľvek pozrieť v sekcii Bezpečnosť; tam
+          si tiež môže jedným tlačidlom odhlásiť všetky ostatné
+          zariadenia. Spracúvanie týchto záznamov je oprávneným záujmom
+          prevádzkovateľa podľa bodu 11 (bezpečnosť a prevencia
+          zneužitia).
+        </p>
+        <p>
+          Kontakt, ktorého nahlásia aspoň 3 rôzni používatelia, sa
+          automaticky označí prevádzkovateľovi na kontrolu; pri porušení
+          pravidiel môže prevádzkovateľ postupovať podľa bodu 12.
+          Výplata je možná len na bankový účet vedený na meno samotného
+          používateľa a IBAN sa pri uložení kontroluje formátom
+          a kontrolným súčtom (bod 8).
+        </p>
+        <p>
+          Používateľ je povinný chrániť svoje heslo a prístup k svojmu
+          účtu a nesmie ich poskytnúť inej osobe. Prevádzkovateľ ani
+          Edie chatt nikdy nepýtajú heslo v chate, e-mailom ani
+          telefonicky — kto heslo pýta, je podvodník; taký kontakt
+          nahlás a zablokuj priamo v konverzácii. Podozrenie na zneužitie
+          účtu môže používateľ oznámiť prevádzkovateľovi kontaktmi
+          uvedenými na začiatku týchto podmienok.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="16. Zrušenie účtu, export a výmaz údajov">
+        <p>
+          Účet si môžeš kedykoľvek zrušiť. Žiadosť o zrušenie účtu
+          pošli e-mailom z adresy, ktorou si sa registroval, na{" "}
+          <a
+            href="mailto:ediechatt@gmail.com"
+            className="font-bold text-[var(--accent)] underline"
+          >
+            ediechatt@gmail.com
+          </a>{" "}
+          alebo priamo v aplikácii správou prevádzkovateľovi (nájdi
+          Antona Schmida cez „Pridať človeka“). Prevádzkovateľ môže
+          pred zrušením overiť, že žiadosť pochádza od majiteľa účtu,
+          a zrušenie ti potvrdí. Účet a prístup k nemu sa zrušia
+          bez zbytočného odkladu, najneskôr do 30 dní od potvrdenia
+          žiadosti.
+        </p>
+        <p>
+          Pred zrušením alebo kedykoľvek počas existencie účtu si
+          môžeš vyžiadať export (kópiu) svojich údajov — právo na
+          prenosnosť podľa bodu 11. Export obsahuje údaje tvojho účtu
+          a tvoje transakcie mincí, darčekov a výplat v štruktúrovanom,
+          bežne používanom formáte; prevádzkovateľ ho poskytne
+          najneskôr do 30 dní od žiadosti. Správy, ktoré si poslal iným
+          používateľom, zostávajú u príjemcov ako súčasť ich
+          konverzácií aj po zrušení tvojho účtu, bez tvojho mena
+          a profilu, ak si ich príjemca sám nevymaže.
+        </p>
+        <p>
+          Po zrušení účtu sa tvoje osobné údaje vymažú podľa lehôt
+          v bode 11, okrem údajov, ktoré musí prevádzkovateľ uchovať
+          zo zákona (najmä účtovné záznamy 10 rokov). Zrušením účtu
+          zanikajú mince a nákupný zostatok na účte bez náhrady;
+          v skúšobnej prevádzke (bod 5) nemajú skutočnú peňažnú
+          hodnotu. Účet môže zrušiť aj prevádzkovateľ — pri porušení
+          podmienok podľa bodu 12.7 alebo pri účte, ktorý sa dlhodobo
+          nepoužíva, po predchádzajúcom upozornení e-mailom.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="17. Licencia na obsah, ktorý nahráš">
+        <p>
+          Obsah, ktorý do Edie chatt nahráš alebo v ňom vytvoríš —
+          profilová fotka, správy, vlastné foto a video darčeky
+          a ďalší obsah — zostáva tvoj. Nahraním udeľuješ
+          prevádzkovateľovi nevýhradnú, bezodplatnú a celosvetovú
+          licenciu tento obsah ukladať, zobrazovať, prenášať
+          a technicky spracúvať (napríklad zmenšiť fotku alebo prehrať
+          video) v rozsahu potrebnom na prevádzku aplikácie
+          a doručenie obsahu tým, ktorým ho posielaš. Prevádzkovateľ
+          tvoj obsah nepredáva a nepoužíva ho na reklamu bez tvojho
+          súhlasu.
+        </p>
+        <p>
+          Licencia zaniká vymazaním obsahu alebo zrušením účtu,
+          okrem: kópií v zálohách, ktoré sa vymažú v bežnom cykle
+          zálohovania, najviac do 90 dní; obsahu, ktorý si už poslal
+          iným používateľom (zostáva súčasťou ich konverzácií podľa
+          bodu 16); a záznamov, ktoré zákon vyžaduje uchovať podľa
+          bodu 11. Nahraním potvrdzuješ, že k obsahu máš práva a že
+          osoby, ktoré obsah zobrazuje, s jeho použitím súhlasia
+          (body 12.1 a 12.5).
+        </p>
+      </TermsSection>
+    </div>
+  );
+}
+
+/** The global panel with the full 18+ terms, opened from anywhere. */
+export function TermsPanel() {
+  const { termsOpen, setTermsOpen, t } = useSettings();
+  if (!termsOpen) return null;
+  return (
+    <div
+      className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("termsTitle")}
+      onClick={() => setTermsOpen(false)}
+    >
+      <div
+        className="glass flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] shadow-2xl sm:rounded-[28px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 border-b border-[var(--border)] px-5 py-4">
+          <AgeBadge />
+          <h2 className="min-w-0 flex-1 text-lg font-black text-[var(--text)]">
+            {t("termsTitle")}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setTermsOpen(false)}
+            aria-label={t("close")}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-alt)] text-[var(--text)]"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 pb-safe">
+          <TermsContent />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The global age gate: a signed-in user whose account has no confirmed
+ * 18+ status (created before the 18+ terms, or a new terms version is
+ * waiting) cannot use any part of the app until they confirm their
+ * date of birth, their age and the terms here. The server enforces
+ * the same rule for every paid function.
+ */
+export function AgeGate({
+  token,
+  user,
+  onLogout,
+}: {
+  token: string;
+  user: CurrentUser;
+  onLogout: () => void;
+}) {
+  const { t, tu } = useSettings();
+  const queryClient = useQueryClient();
+  const [dob, setDob] = useState(user.dateOfBirth ?? "");
+  const [adult, setAdult] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [error, setError] = useState("");
+
+  const confirm = useMutation({
+    mutationFn: async () =>
+      await api.confirmAdult({
+        token,
+        dateOfBirth: dob,
+        adultConfirmed: adult,
+        termsAccepted: terms,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+    onError: (e) => setError(e.message),
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!dob) {
+      setError(tu("gateErrDob"));
+      return;
+    }
+    if (!adult) {
+      setError(tu("gateErrAdult"));
+      return;
+    }
+    if (!terms) {
+      setError(tu("gateErrTerms"));
+      return;
+    }
+    confirm.mutate();
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
+      <div className="text-center">
+        <span className="inline-flex">
+          <AgeBadge />
+        </span>
+        <h1 className="mt-3 text-3xl font-black text-[var(--text)]">
+          {t("ageGateTitle")}
+        </h1>
+        <p className="mt-2 text-[var(--dim)]">{t("ageGateText")}</p>
+        <p className="mt-2 text-sm font-bold text-[var(--text)]">
+          {user.name} · {user.email}
+        </p>
+      </div>
+
+      <form
+        onSubmit={submit}
+        className="glass mt-6 rounded-[28px] p-5 shadow-sm"
+      >
+        <AdultConfirmationFields
+          dob={dob}
+          setDob={setDob}
+          adult={adult}
+          setAdult={setAdult}
+          terms={terms}
+          setTerms={setTerms}
+        />
+        {error && (
+          <p className="mt-4 rounded-2xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={confirm.isPending}
+          className="mt-5 w-full rounded-full py-3 text-lg font-black text-white shadow-md disabled:opacity-60"
+          style={{
+            background:
+              "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+          }}
+        >
+          {confirm.isPending ? t("working") : t("ageConfirmBtn")}
+        </button>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 font-extrabold text-[var(--text)]"
+        >
+          <LogOut size={17} /> {t("logout")}
+        </button>
+      </form>
+    </div>
+  );
+}

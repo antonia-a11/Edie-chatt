@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- "Add to home screen": when Ediechatt is added to a phone's home
+         screen it gets a standard-size app icon (the owner's cat photo)
+         and opens on the whole screen, with no browser bars — like a
+         store app. Android/Chrome additionally read the web app
+         manifest, which the app injects at startup (see
+         client/src/install.ts) because the bundler hashes asset names.
+         iPhones use the apple-touch-icon and the apple-mobile-web-app
+         tags below for the same result. -->
+    <meta name="theme-color" content="#0084ff" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Ediechatt" />
+    <meta name="application-name" content="Ediechatt" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <!-- iOS launch (startup) images are injected at startup by
+         client/src/install.ts, for the same reason as the manifest:
+         the bundler renames every asset, so static hrefs here could
+         never name the real files. With a matching launch image,
+         Safari's "Add to Home Screen" creates the real app entry
+         instead of a separate web-page shortcut next to it. -->
+    <link rel="icon" type="image/png" sizes="180x180" href="./icon-180.png" />
+    <title>Ediechatt</title>
+    <script src="./src/main.tsx" type="module"></script>
+  </head>
+  <body>
+    <div id="root" class="hatch-space-root" data-hatch-space-root></div>
+  </body>
+</html>

@@ -1,0 +1,153 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796748375162,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796748375162,
+      "tag": "0002_messenger_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796748375162,
+      "tag": "0003_user_accounts_and_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796749107995,
+      "tag": "0004_owner_commissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796749107995,
+      "tag": "0005_bank_details_and_payouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796749975907,
+      "tag": "0006_add_rooms_public_private",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796759297584,
+      "tag": "0007_add_blocks_and_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796760973752,
+      "tag": "0008_add_room_follows",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796762736221,
+      "tag": "0009_keep_only_one_room",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796763624528,
+      "tag": "0010_add_call_sessions_and_signals",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796764562340,
+      "tag": "0011_add_friend_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796765317205,
+      "tag": "0012_add_user_profile_photo",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796775178417,
+      "tag": "0013_add_adult_18plus_confirmation",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796776834720,
+      "tag": "0014_add_room_group_call_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796798210904,
+      "tag": "0015_add_hotel_rooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796799153455,
+      "tag": "0016_add_hotel_rental_rotating_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796807650089,
+      "tag": "0017_add_media_gift_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796813572784,
+      "tag": "0018_add_marketplace_shop_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796814446554,
+      "tag": "0019_add_fraud_protection_security_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796838550419,
+      "tag": "0020_add_call_invites_and_group_participants",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796945157763,
+      "tag": "0021_add_social_sign_in_providers",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,567 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --font-sans: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #eef2fd;
+  --surface: #ffffff;
+  --surface-alt: #e9edf8;
+  --text: #16182b;
+  --dim: #68708e;
+  --border: #dde3f2;
+  --accent: #0084ff;
+  --accent-deep: #7b61ff;
+  --on-accent: #ffffff;
+  --gift: #f43f8e;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-alt);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+  /* Whole-app backdrop: a bold rainbow wash — fully saturated pink,
+     blue, green, orange and violet light fields over a rich rainbow
+     base gradient, fixed so it stays put while content scrolls. */
+  --app-background:
+    radial-gradient(1100px 750px at 10% -10%, rgba(255, 45, 120, 0.68), rgba(255, 45, 120, 0) 60%),
+    radial-gradient(950px 700px at 108% 5%, rgba(0, 110, 255, 0.68), rgba(0, 110, 255, 0) 58%),
+    radial-gradient(820px 620px at 92% 58%, rgba(0, 225, 150, 0.55), rgba(0, 225, 150, 0) 60%),
+    radial-gradient(780px 560px at 4% 64%, rgba(255, 165, 0, 0.62), rgba(255, 165, 0, 0) 60%),
+    radial-gradient(1050px 880px at 50% 118%, rgba(140, 55, 255, 0.68), rgba(140, 55, 255, 0) 62%),
+    linear-gradient(165deg, #5db9ff 0%, #b06bff 26%, #ff4fa0 52%, #ff8a3c 78%, #ffd23f 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1020;
+    --surface: #1c2036;
+    --surface-alt: #282d49;
+    --text: #f2f3fa;
+    --dim: #9aa1bd;
+    --border: #30365a;
+    --accent: #3395ff;
+    --accent-deep: #9d8cff;
+    --gift: #ff6ba8;
+    --app-background:
+      radial-gradient(1100px 750px at 10% -10%, rgba(255, 45, 120, 0.6), rgba(255, 45, 120, 0) 60%),
+      radial-gradient(950px 700px at 108% 5%, rgba(0, 110, 255, 0.65), rgba(0, 110, 255, 0) 58%),
+      radial-gradient(820px 620px at 92% 58%, rgba(0, 230, 160, 0.45), rgba(0, 230, 160, 0) 60%),
+      radial-gradient(780px 560px at 4% 64%, rgba(255, 150, 0, 0.45), rgba(255, 150, 0, 0) 60%),
+      radial-gradient(1050px 880px at 50% 118%, rgba(150, 60, 255, 0.65), rgba(150, 60, 255, 0) 62%),
+      linear-gradient(165deg, #0a2f7a 0%, #3d0f8f 26%, #8f0f56 52%, #8f3d08 78%, #7a5c00 100%);
+  }
+}
+
+/* The beautiful backdrop itself, applied to the app root. */
+.app-bg {
+  background: var(--app-background);
+  background-attachment: fixed;
+}
+
+/* Translucent panel that lets the backdrop glow through, used for the
+   header, tab bar, composer and list cards. */
+.glass {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+/* Bottom padding that clears BOTH the device safe area and the host
+   app's own bottom bar. The Muse shell overlays its tab bar on the
+   bottom of the page and reports its height as --bottom-padding;
+   pb-safe (env(safe-area-inset-bottom) alone) misses that part, which
+   left bottom bars — the main tab bar, the call controls — with their
+   lower half hidden behind the shell's bar on phones. Mirrors the
+   clearance the SDK itself uses for its fixed bottom notices:
+   bottom-padding + safe-area inset. */
+.pb-host-safe {
+  padding-bottom: calc(
+    var(--bottom-padding, 0px) + var(--twsa-safe-area-inset-bottom, 0px)
+  );
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+  }
+}
+
+@keyframes call-pulse {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.call-pulse-ring {
+  animation: call-pulse 1.6s ease-out infinite;
+}
+
+/* ---- Gift video effects ------------------------------------------------ */
+/* Gentle bobbing of gift icons in the gallery and on chat gift cards. */
+@keyframes gift-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+.gift-icon-bob {
+  animation: gift-bob 3.2s ease-in-out infinite;
+}
+/* Gift cards keep a plain clipped surface. There is deliberately no
+   light sweep across them: a bright band endlessly crossing every
+   card read as blinking and was removed at the owner's request. */
+.gift-card-fx {
+  position: relative;
+  overflow: hidden;
+}
+/* Full-screen celebration when a gift is sent or arrives in the chat. */
+@keyframes fx-pop {
+  0% { transform: scale(0.3); opacity: 0; }
+  55% { transform: scale(1.12); opacity: 1; }
+  75% { transform: scale(0.96); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.fx-pop {
+  animation: fx-pop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes fx-ring {
+  0% { transform: scale(0.55); opacity: 0.7; }
+  100% { transform: scale(2.3); opacity: 0; }
+}
+.fx-ring {
+  animation: fx-ring 1.5s ease-out infinite;
+}
+@keyframes fx-rise {
+  0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% {
+    transform: translateY(-46vh) translateX(var(--drift, 0px)) rotate(40deg);
+    opacity: 0;
+  }
+}
+.fx-particle {
+  animation: fx-rise 2.3s ease-out both;
+}
+@keyframes fx-fall {
+  0% { transform: translateY(-6vh) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(58vh) rotate(340deg); opacity: 0; }
+}
+.fx-confetti {
+  animation: fx-fall 2.4s ease-in both;
+}
+@keyframes fx-fadeout {
+  to { opacity: 0; }
+}
+.fx-overlay {
+  animation: fx-fadeout 0.4s ease-in 2.05s both;
+}
+
+/* ---- Banknote 3D presentation ------------------------------------------ */
+/* Ediechatt's own play-banknote picture floating in 3D space:
+   perspective tilt, deep soft shadow and a slow levitation that
+   keeps the tilt. */
+.banknote-stage {
+  perspective: 900px;
+}
+.banknote-3d {
+  transform: rotateX(10deg) rotateY(-16deg) rotateZ(2deg);
+  transform-style: preserve-3d;
+  border-radius: 10px;
+  box-shadow:
+    -18px 24px 34px rgba(10, 12, 40, 0.35),
+    -4px 8px 14px rgba(10, 12, 40, 0.25);
+  animation: banknote-float 5.5s ease-in-out infinite;
+}
+@keyframes banknote-float {
+  0%, 100% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(2deg) translateY(0); }
+  50% { transform: rotateX(8deg) rotateY(-11deg) rotateZ(1deg) translateY(-7px); }
+}
+/* Full-screen banknote celebration: the note flips in from the side. */
+@keyframes fx-banknote-in {
+  0% { transform: perspective(1100px) rotateY(88deg) rotateX(6deg) scale(0.7); opacity: 0; }
+  55% { transform: perspective(1100px) rotateY(-14deg) rotateX(3deg) scale(1.04); opacity: 1; }
+  75% { transform: perspective(1100px) rotateY(6deg) rotateX(2deg) scale(0.99); }
+  100% { transform: perspective(1100px) rotateY(-8deg) rotateX(2deg) scale(1); opacity: 1; }
+}
+.fx-banknote {
+  animation:
+    fx-banknote-in 0.8s cubic-bezier(0.2, 1.2, 0.3, 1) both,
+    banknote-float 5.5s ease-in-out 0.85s infinite;
+  border-radius: 12px;
+  box-shadow:
+    -24px 34px 60px rgba(0, 0, 0, 0.55),
+    -6px 10px 22px rgba(0, 0, 0, 0.4);
+}
+.fx-overlay-banknote {
+  animation: fx-fadeout 0.4s ease-in 2.6s both;
+}
+
+/* ---- Ad space ----------------------------------------------------------- */
+/* Reserved advertising slots: a warm amber edge sets them apart from
+   chat content while the glass panel keeps them inside the app design.
+   The label "REKLAMA" in the markup does the legal marking; this is
+   only the visual frame. */
+.ad-slot {
+  border: 1px dashed color-mix(in srgb, #f59e0b 55%, var(--border));
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.08);
+}
+
+/* ---- Neon red frame ----------------------------------------------------- */
+/* A glowing neon-red frame around the whole app, on every screen: a
+   fixed overlay ring with layered red glows. The glow is STEADY — it
+   used to pulse, which made the whole screen blink, and the owner
+   asked for the blinking to stop. Purely decorative — it never
+   intercepts taps. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  border: 3px solid #ff2038;
+  box-shadow:
+    inset 0 0 14px rgba(255, 32, 56, 0.75),
+    inset 0 0 38px rgba(255, 32, 56, 0.38),
+    inset 0 0 90px rgba(255, 32, 56, 0.16),
+    0 0 18px rgba(255, 32, 56, 0.55);
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ---- Golden neon frame (chat search) ------------------------------------ */
+/* A glowing golden neon ring around the "Hľadať v mojich chatoch"
+   search field only: layered gold glows, STEADY (no pulse — the
+   pulsing read as blinking and was removed at the owner's request).
+   Decorative — the field stays fully usable. */
+.search-neon-gold {
+  border: 2px solid #ffd23f;
+  box-shadow:
+    0 0 10px rgba(255, 200, 40, 0.8),
+    0 0 26px rgba(255, 180, 0, 0.5),
+    0 0 48px rgba(255, 170, 0, 0.28),
+    inset 0 0 8px rgba(255, 214, 64, 0.35);
+}
+
+/* ---- Every gift moves --------------------------------------------------- */
+/* Every gift tile gently floats up and down (the icon inside bobs as
+   well), so the whole gallery feels alive; tiles in a row are offset
+   with per-tile animation delays from the markup. */
+@keyframes gift-tile-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.gift-tile-move {
+  animation: gift-tile-float 3.6s ease-in-out infinite;
+}
+
+/* ---- Neon gold frame around every gift --------------------------------- */
+/* Every gift in the gallery (and in the call gift panel) sits in a
+   beautiful square with a glowing neon-gold frame: a gold border with
+   layered gold glows. The glow is STEADY — with dozens of gifts on
+   screen, the old shared pulse made the whole gallery blink, and the
+   owner asked for the blinking to stop. Decorative — the gift stays
+   fully tappable. */
+.gift-neon-gold {
+  border: 2px solid #ffd23f;
+  box-shadow:
+    0 0 9px rgba(255, 200, 40, 0.75),
+    0 0 24px rgba(255, 180, 0, 0.45),
+    0 0 44px rgba(255, 170, 0, 0.22),
+    inset 0 0 7px rgba(255, 214, 64, 0.3);
+}
+
+/* ---- Neon gold bottom tab bar ------------------------------------------- */
+/* The bottom navigation (Chats, Calls, Rooms, Gifts): icons and labels
+   in neon gold. Inactive tabs are a softer gold; the active tab glows
+   bright neon gold like the search field's golden frame. */
+.tab-neon-gold {
+  color: #a97e12;
+}
+.tab-neon-gold[aria-current="page"] {
+  color: #ffd23f;
+  text-shadow:
+    0 0 8px rgba(255, 210, 63, 0.85),
+    0 0 18px rgba(255, 180, 0, 0.5);
+}
+.tab-neon-gold[aria-current="page"] svg {
+  filter: drop-shadow(0 0 6px rgba(255, 200, 40, 0.85));
+}
+@media (prefers-color-scheme: dark) {
+  .tab-neon-gold {
+    color: #c9a227;
+  }
+}
+
+/* ---- Neon gold top bar --------------------------------------------------- */
+/* The top header controls (video call, languages, settings, terms,
+   logout): icons and labels in neon gold, matching the bottom tab bar.
+   The filled video-call pill keeps its gold gradient background via the
+   inline style in App.tsx; this class covers the plain pill buttons. */
+.header-neon-gold {
+  color: #a97e12;
+}
+.header-neon-gold svg {
+  filter: drop-shadow(0 0 5px rgba(255, 200, 40, 0.55));
+}
+@media (prefers-color-scheme: dark) {
+  .header-neon-gold {
+    color: #ffd23f;
+    text-shadow:
+      0 0 8px rgba(255, 210, 63, 0.7),
+      0 0 16px rgba(255, 180, 0, 0.4);
+  }
+  .header-neon-gold svg {
+    filter: drop-shadow(0 0 6px rgba(255, 200, 40, 0.85));
+  }
+}
+
+/* ---- Beautiful frame around live camera video --------------------------- */
+/* When a person turns on their camera and is on air, their picture gets
+   a decorative picture frame: a shimmering gold–pink–violet–blue
+   gradient ring painted as a masked border, so only the ring shows.
+   Purely decorative overlay — it never intercepts taps. It is rendered
+   only while a live camera picture is on screen (see CallScreen and
+   RoomConversation), so a switched-off camera has no frame. */
+.live-video-frame {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  background: linear-gradient(
+    120deg,
+    #ffd23f,
+    #ff5fb0,
+    #8c37ff,
+    #00a2ff,
+    #00e696,
+    #ffd23f
+  );
+  background-size: 250% 250%;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: live-frame-shimmer 7s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes live-frame-shimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+/* The 1:1 call stage: the frame floats a little inside the full-screen
+   picture like a real picture frame, with a slightly thicker ring. */
+.live-video-frame-stage {
+  inset: 10px;
+  border-radius: 26px;
+  padding: 4px;
+}
+
+/* ---- Typing kitty (the Ediechatt avatar, alive) ------------------------- */
+/* The tricolour kitten at her notebook: paws tap the keyboard in
+   turns, the head bobs with the typing rhythm, ears twitch now and
+   then, eyes blink, the tail wags and the screen cursor blinks.
+   Purely decorative animation on the avatar (see TypingCat.tsx);
+   switched off under prefers-reduced-motion below. */
+.typing-cat-paw-l,
+.typing-cat-paw-r,
+.typing-cat-eye,
+.typing-cat-ear-l,
+.typing-cat-ear-r,
+.typing-cat-tail,
+.typing-cat-bob {
+  transform-box: fill-box;
+}
+.typing-cat-paw-l {
+  transform-origin: 50% 0%;
+  animation: cat-type 0.34s ease-in-out infinite alternate;
+}
+.typing-cat-paw-r {
+  transform-origin: 50% 0%;
+  animation: cat-type 0.34s ease-in-out -0.17s infinite alternate;
+}
+@keyframes cat-type {
+  0% { transform: translateY(-3.5px) rotate(-2deg); }
+  100% { transform: translateY(1.5px) rotate(1deg); }
+}
+.typing-cat-bob {
+  transform-origin: 50% 90%;
+  animation: cat-bob 0.68s ease-in-out infinite;
+}
+@keyframes cat-bob {
+  0%, 100% { transform: translateY(0) rotate(-0.7deg); }
+  50% { transform: translateY(2.2px) rotate(0.7deg); }
+}
+.typing-cat-eye {
+  transform-origin: 50% 50%;
+  animation: cat-blink 3.8s ease-in-out infinite;
+}
+@keyframes cat-blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.08); }
+  97% { transform: scaleY(1); }
+}
+.typing-cat-ear-l {
+  transform-origin: 85% 90%;
+  animation: cat-ear-twitch 5.2s ease-in-out infinite;
+}
+.typing-cat-ear-r {
+  transform-origin: 15% 90%;
+  animation: cat-ear-twitch 6.4s ease-in-out -3s infinite;
+}
+@keyframes cat-ear-twitch {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  91% { transform: rotate(-7deg); }
+  94% { transform: rotate(4deg); }
+  97% { transform: rotate(0deg); }
+}
+.typing-cat-tail {
+  transform-origin: 8% 92%;
+  animation: cat-tail-wag 1.7s ease-in-out infinite alternate;
+}
+@keyframes cat-tail-wag {
+  0% { transform: rotate(-4deg); }
+  100% { transform: rotate(6deg); }
+}
+.typing-cat-photo {
+  transform-origin: 50% 85%;
+  animation: cat-photo-bob 0.68s ease-in-out infinite;
+}
+@keyframes cat-photo-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(2.5px) rotate(1deg); }
+}
+.typing-cat-cursor {
+  animation: cat-cursor-blink 0.9s steps(1) infinite;
+}
+@keyframes cat-cursor-blink {
+  0%, 55% { opacity: 1; }
+  56%, 100% { opacity: 0.15; }
+}
+
+/* ---- Opening splash: the whole app opens under the logo ----------------- */
+/* When Ediechatt opens, a full-screen blue splash carrying the
+   COMPLETE logo as one picture — the owner's chosen logo image
+   (white "Ediechatt" wordmark on its own blue background, no
+   kitten) — covers the whole screen; the app loads underneath it
+   and the splash fades away on its own. It sits above even the neon
+   frame (z-index 9999) so the logo is the first thing seen, and it
+   stops intercepting taps the moment it starts fading. */
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    160deg,
+    #0a6cff 0%,
+    #0084ff 48%,
+    #0057d9 80%,
+    #7b61ff 140%
+  );
+  opacity: 1;
+  transition: opacity 0.5s ease;
+}
+.splash-screen-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The COMPLETE logo as one picture (white "Ediechatt" wordmark on
+   its blue background — the owner's chosen logo image), scaled as a
+   whole to half size: the full logo would span the splash width, so
+   the whole image is shown at 50% of that (max 320px, i.e. half of
+   the 640px full-size cap), never by shrinking the letters alone.
+   The image's own baked-in white corners are clipped by the same
+   rounding the logo itself uses, so only the blue logo shows. */
+.splash-logo {
+  width: min(50vw, 320px);
+  height: auto;
+  display: block;
+  border-radius: 22%;
+  border: 3px solid #ffd23f;
+  box-shadow:
+    0 0 12px rgba(255, 200, 40, 0.9),
+    0 0 32px rgba(255, 180, 0, 0.6),
+    0 0 64px rgba(255, 170, 0, 0.35),
+    inset 0 0 10px rgba(255, 214, 64, 0.4),
+    0 10px 34px rgba(0, 24, 90, 0.45);
+  animation: splash-logo-in 0.7s cubic-bezier(0.2, 1.25, 0.3, 1) both;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@keyframes splash-logo-in {
+  0% { transform: scale(0.8); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    animation: none;
+  }
+  .splash-logo {
+    animation: none;
+  }
+  .splash-screen {
+    transition: none;
+  }
+  .typing-cat-paw-l,
+  .typing-cat-paw-r,
+  .typing-cat-photo,
+  .typing-cat-bob,
+  .typing-cat-eye,
+  .typing-cat-ear-l,
+  .typing-cat-ear-r,
+  .typing-cat-tail,
+  .typing-cat-cursor {
+    animation: none;
+  }
+  .live-video-frame {
+    animation: none;
+  }
+  .gift-tile-move {
+    animation: none;
+  }
+  .call-pulse-ring {
+    animation: none;
+    opacity: 0;
+  }
+  .gift-icon-bob,
+  .fx-pop,
+  .fx-ring,
+  .fx-particle,
+  .fx-confetti,
+  .fx-overlay,
+  .fx-overlay-banknote,
+  .fx-banknote,
+  .banknote-3d {
+    animation: none !important;
+  }
+}

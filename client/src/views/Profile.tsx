@@ -1,0 +1,264 @@
+import { useRef, useState, type ChangeEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Camera, Trash2, X } from "lucide-react";
+import { fileToBase64 } from "../sdk-client";
+import { api } from "../api";
+import type { CurrentUser } from "../lib";
+import { useSettings } from "../settings";
+import { Avatar } from "./ChatList";
+import { AgeBadge } from "./Terms";
+
+// Downscales a picked photo to at most 512×512 and re-encodes it as
+// JPEG, so the upload stays small and the stored profile photo loads
+// fast everywhere it is shown.
+async function preparePhoto(
+  file: File,
+): Promise<{ dataBase64: string; mimeType: string }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("load failed"));
+      el.src = url;
+    });
+    const max = 512;
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx2d = canvas.getContext("2d");
+    if (!ctx2d) throw new Error("no canvas");
+    ctx2d.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.85),
+    );
+    if (!blob) throw new Error("no blob");
+    return await fileToBase64(blob);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * My profile: the signed-in user's big avatar, name and e-mail, plus
+ * the profile-photo controls — add / change a photo from the phone's
+ * gallery and remove it again. The photo is saved on the server and
+ * shown to everyone in Edie chatt wherever this user's avatar appears.
+ */
+export function ProfilePanel({
+  token,
+  user,
+  open,
+  onClose,
+}: {
+  token: string;
+  user: CurrentUser;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { t, setTermsOpen } = useSettings();
+  const queryClient = useQueryClient();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const refreshProfile = () => {
+    queryClient.invalidateQueries({ queryKey: ["me"] });
+    queryClient.invalidateQueries({ queryKey: ["contacts"] });
+    queryClient.invalidateQueries({ queryKey: ["people-all"] });
+    queryClient.invalidateQueries({ queryKey: ["people"] });
+    queryClient.invalidateQueries({ queryKey: ["friendRequests"] });
+    queryClient.invalidateQueries({ queryKey: ["calls"] });
+  };
+
+  const savePhoto = useMutation({
+    mutationFn: async (input: { dataBase64: string; mimeType: string }) =>
+      await api.setProfilePhoto({
+        token,
+        dataBase64: input.dataBase64,
+        mimeType: input.mimeType as "image/jpeg" | "image/png" | "image/webp",
+      }),
+    onSuccess: () => {
+      setNotice(t("photoSaved"));
+      refreshProfile();
+    },
+    onError: (e) => setError(e.message),
+  });
+
+  const removePhoto = useMutation({
+    mutationFn: async () => await api.removeProfilePhoto({ token }),
+    onSuccess: () => {
+      setNotice(t("photoRemoved"));
+      refreshProfile();
+    },
+    onError: (e) => setError(e.message),
+  });
+
+  if (!open) return null;
+
+  const busy = savePhoto.isPending || removePhoto.isPending;
+
+  const onPick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+    setNotice("");
+    if (!file.type.startsWith("image/")) {
+      setError(t("photoPickError"));
+      return;
+    }
+    try {
+      const prepared = await preparePhoto(file);
+      savePhoto.mutate(prepared);
+    } catch {
+      setError(t("photoPickError"));
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("profile")}
+      onClick={onClose}
+    >
+      <div
+        className="glass max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-5 shadow-xl pb-safe sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-1 text-lg font-black text-[var(--text)]">
+            {t("profile")}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("close")}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-alt)] text-[var(--text)]"
+          >
+            <X size={19} />
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-col items-center text-center">
+          <div className="relative">
+            <Avatar
+              name={user.name}
+              color={user.color}
+              size={112}
+              photoUrl={user.photoUrl}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+              aria-label={user.photoUrl ? t("changePhoto") : t("addPhoto")}
+              className="absolute -bottom-1 -right-1 flex h-11 w-11 items-center justify-center rounded-full text-white shadow-md disabled:opacity-60"
+              style={{
+                background:
+                  "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+              }}
+            >
+              <Camera size={20} />
+            </button>
+          </div>
+          <p className="mt-3 text-xl font-black text-[var(--text)]">
+            {user.name}
+          </p>
+          <p className="mt-2 max-w-xs text-sm font-semibold text-[var(--dim)]">
+            {t("photoHint")}
+          </p>
+          <div className="mt-4 w-full rounded-2xl bg-[var(--surface-alt)] px-4 py-3 text-left">
+            <p className="flex items-center gap-2">
+              <AgeBadge />
+              <span className="text-sm font-extrabold text-[var(--text)]">
+                {t("age18Only")}
+              </span>
+            </p>
+            {user.dateOfBirth && (
+              <p className="mt-1.5 text-sm font-semibold text-[var(--dim)]">
+                {t("ageDobInProfile")}:{" "}
+                <span className="font-bold text-[var(--text)]">
+                  {new Date(`${user.dateOfBirth}T00:00:00`).toLocaleDateString(
+                    "sk-SK",
+                  )}
+                </span>
+              </p>
+            )}
+            <p className="mt-1 text-sm font-semibold text-green-700 dark:text-green-400">
+              {t("ageConfirmedNote")}
+              {user.termsVersion ? ` (${user.termsVersion})` : ""}
+            </p>
+            <button
+              type="button"
+              onClick={() => setTermsOpen(true)}
+              className="mt-2 font-extrabold text-[var(--accent)] underline"
+            >
+              {t("viewTerms")}
+            </button>
+          </div>
+        </div>
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          aria-label={user.photoUrl ? t("changePhoto") : t("addPhoto")}
+          onChange={onPick}
+        />
+
+        <div className="mt-5 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={busy}
+            className="flex w-full items-center justify-center gap-2 rounded-full py-3 font-extrabold text-white shadow-md disabled:opacity-60"
+            style={{
+              background:
+                "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+            }}
+          >
+            <Camera size={19} />
+            {savePhoto.isPending
+              ? t("photoSaving")
+              : user.photoUrl
+                ? t("changePhoto")
+                : t("addPhoto")}
+          </button>
+          {user.photoUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setNotice("");
+                removePhoto.mutate();
+              }}
+              disabled={busy}
+              className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-red-300 py-2.5 font-extrabold text-red-500 disabled:opacity-60 dark:border-red-800"
+            >
+              <Trash2 size={17} />
+              {t("removePhoto")}
+            </button>
+          )}
+        </div>
+
+        {notice && (
+          <p className="mt-3 text-center text-sm font-extrabold text-green-600 dark:text-green-400">
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p className="mt-3 rounded-2xl bg-red-50 px-3 py-2 text-center text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

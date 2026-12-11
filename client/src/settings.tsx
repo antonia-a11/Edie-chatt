@@ -1,0 +1,775 @@
+import {
+createContext,
+useContext,
+useEffect,
+useMemo,
+useRef,
+useState,
+type ChangeEvent,
+type CSSProperties,
+type ReactNode,
+} from "react";
+import { BellRing, Check, Download, Globe, MapPin, Palette, Play, Search, Smartphone, Square, Trash, Upload, X } from "lucide-react";
+import {
+CUSTOM_RINGTONE_MAX_BYTES,
+DEFAULT_RINGTONE_ID,
+RINGTONES,
+RINGTONE_CUSTOM_ID,
+deleteCustomRingtone,
+loadCustomRingtoneName,
+loadRingtoneId,
+playRingtonePreview,
+saveCustomRingtone,
+saveRingtoneId,
+} from "./sound";
+import { useInstallState } from "./install";
+import { translateUi, type UKey, type UVars } from "./i18n-ui";
+import { setUiLang } from "./lib";
+import {
+BG_THEMES,
+COUNTRIES,
+LANGUAGES,
+bgThemeById,
+detectBrowserLanguage,
+translate,
+type BgTheme,
+type DetectedLocale,
+type TKey,
+} from "./i18n";
+
+const LANG_KEY = "edie-chat-lang";
+const LANG_AUTO_KEY = "edie-chat-lang-auto";
+const BG_KEY = "edie-chat-bg";
+
+function load(key: string, fallback: string): string {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function loadStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function save(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // storage unavailable — keep in memory only
+  }
+}
+
+interface SettingsValue {
+  lang: string;
+  setLang: (code: string) => void;
+  /** True when the language follows the detected country automatically. */
+  langAuto: boolean;
+  setLangAuto: (v: boolean) => void;
+  /** What the device reports right now (language, country, time zone). */
+  detected: DetectedLocale;
+  /** Apply the detected language once, without turning auto back on. */
+  applyDetectedLang: () => void;
+  theme: BgTheme;
+  themeId: string;
+  setThemeId: (id: string) => void;
+  t: (key: TKey) => string;
+  /** Translator for the chat / calls / rooms / gifts / hotel / shop /
+   *  security UI strings (i18n-ui), with {placeholder} substitution. */
+  tu: (key: UKey, vars?: UVars) => string;
+  /** Inline style that applies the chosen background (and dark-neon text). */
+  bgStyle: CSSProperties;
+  open: boolean;
+  setOpen: (v: boolean) => void;
+  langOpen: boolean;
+  setLangOpen: (v: boolean) => void;
+  /** The global 18+ terms panel (opened from the auth screen, the age
+   *  gate, the header, the profile, gifts and payouts). */
+  termsOpen: boolean;
+  setTermsOpen: (v: boolean) => void;
+}
+
+const SettingsContext = createContext<SettingsValue | null>(null);
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  // Detected once per mount from the device itself (locale + time zone).
+  const [detected] = useState<DetectedLocale>(() => detectBrowserLanguage());
+  const [langAuto, setLangAutoState] = useState<boolean>(() => {
+    const stored = loadStored(LANG_AUTO_KEY);
+    if (stored != null) return stored === "1";
+    // No stored preference yet: a person who already picked a language
+    // by hand keeps it (auto off); everyone else gets automatic on, so
+    // a first open in any country lands in that country's language.
+    return loadStored(LANG_KEY) == null;
+  });
+  const [lang, setLangState] = useState<string>(() => {
+    const storedAuto = loadStored(LANG_AUTO_KEY);
+    const autoOn = storedAuto != null ? storedAuto === "1" : loadStored(LANG_KEY) == null;
+    if (autoOn) return detected.lang;
+    return load(LANG_KEY, detected.lang);
+  });
+  const [themeId, setThemeIdState] = useState<string>(() =>
+    load(BG_KEY, "default"),
+  );
+  const [open, setOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
+
+  // When automatic is on, the language follows the detected country —
+  // re-checked on every open of the app (this provider mounts then).
+  useEffect(() => {
+    if (langAuto && detected.lang !== lang) {
+      save(LANG_KEY, detected.lang);
+      setLangState(detected.lang);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [langAuto, detected.lang]);
+
+  // Keep the document language in step for screen readers / browsers,
+  // and mirror the language into lib's formatting helpers.
+  useEffect(() => {
+    setUiLang(lang);
+    try {
+      document.documentElement.lang = lang;
+    } catch {
+      // no document (SSR/tests) — nothing to set
+    }
+  }, [lang]);
+
+  const value = useMemo<SettingsValue>(() => {
+    const theme = bgThemeById(themeId);
+    const bgStyle: CSSProperties = {};
+    if (theme.css) {
+      (bgStyle as Record<string, string>)["--app-background"] = theme.css;
+    }
+    if (theme.dark) {
+      const s = bgStyle as Record<string, string>;
+      s["--text"] = "#f5f2ff";
+      s["--dim"] = "#c9bdf5";
+      s["--surface"] = "#261a47";
+      s["--surface-alt"] = "#37255f";
+      s["--border"] = "#4c3a7d";
+    }
+    return {
+      lang,
+      setLang: (code: string) => {
+        // A manual pick is a deliberate choice: it turns automatic off
+        // so the app never fights the person over their language.
+        save(LANG_AUTO_KEY, "0");
+        setLangAutoState(false);
+        save(LANG_KEY, code);
+        setLangState(code);
+      },
+      langAuto,
+      setLangAuto: (v: boolean) => {
+        save(LANG_AUTO_KEY, v ? "1" : "0");
+        setLangAutoState(v);
+        if (v) {
+          save(LANG_KEY, detected.lang);
+          setLangState(detected.lang);
+        }
+      },
+      detected,
+      applyDetectedLang: () => {
+        save(LANG_KEY, detected.lang);
+        setLangState(detected.lang);
+      },
+      theme,
+      themeId,
+      setThemeId: (id: string) => {
+        save(BG_KEY, id);
+        setThemeIdState(id);
+      },
+      t: (key: TKey) => translate(lang, key),
+      tu: (key: UKey, vars?: UVars) => translateUi(lang, key, vars),
+      bgStyle,
+      open,
+      setOpen,
+      langOpen,
+      setLangOpen,
+      termsOpen,
+      setTermsOpen,
+    };
+  }, [lang, langAuto, detected, themeId, open, langOpen, termsOpen]);
+
+  return (
+    <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>
+  );
+}
+
+export function useSettings(): SettingsValue {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) throw new Error("useSettings outside SettingsProvider");
+  return ctx;
+}
+
+export function SettingsButton({ compact = false }: { compact?: boolean }) {
+  const { t, setOpen } = useSettings();
+  return (
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      aria-label={t("settings")}
+      className="header-neon-gold flex h-11 items-center gap-1.5 rounded-full bg-[var(--surface-alt)] px-3.5 font-bold"
+    >
+      <Palette size={18} />
+      {!compact && <span className="hidden sm:inline">{t("settings")}</span>}
+    </button>
+  );
+}
+
+/**
+ * The ONE button for all foreign languages. Every language lives behind
+ * this single button — tapping it opens the language picker with all
+ * 40 European languages and nothing else.
+ */
+export function LanguageButton({ compact = false }: { compact?: boolean }) {
+  const { t, lang, setLangOpen } = useSettings();
+  const current = LANGUAGES.find((l) => l.code === lang);
+  return (
+    <button
+      type="button"
+      onClick={() => setLangOpen(true)}
+      aria-label={t("language")}
+      className="header-neon-gold flex h-11 items-center gap-1.5 rounded-full bg-[var(--surface-alt)] px-3.5 font-bold"
+    >
+      <Globe size={18} />
+      {!compact && (
+        <span className="hidden max-w-28 truncate sm:inline">
+          {current?.native ?? t("language")}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Background picker only — languages moved to their own button/panel. */
+export function SettingsPanel() {
+  const { open, setOpen, t, lang, themeId, setThemeId } = useSettings();
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("settings")}
+      onClick={() => setOpen(false)}
+    >
+      <div
+        className="glass flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] shadow-2xl sm:rounded-[28px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 border-b border-[var(--border)] px-5 py-4">
+          <Palette size={20} className="text-[var(--accent)]" />
+          <h2 className="flex-1 text-lg font-black text-[var(--text)]">
+            {t("settings")}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label={t("close")}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface-alt)] text-[var(--text)]"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 pb-safe">
+          <h3 className="flex items-center gap-2 font-extrabold text-[var(--text)]">
+            <Palette size={17} /> {t("background")}
+          </h3>
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            {BG_THEMES.map((th) => {
+              const active = th.id === themeId;
+              const label = lang === "sk" ? th.nameSk : th.nameEn;
+              return (
+                <button
+                  key={th.id}
+                  type="button"
+                  onClick={() => setThemeId(th.id)}
+                  aria-label={`${t("background")}: ${label}`}
+                  aria-pressed={active}
+                  className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 p-2 ${
+                    active
+                      ? "border-[var(--accent)] bg-[var(--surface)]"
+                      : "border-transparent bg-[var(--surface-alt)]"
+                  }`}
+                >
+                  <span
+                    className="relative block h-12 w-full overflow-hidden rounded-xl shadow-inner"
+                    style={{ background: th.preview }}
+                  >
+                    {active && (
+                      <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-black shadow">
+                        <Check size={13} strokeWidth={3} />
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-center text-xs font-bold leading-tight text-[var(--text)]">
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <RingtoneSection />
+
+          <InstallAppSection />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Ringtone picker for incoming (video) calls, inside the settings
+ * panel: the preset rings from sound.ts — each row selectable, each
+ * with a play/stop preview — plus the person's own sound picked from
+ * the phone's gallery/files, stored on the device (IndexedDB) and
+ * looped when a call comes in. startRingtone() reads the saved choice
+ * at the moment a call actually rings, so no context wiring is needed.
+ */
+function RingtoneSection() {
+  const { t, lang } = useSettings();
+  const [selected, setSelected] = useState<string>(() => loadRingtoneId());
+  const [customName, setCustomName] = useState<string | null>(() =>
+    loadCustomRingtoneName(),
+  );
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const stopRef = useRef<(() => void) | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const stopPreview = () => {
+    stopRef.current?.();
+    stopRef.current = null;
+    setPreviewing(null);
+  };
+
+  // Never leave a preview ringing after the panel closes.
+  useEffect(() => stopPreview, []);
+
+  const togglePreview = (id: string) => {
+    if (previewing === id) {
+      stopPreview();
+      return;
+    }
+    stopPreview();
+    stopRef.current = playRingtonePreview(id);
+    setPreviewing(id);
+  };
+
+  const pick = (id: string) => {
+    saveRingtoneId(id);
+    setSelected(id);
+  };
+
+  const onFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+    if (file.size > CUSTOM_RINGTONE_MAX_BYTES) {
+      setError(t("ringtoneTooBig"));
+      return;
+    }
+    void (async () => {
+      const ok = await saveCustomRingtone(file);
+      if (!ok) {
+        setError(t("ringtoneSaveError"));
+        return;
+      }
+      setCustomName(file.name);
+      pick(RINGTONE_CUSTOM_ID);
+    })();
+  };
+
+  const removeCustom = () => {
+    if (previewing === RINGTONE_CUSTOM_ID) stopPreview();
+    void deleteCustomRingtone();
+    setCustomName(null);
+    if (selected === RINGTONE_CUSTOM_ID) pick(DEFAULT_RINGTONE_ID);
+  };
+
+  const renderRow = (id: string, name: string) => {
+    const active = selected === id;
+    const playing = previewing === id;
+    return (
+      <div
+        key={id}
+        className={`flex items-center gap-2 rounded-2xl px-3.5 py-2.5 ${
+          active
+            ? "bg-[var(--surface)] shadow-sm ring-2 ring-[var(--accent)]"
+            : "bg-[var(--surface-alt)]"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => pick(id)}
+          aria-label={`${t("ringtone")}: ${name}`}
+          aria-pressed={active}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">
+            {name}
+          </span>
+          {active && (
+            <Check size={18} className="shrink-0 text-[var(--accent)]" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => togglePreview(id)}
+          aria-label={playing ? t("ringtoneStopPreview") : t("ringtonePreview")}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--accent)] shadow-sm"
+        >
+          {playing ? <Square size={15} /> : <Play size={17} />}
+        </button>
+        {id === RINGTONE_CUSTOM_ID && (
+          <button
+            type="button"
+            onClick={removeCustom}
+            aria-label={t("ringtoneRemove")}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-red-500 shadow-sm"
+          >
+            <Trash size={17} />
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="mt-6 border-t border-[var(--border)] pt-4">
+      <h3 className="flex items-center gap-2 font-extrabold text-[var(--text)]">
+        <BellRing size={17} /> {t("ringtone")}
+      </h3>
+      <p className="mt-2 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+        {t("ringtoneHint")}
+      </p>
+      <div className="mt-3 flex flex-col gap-1.5">
+        {RINGTONES.map((r) =>
+          renderRow(r.id, lang === "sk" ? r.nameSk : r.nameEn),
+        )}
+        {customName &&
+          renderRow(
+            RINGTONE_CUSTOM_ID,
+            `${t("ringtoneCustom")} — ${customName}`,
+          )}
+      </div>
+      <p className="mt-3 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+        {t("ringtoneCustomHint")}
+      </p>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="audio/*"
+        aria-label={t("ringtoneUpload")}
+        className="hidden"
+        onChange={onFile}
+      />
+      <button
+        type="button"
+        onClick={() => fileRef.current?.click()}
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-extrabold text-white shadow"
+        style={{
+          background:
+            "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+        }}
+      >
+        <Upload size={18} />
+        {t("ringtoneUpload")}
+      </button>
+      {error && (
+        <p className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Add to home screen" section of the settings panel: explains that
+ * Ediechatt can sit on the phone's home screen with a normal-size app
+ * icon and open full-screen like a store app (e.g. TikTok). Exactly
+ * ONE way to add it is shown at a time — the one-tap install button
+ * when the browser offers it (Android Chrome), otherwise the manual
+ * steps for Chrome and Safari (inside Muse's frame the browser
+ * cannot install the page; it has to be open directly in the phone's
+ * browser). Showing both at once let people add Ediechatt twice —
+ * the installed app plus a browser shortcut — so two icons appeared
+ * on the home screen; the owner reported that, and the section now
+ * also says how to remove the extra icon.
+ */
+function InstallAppSection() {
+  const { t } = useSettings();
+  const { installed, canPrompt, promptInstall, clearInstalledHint } =
+    useInstallState();
+
+  return (
+    <div className="mt-6 border-t border-[var(--border)] pt-4">
+      <h3 className="flex items-center gap-2 font-extrabold text-[var(--text)]">
+        <Smartphone size={17} /> {t("installApp")}
+      </h3>
+      <p className="mt-2 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+        {t("installAppText")}
+      </p>
+      {installed ? (
+        <>
+          <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[var(--surface-alt)] px-3.5 py-3 text-sm font-bold leading-relaxed text-[var(--text)]">
+            <Check size={17} className="mt-0.5 shrink-0 text-green-600" />
+            <span>{t("installInstalled")}</span>
+          </p>
+          <p className="mt-3 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+            {t("installDuplicateHint")}
+          </p>
+          <button
+            type="button"
+            onClick={clearInstalledHint}
+            className="mt-2 text-sm font-extrabold text-[var(--accent)] underline"
+          >
+            {t("installAddAgain")}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="mt-3 text-sm font-bold leading-relaxed text-[var(--text)]">
+            {t("installOnceNote")}
+          </p>
+          {canPrompt ? (
+            <button
+              type="button"
+              onClick={() => void promptInstall()}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-extrabold text-white shadow"
+              style={{
+                background:
+                  "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+              }}
+            >
+              <Download size={18} />
+              {t("installBtn")}
+            </button>
+          ) : (
+            <p className="mt-3 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+              {t("installSteps")}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Language picker — opened only by the single LanguageButton. */
+export function LanguagePanel() {
+  const {
+    langOpen,
+    setLangOpen,
+    t,
+    lang,
+    setLang,
+    langAuto,
+    setLangAuto,
+    detected,
+    applyDetectedLang,
+  } = useSettings();
+  const [query, setQuery] = useState("");
+  if (!langOpen) return null;
+
+  const detectedLangDef = LANGUAGES.find((l) => l.code === detected.lang);
+  const detectedCountryName = detected.countryDef
+    ? lang === "sk"
+      ? detected.countryDef.nameSk
+      : detected.countryDef.nameEn
+    : null;
+  const detectedSignals = [
+    detected.locale,
+    detected.timezone,
+  ]
+    .filter(Boolean)
+    .join(" · " );
+
+  const q = query.trim().toLowerCase();
+  const langs = q
+    ? LANGUAGES.filter(
+        (l) =>
+          l.native.toLowerCase().includes(q) ||
+          l.english.toLowerCase().includes(q) ||
+          l.code.includes(q) ||
+          COUNTRIES.some(
+            (c) =>
+              c.lang === l.code &&
+              (c.nameSk.toLowerCase().includes(q) ||
+                c.nameEn.toLowerCase().includes(q) ||
+                c.code.toLowerCase() === q),
+          ),
+      )
+    : LANGUAGES;
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("language")}
+      onClick={() => setLangOpen(false)}
+    >
+      <div
+        className="glass flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] shadow-2xl sm:rounded-[28px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 border-b border-[var(--border)] px-5 py-4">
+          <Globe size={20} className="text-[var(--accent)]" />
+          <h2 className="flex-1 text-lg font-black text-[var(--text)]">
+            {t("language")}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setLangOpen(false)}
+            aria-label={t("close")}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface-alt)] text-[var(--text)]"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 pb-safe">
+          {/* Automatic language by country */}
+          <div className="rounded-3xl bg-[var(--surface-alt)] p-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--accent)]">
+                <MapPin size={19} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-extrabold leading-tight text-[var(--text)]">
+                  {t("autoLanguage")}
+                </p>
+                <p className="mt-0.5 text-xs font-bold leading-tight text-[var(--dim)]">
+                  {langAuto ? t("autoOn") : t("autoOff")}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={langAuto}
+                aria-label={t("autoLanguage")}
+                onClick={() => setLangAuto(!langAuto)}
+                className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${
+                  langAuto ? "bg-[var(--accent)]" : "bg-[var(--border)]"
+                }`}
+              >
+                <span
+                  className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${
+                    langAuto ? "left-7" : "left-1"
+                  }`}
+                />
+              </button>
+            </div>
+            <p className="mt-3 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+              {t("autoLanguageHint")}
+            </p>
+            <div className="mt-3 rounded-2xl bg-[var(--surface)] px-3.5 py-3">
+              <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
+                <Globe size={13} /> {t("autoDetected")}
+              </p>
+              <p className="mt-1 font-bold leading-snug text-[var(--text)]">
+                {detectedCountryName
+                  ? `${detectedCountryName} — `
+                  : ""}
+                {detectedLangDef?.native ?? detected.lang}
+                {detectedLangDef ? ` (${detectedLangDef.english})` : ""}
+              </p>
+              {detectedSignals && (
+                <p className="mt-0.5 break-words text-xs font-semibold text-[var(--dim)]">
+                  {detectedSignals}
+                </p>
+              )}
+              {!langAuto && detected.lang !== lang && (
+                <button
+                  type="button"
+                  onClick={applyDetectedLang}
+                  className="mt-2.5 w-full rounded-full px-4 py-2.5 text-sm font-extrabold text-white"
+                  style={{
+                    background:
+                      "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+                  }}
+                >
+                  {t("autoApplyDetected")}: {detectedLangDef?.native ?? detected.lang}
+                </button>
+              )}
+            </div>
+            {!langAuto && (
+              <p className="mt-2.5 text-xs font-semibold leading-relaxed text-[var(--dim)]">
+                {t("autoManualNote")}
+              </p>
+            )}
+          </div>
+
+          <div className="relative mt-4">
+            <Search
+              size={17}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("searchLanguage")}
+              aria-label={t("searchLanguage")}
+              className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] py-2.5 pl-10 pr-4 text-sm font-semibold text-[var(--text)] outline-none placeholder:text-[var(--dim)] focus:border-[var(--accent)]"
+            />
+          </div>
+          <div className="mt-3 flex flex-col gap-1 pb-2">
+            {langs.map((l) => {
+              const active = l.code === lang;
+              const countries = COUNTRIES.filter((c) => c.lang === l.code)
+                .map((c) => (lang === "sk" ? c.nameSk : c.nameEn))
+                .join(", ");
+              return (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => {
+                    setLang(l.code);
+                    setLangOpen(false);
+                  }}
+                  aria-label={`${t("language")}: ${l.native}`}
+                  aria-pressed={active}
+                  className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left ${
+                    active
+                      ? "bg-[var(--surface)] shadow-sm ring-2 ring-[var(--accent)]"
+                      : "bg-[var(--surface-alt)]"
+                  }`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-bold leading-tight text-[var(--text)]">
+                      {l.native}
+                    </span>
+                    <span className="block text-xs font-semibold leading-tight text-[var(--dim)]">
+                      {l.english}
+                      {countries ? ` · ${countries}` : ""}
+                    </span>
+                  </span>
+                  {active && (
+                    <Check size={18} className="shrink-0 text-[var(--accent)]" />
+                  )}
+                </button>
+              );
+            })}
+            {langs.length === 0 && (
+              <p className="py-3 text-center text-sm font-semibold text-[var(--dim)]">
+                {t("searchLanguage")}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

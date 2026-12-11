@@ -1,0 +1,24 @@
+# Dependencies and build output — never commit.
+node_modules/
+client/dist/
+*.tsbuildinfo
+*.tsbuildinfo.*
+
+# Secrets and local config — never commit.
+.env
+.env.*
+!.env.example
+
+# Databases and user uploads — never commit.
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+data/
+!data/.gitkeep
+blobs/
+
+# OS / editor noise.
+.DS_Store
+Thumbs.db
