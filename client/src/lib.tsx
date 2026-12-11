@@ -66,9 +66,6 @@ import eur350 from "./assets/edie-bankovka-350.jpg";
 import eur400 from "./assets/edie-bankovka-400.jpg";
 import eur450 from "./assets/edie-bankovka-450.jpg";
 import eur500 from "./assets/edie-bankovka-500.png";
-import tancujuceMyskyVideo from "./assets/tancujuce-mysky.mp4";
-import tancujuceMyskyPoster from "./assets/tancujuce-mysky.jpg";
-import zlatyKlavirImage from "./assets/zlaty-klavir.jpg";
 
 export type Contact = ApiResponse<typeof api, "listContacts">["contacts"][number];
 export type Person = ApiResponse<typeof api, "searchPeople">["people"][number];
@@ -241,46 +238,13 @@ export function banknoteDims(
   return BANKNOTE_DIMS[giftId] ?? null;
 }
 
-// Video gifts in the catalog, keyed by gift id: the clip itself and a
-// still poster frame. "Tancujúce myšky" is the video the owner sent to
-// be added to the gift gallery — two animated mice dancing. The bytes
-// are bundled with the app (a web-optimised re-encode of the owner's
-// original file), so the gift plays the same for everyone.
-export const GIFT_VIDEOS: Record<string, { src: string; poster: string }> = {
-  "tancujuce-mysky": {
-    src: tancujuceMyskyVideo,
-    poster: tancujuceMyskyPoster,
-  },
-};
-
-export function giftVideo(
-  giftId: string | null | undefined,
-): { src: string; poster: string } | null {
-  if (!giftId) return null;
-  return GIFT_VIDEOS[giftId] ?? null;
-}
-
-// Picture gifts in the catalog, keyed by gift id: a full picture the
-// gift shows everywhere instead of an icon. "Zlatý klavír" is the
-// demo gift from the picture the owner sent to try out — a golden
-// piano / organ with sheet music and golden notes. The bytes are
-// bundled with the app (the owner's own file), so the gift looks the
-// same for everyone.
-export const GIFT_IMAGES: Record<string, string> = {
-  "zlaty-klavir": zlatyKlavirImage,
-};
-
-export function giftImage(giftId: string | null | undefined): string | null {
-  if (!giftId) return null;
-  return GIFT_IMAGES[giftId] ?? null;
-}
-
 /**
- * The visual for one catalog gift tile: the looping muted clip for a
- * video gift, the gift's own picture for a picture gift, the gift's
- * Lucide icon otherwise. Shared by every gift catalog (gallery, chat
- * sheet, room, hotel, call panel) so the video and picture gifts look
- * the same everywhere.
+ * The visual for one catalog gift tile: the gift's Lucide icon.
+ * Shared by every gift catalog (gallery, chat sheet, room, hotel,
+ * call panel). The catalog itself holds only the Ediechatt banknotes
+ * (rendered from their own pictures via banknoteImage); this icon
+ * visual remains as the fallback for gift cards of gifts that are no
+ * longer in the catalog.
  */
 export function GiftTileVisual({
   giftId,
@@ -291,39 +255,7 @@ export function GiftTileVisual({
   icon: string;
   size?: number;
 }) {
-  const video = giftVideo(giftId);
-  if (video) {
-    return (
-      <video
-        src={video.src}
-        poster={video.poster}
-        className={`w-full rounded-2xl object-cover ${
-          size <= 20 ? "h-5" : size <= 30 ? "h-10" : "h-[4.5rem]"
-        }`}
-        muted
-        loop
-        autoPlay
-        playsInline
-        preload="metadata"
-        aria-hidden="true"
-      />
-    );
-  }
-  const image = giftImage(giftId);
-  if (image) {
-    return (
-      <img
-        src={image}
-        alt=""
-        className={`w-full rounded-2xl object-cover ${
-          size <= 20 ? "h-5" : size <= 30 ? "h-10" : "h-[4.5rem]"
-        }`}
-        loading="lazy"
-        draggable={false}
-        aria-hidden="true"
-      />
-    );
-  }
+  void giftId;
   const Icon = GIFT_ICONS[icon] ?? Gift;
   return <Icon size={size} strokeWidth={1.6} />;
 }

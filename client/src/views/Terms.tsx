@@ -238,16 +238,17 @@ export function TermsContent() {
   return (
     <div>
       <p className="text-sm leading-relaxed text-[var(--dim)]">
-        Prevádzkovateľom aplikácie Edie chatt je jej majiteľ Anton Schmid
-        (ďalej len „prevádzkovateľ“), Zur alten Höhle 1, 35325 Mücke,
-        Nemecko. Kontaktovať prevádzkovateľa môžeš e-mailom na adrese{" "}
+        Prevádzkovateľom aplikácie Edie chatt je jej majiteľ Anton Schmid,
+        Zur alten Höhle 1, 35325 Mücke, Nemecko (ďalej len
+        „prevádzkovateľ“). Kontaktovať prevádzkovateľa môžeš
+        e-mailom na adrese{" "}
         <a
           href="mailto:ediechatt@gmail.com"
           className="font-bold text-[var(--accent)] underline"
         >
           ediechatt@gmail.com
         </a>
-        , telefón{" "}
+        , telefonicky na čísle{" "}
         <a
           href="tel:+491631879282"
           className="font-bold text-[var(--accent)] underline"
@@ -401,24 +402,20 @@ export function TermsContent() {
           skutočné platby neprebiehajú.
         </p>
         <p>
-          Darčeky — jednotná cena: každý darček v galérii okrem
-          bankoviek stojí rovnako 25 € (2 500 mincí). Platí to pre
-          klasické darčeky, celú luxusnú sériu 30 darčekov v troch
-          oknách galérie, video darček „Tancujúce myšky“ aj vlastné
-          foto a video darčeky z exkluzívnej sekcie. K cene týchto
-          darčekov sa nič ďalšie nepripočítava. Z ceny KAŽDÉHO
-          darčeka — bez výnimky a bez percent — dostane zakladateľ
-          Edie chatt pevný podiel 3,50 €; príjemcovi sa pripíše
-          zvyšok ceny darčeka v minciach, teda 2 150 mincí
-          (podrobnosti v bode 7).
+          Darčeky: v galérii darčekov sú len vlastné hracie bankovky
+          Edie chatt — žiadne iné darčeky sa neponúkajú. Z ceny
+          KAŽDÉHO darčeka — bez výnimky a bez percent — dostane
+          zakladateľ Edie chatt pevný podiel 3,50 € a príjemcovi sa
+          pripíše zvyšok hodnoty darčeka v minciach (podrobnosti
+          v bode 7).
         </p>
         <p>
           Bankovkové darčeky: bankovka stojí presne toľko, koľko je na
           nej napísané — jej nominálna hodnota je zároveň jej cenou
           (bankovka 10 € stojí 10 €, teda 1 000 mincí; bankovka 500 €
           stojí 500 €, teda 50 000 mincí). Z každej zakúpenej bankovky
-          dostane zakladateľ Edie chatt rovnaký pevný podiel ako
-          z každého iného darčeka — 3,50 €; príjemcovi sa pripíše
+          dostane zakladateľ Edie chatt pevný podiel 3,50 €;
+          príjemcovi sa pripíše
           hodnota bankovky v minciach znížená o týchto 3,50 €
           (podrobnosti v bode 7). Kupujúcemu sa nad cenu bankovky nič ďalšie
           nepripočítava. Bankovky sú vlastné hracie bankovky Edie
@@ -428,14 +425,6 @@ export function TermsContent() {
           skreslené obrázky s mačičkou a nápisom HRACIA BANKOVKA.
           Nevyzerajú ako skutočné peniaze, nie sú platidlom a mimo
           aplikácie nemajú žiadnu hodnotu.
-        </p>
-        <p>
-          Vlastné darčeky z exkluzívnej sekcie: video darček aj foto
-          darček stoja rovnako ako každý iný darček 25 € (2 500
-          mincí). Jedna platba platí
-          na jedno odoslanie, poradie je vždy najprv platba, až potom
-          odoslanie; video sa v chate prehrá len 5 sekúnd, aj keď je
-          dlhšie.
         </p>
         <p>
           Hotel: prenájom izby stojí 30 € (3 000 mincí) na 48 hodín
@@ -487,9 +476,8 @@ export function TermsContent() {
           obrázok vlastnej hracej bankovky Ediechatt) a zároveň sa mu hneď
           automaticky pripíše hodnota darčeka v minciach do jeho
           vlastnej peňaženky. Z každého darčeka dostane zakladateľ
-          pevný podiel 3,50 € — žiadne percentá. Pri darčekoch
-          s jednotnou cenou sa príjemcovi pripíše 2 150 mincí (cena
-          25 € znížená o 3,50 €). Pri bankovke je to jej nominálna
+          pevný podiel 3,50 € — žiadne percentá. Pri bankovke je to
+          jej nominálna
           hodnota v minciach znížená o 3,50 € pre zakladateľa —
           napríklad pri bankovke 10 € sa príjemcovi pripíše 650
           mincí a pri bankovke 500 € sa mu pripíše 49 650 mincí.
@@ -595,6 +583,13 @@ export function TermsContent() {
           >
             ediechatt@gmail.com
           </a>
+          , telefón:{" "}
+          <a
+            href="tel:+491631879282"
+            className="font-bold text-[var(--accent)] underline"
+          >
+            +49 163 1879282
+          </a>
           ). Spracúvame len údaje potrebné na prevádzku účtu
           a služieb: meno, e-mail a heslo (uložené len ako zabezpečený
           odtlačok), dátum narodenia, profilovú fotku, ak si ju pridáš,
@@ -653,7 +648,7 @@ export function TermsContent() {
           všetok obsah a správanie v celej aplikácii — v chatoch,
           videohovoroch a hlasových hovoroch, v miestnosti,
           v hotelových izbách, v profile (meno a profilová fotka)
-          aj v darčekoch vrátane vlastných foto a video darčekov.
+          aj v darčekoch.
         </p>
         <p>
           <strong className="text-[var(--text)]">
@@ -777,13 +772,11 @@ export function TermsContent() {
         </p>
         <p>
           <strong className="text-[var(--text)]">
-            12.5 Vlastné foto a video darčeky.
+            12.5 Darčeky.
           </strong>{" "}
-          Pre vlastné foto a video darčeky z exkluzívnej sekcie platí:
-          odoslať smieš len vlastnú fotku alebo video, ku ktorým máš
-          práva. Je zakázané posielať obsah, ktorý zobrazuje inú osobu
-          bez jej súhlasu, alebo akýkoľvek nezákonný obsah; za obsah
-          vlastného darčeka zodpovedá odosielateľ.
+          V galérii darčekov sú len vlastné hracie bankovky Edie
+          chatt; iné darčeky — vrátane vlastných foto a video
+          darčekov — sa neponúkajú a nedajú sa poslať.
         </p>
         <p>
           <strong className="text-[var(--text)]">
@@ -946,8 +939,7 @@ export function TermsContent() {
       <TermsSection title="17. Licencia na obsah, ktorý nahráš">
         <p>
           Obsah, ktorý do Edie chatt nahráš alebo v ňom vytvoríš —
-          profilová fotka, správy, vlastné foto a video darčeky
-          a ďalší obsah — zostáva tvoj. Nahraním udeľuješ
+          profilová fotka, správy a ďalší obsah — zostáva tvoj. Nahraním udeľuješ
           prevádzkovateľovi nevýhradnú, bezodplatnú a celosvetovú
           licenciu tento obsah ukladať, zobrazovať, prenášať
           a technicky spracúvať (napríklad zmenšiť fotku alebo prehrať

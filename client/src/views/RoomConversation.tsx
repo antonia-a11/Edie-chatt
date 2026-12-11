@@ -47,8 +47,8 @@ import { GiftEffect } from "./GiftEffect";
 const FIELDS = actionFields<typeof Actions>();
 
 /**
- * The gift catalog for a room: the euro banknote gifts with real photos
- * and the classic icon gifts, each at the uniform 25 EUR price. Every
+ * The gift catalog for a room: the Ediechatt banknote gifts with real
+ * photos — the only gifts in the catalog — each at its face value. Every
  * gift carries the Vybrať / Kúpiť / Odoslať buttons like the gallery:
  * Vybrať and Kúpiť open the purchase step (payment first — every
  * payment method always shown — then the send), Odoslať sends at once
@@ -218,8 +218,8 @@ function RoomGiftCatalog({
         ) : (
         <>
         {/* All gifts in TikTok-style compact tiles, five in a row —
-            banknotes first, then the classic gifts — each tile with
-            the picture, price in euros, coin count and the small
+            only the Ediechatt banknotes — each tile with the
+            picture, price in euros, coin count and the small
             Vybrať / Kúpiť / Odoslať row. */}
         <div className="mt-4 grid grid-cols-5 gap-2">
           {(shop.data?.gifts ?? [])
@@ -281,57 +281,6 @@ function RoomGiftCatalog({
                     />
                   </div>
                 </div>
-              );
-            })}
-        </div>
-        <div className="mt-3 grid grid-cols-5 gap-2">
-          {(shop.data?.gifts ?? [])
-            .filter((g) => g.eurCents == null)
-            .map((g, i) => {
-              const gName = giftNameFor(lang, g.id, g.name);
-              return (
-              <div
-                key={g.id}
-                className="gift-card-fx gift-neon-gold gift-tile-move flex flex-col items-center rounded-xl p-0.5 text-center"
-                style={{
-                  background: g.bg,
-                  color: g.color,
-                  animationDelay: `${(i % 5) * 0.35}s`,
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setChosenGift(g)}
-                  aria-label={tu("giftWithFeesAria", {
-                    name: gName,
-                    coins: g.coins,
-                    total: g.coins,
-                  })}
-                  className="block w-full"
-                >
-                  <span className="gift-icon-bob flex items-center justify-center py-0">
-                    <GiftTileVisual giftId={g.id} icon={g.icon} size={14} />
-                  </span>
-                  <span className="mt-px block truncate text-[9px] font-extrabold leading-tight text-[var(--text)]">
-                    {gName}
-                  </span>
-                  <span className="block text-[10px] font-black leading-tight text-[var(--text)]">
-                    {formatEur(g.coins)}
-                  </span>
-                  <span className="block text-[8px] font-bold leading-tight text-[var(--dim)]">
-                    {g.coins.toLocaleString(localeOf(lang))} {tu("coinsWord")}
-                  </span>
-                </button>
-                <div className="mt-0.5 w-full">
-                  <GiftActionRow
-                    gift={g}
-                    small
-                    onSelect={() => setChosenGift(g)}
-                    onBuy={() => setChosenGift(g)}
-                    onSend={() => sendOrBuy(g)}
-                  />
-                </div>
-              </div>
               );
             })}
         </div>

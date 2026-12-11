@@ -4,8 +4,6 @@ import {
 GIFT_ICONS,
 banknoteImage,
 formatEur,
-giftImage,
-giftVideo,
 type GiftDef,
 } from "../lib";
 import { playGiftSound } from "../sound";
@@ -101,10 +99,11 @@ function Particles({ color }: { color: string }) {
 }
 
 /**
- * Full-screen gift celebration with the modern-music jingle. Classic
- * gifts pop into the centre with radiating rings; banknote gifts flip
- * in full-screen in 3D; the video gift plays its whole clip; a picture
- * gift flips its picture in full-screen in 3D. Tap anywhere to skip.
+ * Full-screen gift celebration with the modern-music jingle. Banknote
+ * gifts — the only gifts in the catalog — flip in full-screen in 3D.
+ * Any other gift card (a gift sent before the other gifts were
+ * removed) pops into the centre with radiating rings. Tap anywhere
+ * to skip.
  */
 export function GiftEffect({
   gift,
@@ -117,21 +116,12 @@ export function GiftEffect({
   const giftName = giftNameFor(lang, gift.id, gift.name);
   const image = banknoteImage(gift.id);
   const isBanknote = image != null;
-  const video = giftVideo(gift.id);
-  const isVideo = video != null;
-  const picture = giftImage(gift.id);
-  const isPicture = picture != null;
 
   useEffect(() => {
     playGiftSound(isBanknote ? "banknote" : "classic");
-    // The video gift celebrates for the whole clip (~8 s); the others
-    // keep their usual lengths.
-    const t = setTimeout(
-      onDone,
-      isBanknote || isPicture ? 3050 : isVideo ? 8400 : 2450,
-    );
+    const t = setTimeout(onDone, isBanknote ? 3050 : 2450);
     return () => clearTimeout(t);
-  }, [onDone, isBanknote, isVideo, isPicture]);
+  }, [onDone, isBanknote]);
 
   if (isBanknote) {
     return (
@@ -157,67 +147,6 @@ export function GiftEffect({
           <p className="fx-pop text-center text-lg font-bold text-white/90 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
             {gift.eurCents != null ? `${formatEur(gift.eurCents)} · ` : ""}
             {gift.coins.toLocaleString(localeOf(lang))} {tu("coinsWord")}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (isVideo) {
-    return (
-      <div
-        className="fx-overlay fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-black/70 backdrop-blur-[3px]"
-        role="status"
-        aria-label={tu("videoGiftSentAria", { name: giftName })}
-        onClick={onDone}
-      >
-        <Particles color={gift.color} />
-        <div className="relative flex w-full flex-col items-center px-5">
-          <video
-            src={video.src}
-            poster={video.poster}
-            className="fx-pop w-full max-w-md rounded-[28px] shadow-2xl"
-            autoPlay
-            muted
-            loop
-            playsInline
-            aria-hidden="true"
-          />
-          <p className="fx-pop mt-6 text-center text-3xl font-black text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
-            {tu("videoGiftSentFx", { name: giftName })}
-          </p>
-          <p className="fx-pop text-center text-lg font-bold text-white/90 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
-            {tu("videoGiftWord")} · {gift.coins.toLocaleString(localeOf(lang))} {tu("coinsWord")}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (isPicture) {
-    return (
-      <div
-        className="fx-overlay-banknote fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-black/70 backdrop-blur-[3px]"
-        role="status"
-        aria-label={tu("giftSentAria", { name: giftName })}
-        onClick={onDone}
-      >
-        <Particles color={gift.color} />
-        <div className="relative flex w-full flex-col items-center px-5">
-          <div className="banknote-stage w-full max-w-md">
-            <img
-              src={picture}
-              alt={giftName}
-              className="fx-banknote w-full"
-              draggable={false}
-            />
-          </div>
-          <p className="fx-pop mt-6 text-center text-3xl font-black text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
-            {tu("giftSentFx")}
-          </p>
-          <p className="fx-pop text-center text-lg font-bold text-white/90 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
-            {giftName} · {gift.coins.toLocaleString(localeOf(lang))}{" "}
-            {tu("coinsWord")}
           </p>
         </div>
       </div>

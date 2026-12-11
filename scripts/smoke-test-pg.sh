@@ -63,7 +63,7 @@ step "login wrong password refused" 'Nespr' "$(act login "{\"email\":\"anton@tes
 step "me" '"ok":true' "$(act me "{\"token\":\"$A_TOK\"}")" >/dev/null
 
 # --- shop / coins ---
-SHOP=$(step "getShop 61 gifts ownerShare 350" '"ownerShareEurCents":350' "$(act getShop "{\"token\":\"$A_TOK\"}")")
+SHOP=$(step "getShop 17 banknotes ownerShare 350" '"ownerShareEurCents":350' "$(act getShop "{\"token\":\"$A_TOK\"}")")
 echo "gifts count: $(printf '%s' "$SHOP" | jq -r '.result.gifts | length')"
 # packs: pack-100=100c, pack-550, pack-1200, pack-3000. Buy 3000+3000+100 = 6100c.
 step "buyCoins pack-3000" '"balanceCoins":3000' "$(act buyCoins "{\"token\":\"$A_TOK\",\"packId\":\"pack-3000\",\"paymentMethod\":\"card\"}")" >/dev/null
@@ -87,6 +87,7 @@ if [ -n "$REQ_ID" ]; then
     GIFT_OUT=$(step "sendGift banka-10" '"balanceCoins":5100' "$(act sendGift "{\"token\":\"$A_TOK\",\"contactId\":$CONTACT_ID,\"giftId\":\"banka-10\"}")")
     echo "gift totalCoins: $(printf '%s' "$GIFT_OUT" | jq -r '.result.totalCoins') messageId: $(printf '%s' "$GIFT_OUT" | jq -r '.result.messageId')"
     GIFT_FAIL=$(step "sendGift banka-500 refused (insufficient)" 'error' "$(act sendGift "{\"token\":\"$A_TOK\",\"contactId\":$CONTACT_ID,\"giftId\":\"banka-500\"}")")
+    step "sendGift srdce refused (removed gift)" 'error' "$(act sendGift "{\"token\":\"$A_TOK\",\"contactId\":$CONTACT_ID,\"giftId\":\"srdce\"}")"
   fi
 fi
 

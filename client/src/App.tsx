@@ -319,31 +319,8 @@ function AppInner() {
     >
       {!fullScreen && (
         <header className="glass sticky top-0 z-30 shadow-sm pt-safe">
-          <div className="mx-auto flex w-full max-w-2xl justify-center px-4 pt-2">
+          <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-center gap-2 px-4 pt-2 sm:gap-3">
             <TypingCat size={52} />
-          </div>
-          <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-2 px-4 py-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setProfileOpen(true)}
-              aria-label={t("profile")}
-              className="flex min-w-0 basis-full items-center gap-3 text-left sm:flex-1 sm:basis-0"
-            >
-              <Avatar
-                name={user.name}
-                color={user.color}
-                size={40}
-                photoUrl={user.photoUrl}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 truncate font-extrabold leading-tight text-[var(--text)]">
-                    {user.name}
-                  </span>
-                  <AgeBadge />
-                </span>
-              </span>
-            </button>
             <button
               type="button"
               onClick={() => setVideoPickerOpen(true)}
@@ -370,6 +347,29 @@ function AppInner() {
             >
               <LogOut size={18} />
               <span className="hidden sm:inline">{t("logout")}</span>
+            </button>
+          </div>
+          <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 pb-2.5 pt-1 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              aria-label={t("profile")}
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            >
+              <Avatar
+                name={user.name}
+                color={user.color}
+                size={40}
+                photoUrl={user.photoUrl}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="min-w-0 truncate font-extrabold leading-tight text-[var(--text)]">
+                    {user.name}
+                  </span>
+                  <AgeBadge />
+                </span>
+              </span>
             </button>
           </div>
         </header>

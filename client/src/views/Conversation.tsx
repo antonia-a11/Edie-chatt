@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 ArrowLeft,
 Ban,
-Check,
 CheckCircle2,
 Flag,
 Gift,
-Image as ImageIcon,
 MoreVertical,
 Phone,
 SendHorizontal,
@@ -25,8 +23,6 @@ banknoteImage,
 formatClock,
 formatEur,
 formatFullDate,
-giftImage,
-giftVideo,
 type Contact,
 type CurrentUser,
 type GiftDef,
@@ -35,14 +31,9 @@ type Message,
 import { giftNameFor, localeOf } from "../i18n-ui";
 import { useSettings } from "../settings";
 import { Avatar } from "./ChatList";
-import { GiftActionRow, GiftPayStep, PayMethodsAndPacks } from "./Gifts";
+import { GiftActionRow, GiftPayStep } from "./Gifts";
 import { GiftEffect } from "./GiftEffect";
-import {
-VideoGiftPlayer,
-prepareMediaGift,
-type MediaGiftKind,
-type PreparedMedia,
-} from "./MediaGift";
+import { VideoGiftPlayer } from "./MediaGift";
 
 const FIELDS = actionFields<typeof Actions>();
 
@@ -89,67 +80,6 @@ export function GiftMessageCard({ token, message }: { token: string; message: Me
             {fromPart}
             {message.giftCoins} {tu("coinsWord")}
             {message.mediaType === "video" ? tu("plays5sSuffix") : ""}
-          </p>
-        </div>
-      </div>
-    );
-  }
-  // Catalog video gift (e.g. "Tancujúce myšky", the clip the owner
-  // sent for the gift gallery): the card plays the whole video with
-  // sound — it is a fixed catalog clip, not an own-media gift, so the
-  // 5-second own-media limit does not apply to it.
-  const catalogVideo = giftVideo(message.giftId);
-  if (catalogVideo) {
-    return (
-      <div className="w-64 overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
-        <video
-          src={catalogVideo.src}
-          poster={catalogVideo.poster}
-          className="max-h-80 w-full object-cover"
-          controls
-          playsInline
-          preload="metadata"
-          aria-label={
-            message.senderName
-              ? tu("videoGiftFromAria", {
-                  name: giftDisplayName,
-                  from: message.senderName,
-                })
-              : tu("videoGiftAriaPlain", { name: giftDisplayName })
-          }
-        />
-        <div className="px-3 py-2.5 text-center">
-          <p className="font-extrabold text-[var(--text)]">
-            {giftDisplayName}
-          </p>
-          <p className="text-xs font-bold text-[var(--dim)]">
-            {fromPart}
-            {message.giftCoins} {tu("coinsWord")}{tu("videoGiftSuffix")}
-          </p>
-        </div>
-      </div>
-    );
-  }
-  // Catalog picture gift (e.g. "Zlatý klavír", the demo gift from the
-  // picture the owner sent): the card shows the whole picture.
-  const catalogImage = giftImage(message.giftId);
-  if (catalogImage) {
-    return (
-      <div className="w-64 overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
-        <img
-          src={catalogImage}
-          alt={giftDisplayName}
-          className="w-full object-cover"
-          loading="lazy"
-          draggable={false}
-        />
-        <div className="px-3 py-2.5 text-center">
-          <p className="font-extrabold text-[var(--text)]">
-            {giftDisplayName}
-          </p>
-          <p className="text-xs font-bold text-[var(--dim)]">
-            {fromPart}
-            {message.giftCoins} {tu("coinsWord")}
           </p>
         </div>
       </div>
@@ -250,107 +180,6 @@ function GiftSheet({
       setChosenGift(g);
     }
   };
-
-  // Exclusive section — own-media gifts: pay FIRST, send SECOND. The
-  // send button stays locked until payMediaGift succeeds.
-  const videoInputRef = useRef<HTMLInputElement>(null);
-  const photoInputRef = useRef<HTMLInputElement>(null);
-  const [mediaPending, setMediaPending] = useState<{
-    kind: MediaGiftKind;
-    prepared: PreparedMedia;
-    previewUrl: string;
-  } | null>(null);
-  const [mediaPurchaseId, setMediaPurchaseId] = useState<number | null>(null);
-  const [mediaError, setMediaError] = useState("");
-
-  const payMedia = useMutation({
-    mutationFn: async () => {
-      if (!mediaPending) throw new Error(tu("mediaErrPickFirst"));
-      return await api.payMediaGift({
-        token,
-        mediaType: mediaPending.kind,
-        dataBase64: mediaPending.prepared.dataBase64,
-        mimeType: mediaPending.prepared.mimeType,
-      });
-    },
-    onSuccess: (res) => {
-      setMediaPurchaseId(res.purchaseId);
-      setMediaError("");
-      queryClient.invalidateQueries({ queryKey: ["shop"] });
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["owner-revenue"] });
-    },
-    onError: (e) => setMediaError(e.message),
-  });
-
-  const sendMedia = useMutation({
-    mutationFn: async () => {
-      if (mediaPurchaseId == null)
-        throw new Error(tu("mediaErrPayFirst"));
-      return await api.sendPaidMediaGift({
-        token,
-        purchaseId: mediaPurchaseId,
-        contactId: contact.id,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["messages"] });
-      queryClient.invalidateQueries({ queryKey: ["contacts"] });
-      queryClient.invalidateQueries({ queryKey: ["shop"] });
-      onClose();
-    },
-    onError: (e) => setMediaError(e.message),
-  });
-
-  const onPickMedia = async (
-    e: ChangeEvent<HTMLInputElement>,
-    kind: MediaGiftKind,
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setMediaError("");
-    setMediaPurchaseId(null);
-    if (kind === "video" && !file.type.startsWith("video/")) {
-      setMediaError(tu("mediaErrPickVideo"));
-      return;
-    }
-    if (kind === "photo" && !file.type.startsWith("image/")) {
-      setMediaError(tu("mediaErrPickPhoto"));
-      return;
-    }
-    if (kind === "video" && file.size > 15_000_000) {
-      setMediaError(tu("mediaErrVideoBig"));
-      return;
-    }
-    try {
-      const prepared = await prepareMediaGift(file, kind);
-      setMediaPending((prev) => {
-        if (prev) URL.revokeObjectURL(prev.previewUrl);
-        return { kind, prepared, previewUrl: URL.createObjectURL(file) };
-      });
-    } catch {
-      setMediaError(
-        kind === "video" ? tu("mediaErrVideoRead") : tu("mediaErrPhotoRead"),
-      );
-    }
-  };
-
-  const clearMedia = () => {
-    setMediaPending((prev) => {
-      if (prev) URL.revokeObjectURL(prev.previewUrl);
-      return null;
-    });
-    setMediaPurchaseId(null);
-    setMediaError("");
-  };
-
-  const mediaInfo = shop.data?.mediaGifts;
-  const mediaPriceCoins = mediaPending
-    ? mediaPending.kind === "video"
-      ? (mediaInfo?.videoCoins ?? 2500)
-      : (mediaInfo?.photoCoins ?? 2500)
-    : 0;
 
   // Purchase step for the chosen gift: the price breakdown, then
   // step 1 (payment — wallet, or every payment method with the coin
@@ -457,173 +286,9 @@ function GiftSheet({
           </p>
         )}
 
-        {/* EXCLUSIVE section: own photo / video gift — pay first, then send */}
-        <div className="mt-4 rounded-3xl border-2 border-dashed border-amber-400 bg-amber-50 p-3 dark:border-amber-500/60 dark:bg-amber-950/30">
-          <p className="flex items-center gap-2 font-black text-[var(--text)]">
-            <span className="rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-amber-950">
-              {tu("exclusiveBadge")}
-            </span>
-            {tu("ownPhotoVideo")}
-          </p>
-          <p className="mt-1 text-xs font-semibold text-[var(--dim)]">
-            {tu("exclusiveTextSheet", {
-              videoPrice: formatEur(mediaInfo?.videoEurCents ?? 2500),
-              photoPrice: formatEur(mediaInfo?.photoEurCents ?? 2500),
-            })}
-          </p>
-          {!mediaPending ? (
-            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => videoInputRef.current?.click()}
-                aria-label={tu("pickVideoGiftAria", {
-                  name: contact.name,
-                  price: formatEur(mediaInfo?.videoEurCents ?? 2500),
-                })}
-                className="flex flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface)] px-2 py-4 text-center"
-              >
-                <Video size={26} className="text-violet-500" />
-                <span className="text-sm font-extrabold text-[var(--text)]">
-                  {tu("emptySlotVideo")}
-                </span>
-                <span className="text-xs font-bold text-[var(--dim)]">
-                  {formatEur(mediaInfo?.videoEurCents ?? 2500)} {tu("only5sShort")}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => photoInputRef.current?.click()}
-                aria-label={tu("pickPhotoGiftAria", {
-                  name: contact.name,
-                  price: formatEur(mediaInfo?.photoEurCents ?? 2500),
-                })}
-                className="flex flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface)] px-2 py-4 text-center"
-              >
-                <ImageIcon size={26} className="text-pink-500" />
-                <span className="text-sm font-extrabold text-[var(--text)]">
-                  {tu("emptySlotPhoto")}
-                </span>
-                <span className="text-xs font-bold text-[var(--dim)]">
-                  {formatEur(mediaInfo?.photoEurCents ?? 2500)}
-                </span>
-              </button>
-            </div>
-          ) : (
-            <div className="mt-2.5 overflow-hidden rounded-2xl bg-[var(--surface)]">
-              {mediaPending.kind === "photo" ? (
-                <img
-                  src={mediaPending.previewUrl}
-                  alt={tu("photoPreviewAlt")}
-                  className="max-h-56 w-full object-contain"
-                />
-              ) : (
-                <VideoGiftPlayer src={mediaPending.previewUrl} />
-              )}
-              <div className="p-3">
-                {mediaPurchaseId == null ? (
-                  <>
-                    <p className="text-sm font-bold text-[var(--text)]">
-                      {tu("step1Pay", {
-                        coins: mediaPriceCoins.toLocaleString(localeOf(lang)),
-                        price: formatEur(mediaPriceCoins),
-                      })}
-                    </p>
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={clearMedia}
-                        className="flex-1 rounded-full border border-[var(--border)] py-2.5 font-bold text-[var(--text)]"
-                      >
-                        {tu("cancel")}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={payMedia.isPending}
-                        onClick={() => payMedia.mutate()}
-                        aria-label={tu("payMediaAria", {
-                          kind:
-                            mediaPending.kind === "video"
-                              ? tu("kindVideoWord")
-                              : tu("kindPhotoWord"),
-                          price: formatEur(mediaPriceCoins),
-                        })}
-                        className="flex-1 rounded-full py-2.5 font-extrabold text-white disabled:opacity-60"
-                        style={{
-                          background:
-                            "linear-gradient(135deg,var(--accent),var(--accent-deep))",
-                        }}
-                      >
-                        {payMedia.isPending
-                          ? tu("paying")
-                          : tu("payVerb", { price: formatEur(mediaPriceCoins) })}
-                      </button>
-                    </div>
-                    {/* Every payment method at this gift too: a pack
-                        bought by card, bank transfer, PayPal, Apple
-                        Pay or Google Pay tops the wallet up here. */}
-                    <PayMethodsAndPacks
-                      token={token}
-                      packs={shop.data?.packs ?? []}
-                      onBought={() => {}}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <p className="flex items-center gap-1.5 text-sm font-extrabold text-green-600 dark:text-green-400">
-                      <Check size={17} /> {tu("paidNowSend")}
-                    </p>
-                    <button
-                      type="button"
-                      disabled={sendMedia.isPending}
-                      onClick={() => sendMedia.mutate()}
-                      aria-label={tu("sendPaidMediaAria", {
-                        kind:
-                          mediaPending.kind === "video"
-                            ? tu("kindVideoWord")
-                            : tu("kindPhotoWord"),
-                        name: contact.name,
-                      })}
-                      className="mt-2 w-full rounded-full py-2.5 font-extrabold text-white disabled:opacity-60"
-                      style={{
-                        background:
-                          "linear-gradient(135deg,#F43F8E,#8B3DFF)",
-                      }}
-                    >
-                      {sendMedia.isPending
-                        ? tu("sending")
-                        : tu("step2Send", { name: contact.name })}
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-          {mediaError && (
-            <p className="mt-2 rounded-2xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
-              {mediaError}
-            </p>
-          )}
-          <input
-            ref={videoInputRef}
-            type="file"
-            accept="video/*"
-            className="hidden"
-            aria-label={tu("pickVideoLabel")}
-            onChange={(e) => onPickMedia(e, "video")}
-          />
-          <input
-            ref={photoInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            aria-label={tu("pickPhotoLabel")}
-            onChange={(e) => onPickMedia(e, "photo")}
-          />
-        </div>
-
         {/* All gifts in TikTok-style compact tiles, five in a row —
-            banknotes first, then the classic gifts — each tile with
-            the picture, price in euros, coin count and the small
+            only the Ediechatt banknotes — each tile with the
+            picture, price in euros, coin count and the small
             Vybrať / Kúpiť / Odoslať row. */}
         <div className="mt-4 grid grid-cols-5 gap-2">
           {(shop.data?.gifts ?? [])
@@ -685,57 +350,6 @@ function GiftSheet({
                     />
                   </div>
                 </div>
-              );
-            })}
-        </div>
-        <div className="mt-3 grid grid-cols-5 gap-2">
-          {(shop.data?.gifts ?? [])
-            .filter((g) => g.eurCents == null)
-            .map((g, i) => {
-              const gName = giftNameFor(lang, g.id, g.name);
-              return (
-              <div
-                key={g.id}
-                className="gift-card-fx gift-neon-gold gift-tile-move flex flex-col items-center rounded-xl p-0.5 text-center"
-                style={{
-                  background: g.bg,
-                  color: g.color,
-                  animationDelay: `${(i % 5) * 0.35}s`,
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setChosenGift(g)}
-                  aria-label={tu("giftWithFeesAria", {
-                    name: gName,
-                    coins: g.coins,
-                    total: g.coins,
-                  })}
-                  className="block w-full"
-                >
-                  <span className="gift-icon-bob flex items-center justify-center py-0">
-                    <GiftTileVisual giftId={g.id} icon={g.icon} size={14} />
-                  </span>
-                  <span className="mt-px block truncate text-[9px] font-extrabold leading-tight text-[var(--text)]">
-                    {gName}
-                  </span>
-                  <span className="block text-[10px] font-black leading-tight text-[var(--text)]">
-                    {formatEur(g.coins)}
-                  </span>
-                  <span className="block text-[8px] font-bold leading-tight text-[var(--dim)]">
-                    {g.coins.toLocaleString(localeOf(lang))} {tu("coinsWord")}
-                  </span>
-                </button>
-                <div className="mt-0.5 w-full">
-                  <GiftActionRow
-                    gift={g}
-                    small
-                    onSelect={() => setChosenGift(g)}
-                    onBuy={() => setChosenGift(g)}
-                    onSend={() => sendOrBuy(g)}
-                  />
-                </div>
-              </div>
               );
             })}
         </div>

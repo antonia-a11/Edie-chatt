@@ -27,9 +27,9 @@ const SK_A = {
   banknoteAlt: "Obrázok vlastnej hracej bankovky Ediechatt {name}",
   sendGiftAria: "Poslať darček {name} za {coins} mincí",
   giftFeeNote:
-    "V peňaženke máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. Bankovky stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa; ostatné darčeky v galérii — klasické aj luxusné darčeky, video darček Tancujúce myšky aj vlastný foto a video darček — stoja rovnako 25 € (2 500 mincí) a príjemca dostane 2 150 mincí do svojej peňaženky.",
+    "V peňaženke máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojej peňaženky.",
   giftFeeNoteChat:
-    "V peňaženke máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. Bankovky stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa; ostatné darčeky v galérii stoja rovnako 25 € (2 500 mincí) a príjemca dostane 2 150 mincí do svojej peňaženky. Darček sa odošle rovno do chatu.",
+    "V peňaženke máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojej peňaženky. Darček sa odošle rovno do chatu.",
   valuePriceLine: "Hodnota {value} · cena {coins} mincí ({price})",
   exclusiveBadge: "Exkluzívna sekcia",
   mediaErrPickFirst: "Najprv vyber fotku alebo video.",
@@ -438,7 +438,7 @@ const SK_C = {
   buyPackAria: "Kúpiť {coins} mincí za {price}",
   loadingShop: "Načítavam obchod…",
   shopLoadError: "Obchod sa nepodarilo načítať.",
-  banknotesTitle: "Bankovky — hlavné darčeky",
+  banknotesTitle: "Bankovky — jediné darčeky",
   banknotesText:
     "Vlastné hracie bankovky Ediechatt ako darček — v hodnotách 10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 a 500 €, aké na svete neexistujú. Každá bankovka je náš vlastný zvlnený, skreslený obrázok s mačičkou a nápisom HRACIA BANKOVKA — nevyzerá ako skutočné peniaze a nie je to platidlo. Pri odoslaní sa bankovka zobrazí na celú obrazovku aj so zvukovým efektom. Kupujúci platí presne sumu na bankovke a príjemcovi sa hneď pripíše jej hodnota v minciach po odpočítaní 3,50 € pre zakladateľa; príjemca nič neplatí.",
   banknoteCardAria:
@@ -771,7 +771,7 @@ const SK_D = {
   hPayBtn: "Zaplatiť 30 € a prenajať izbu",
   hAgreeFirst: "Najprv prosím potvrď súhlas s podmienkami prenájmu vyššie.",
   hGiftWalletText:
-    "V peňaženke máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. Bankovky stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa; ostatné darčeky v galérii — klasické aj luxusné darčeky, video darček Tancujúce myšky aj vlastný foto a video darček — stoja rovnako 25 € (2 500 mincí) a príjemca dostane 2 150 mincí do svojej peňaženky.",
+    "V peňaženke máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojej peňaženky.",
   hGiftSentRoom: "Darček {name} bol odoslaný do izby.",
   hGiftSectionAria: "Sekcia darčekov hotelovej izby č. {n}",
   hGiftSectionSub:
@@ -1076,9 +1076,9 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   banknoteAlt: "Picture of Ediechatt's own play banknote {name}",
   sendGiftAria: "Send the gift {name} for {coins} coins",
   giftFeeNote:
-    "You have {balance} coins in your wallet. The founder gets a flat €3.50 from every gift — no percentages. Banknotes cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50; every other gift in the gallery — classic and luxury gifts, the Dancing Mice video gift and your own photo and video gifts — costs the same €25 (2,500 coins) and the recipient gets 2,150 coins into their wallet.",
+    "You have {balance} coins in your wallet. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their wallet.",
   giftFeeNoteChat:
-    "You have {balance} coins in your wallet. The founder gets a flat €3.50 from every gift — no percentages. Banknotes cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50; every other gift in the gallery costs the same €25 (2,500 coins) and the recipient gets 2,150 coins into their wallet. The gift is sent straight into the chat.",
+    "You have {balance} coins in your wallet. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their wallet. The gift is sent straight into the chat.",
   valuePriceLine: "Value {value} · price {coins} coins ({price})",
   exclusiveBadge: "Exclusive section",
   mediaErrPickFirst: "Pick a photo or video first.",
@@ -1466,7 +1466,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   buyPackAria: "Buy {coins} coins for {price}",
   loadingShop: "Loading the shop…",
   shopLoadError: "The shop could not be loaded.",
-  banknotesTitle: "Banknotes — the main gifts",
+  banknotesTitle: "Banknotes — the only gifts",
   banknotesText:
     "Ediechatt's own play banknotes as a gift — in denominations of €10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 and 500 that do not exist in the real world. Every note is our own wavy, distorted picture with the kitten and the words PLAY BANKNOTE — it does not look like real money and it is not legal tender. When sent, the banknote appears full-screen with a sound effect. The buyer pays exactly the amount printed on the note, and the recipient is credited its value in coins right away, minus the founder's €3.50; the recipient pays nothing.",
   banknoteCardAria:
@@ -1789,7 +1789,7 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   hPayBtn: "Pay €30 and rent the room",
   hAgreeFirst: "Please confirm your agreement to the rental terms above first.",
   hGiftWalletText:
-    "You have {balance} coins in your wallet. The founder gets a flat €3.50 from every gift — no percentages. Banknotes cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50; every other gift in the gallery — classic and luxury gifts, the Dancing Mice video gift and your own photo and video gifts — costs the same €25 (2,500 coins) and the recipient gets 2,150 coins into their wallet.",
+    "You have {balance} coins in your wallet. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their wallet.",
   hGiftSentRoom: "The gift {name} was sent to the room.",
   hGiftSectionAria: "Gift section of hotel room no. {n}",
   hGiftSectionSub:
@@ -2076,9 +2076,9 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   banknoteAlt: "Obrázek vlastní hrací bankovky Ediechatt {name}",
   sendGiftAria: "Poslat dárek {name} za {coins} mincí",
   giftFeeNote:
-    "V peněžence máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. Bankovky stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele; ostatní dárky v galerii — klasické i luxusní dárky, video dárek Tančící myšky i vlastní foto a video dárek — stojí stejně 25 € (2 500 mincí) a příjemce dostane 2 150 mincí do své peněženky.",
+    "V peněžence máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do své peněženky.",
   giftFeeNoteChat:
-    "V peněžence máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. Bankovky stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele; ostatní dárky v galerii stojí stejně 25 € (2 500 mincí) a příjemce dostane 2 150 mincí do své peněženky. Dárek se odešle rovnou do chatu.",
+    "V peněžence máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do své peněženky. Dárek se odešle rovnou do chatu.",
   valuePriceLine: "Hodnota {value} · cena {coins} mincí ({price})",
   exclusiveBadge: "Exkluzivní sekce",
   mediaErrPickFirst: "Nejprve vyber fotku nebo video.",
@@ -2474,7 +2474,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   buyPackAria: "Koupit {coins} mincí za {price}",
   loadingShop: "Načítám obchod…",
   shopLoadError: "Obchod se nepodařilo načíst.",
-  banknotesTitle: "Bankovky — hlavní dárky",
+  banknotesTitle: "Bankovky — jediné dárky",
   banknotesText:
     "Vlastní hrací bankovky Ediechatt jako dárek — v hodnotách 10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 a 500 €, jaké na světě neexistují. Každá bankovka je náš vlastní zvlněný, zkreslený obrázek s kočičkou a nápisem HRACÍ BANKOVKA — nevypadá jako skutečné peníze a není to platidlo. Při odeslání se bankovka zobrazí na celou obrazovku i se zvukovým efektem. Kupující platí přesně částku na bankovce a příjemci se hned připíše její hodnota v mincích po odečtení 3,50 € pro zakladatele; příjemce nic neplatí.",
   banknoteCardAria:
@@ -2801,7 +2801,7 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   hPayBtn: "Zaplatit 30 € a pronajmout pokoj",
   hAgreeFirst: "Nejprve prosím potvrď souhlas s podmínkami pronájmu výše.",
   hGiftWalletText:
-    "V peněžence máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. Bankovky stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele; ostatní dárky v galerii — klasické i luxusní dárky, video dárek Tančící myšky i vlastní foto a video dárek — stojí stejně 25 € (2 500 mincí) a příjemce dostane 2 150 mincí do své peněženky.",
+    "V peněžence máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do své peněženky.",
   hGiftSentRoom: "Dárek {name} byl odeslán do pokoje.",
   hGiftSectionAria: "Sekce dárků hotelového pokoje č. {n}",
   hGiftSectionSub:
@@ -3089,9 +3089,9 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   banknoteAlt: "Bild der eigenen Ediechatt-Spielbanknote {name}",
   sendGiftAria: "Geschenk {name} für {coins} Münzen senden",
   giftFeeNote:
-    "Du hast {balance} Münzen in deiner Geldbörse. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. Banknoten kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer; jedes andere Geschenk in der Galerie — klassische und luxuriöse Geschenke, das Videogeschenk Tanzende Mäuse und eigene Foto- und Videogeschenke — kostet einheitlich 25 € (2 500 Münzen) und der Empfänger erhält 2 150 Münzen in seine Geldbörse.",
+    "Du hast {balance} Münzen in deiner Geldbörse. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seine Geldbörse.",
   giftFeeNoteChat:
-    "Du hast {balance} Münzen in deiner Geldbörse. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. Banknoten kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer; jedes andere Geschenk in der Galerie kostet einheitlich 25 € (2 500 Münzen) und der Empfänger erhält 2 150 Münzen in seine Geldbörse. Das Geschenk wird direkt in den Chat gesendet.",
+    "Du hast {balance} Münzen in deiner Geldbörse. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seine Geldbörse. Das Geschenk wird direkt in den Chat gesendet.",
   valuePriceLine: "Wert {value} · Preis {coins} Münzen ({price})",
   exclusiveBadge: "Exklusiver Bereich",
   mediaErrPickFirst: "Wähle zuerst ein Foto oder Video.",
@@ -3479,7 +3479,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   buyPackAria: "{coins} Münzen für {price} kaufen",
   loadingShop: "Shop wird geladen…",
   shopLoadError: "Der Shop konnte nicht geladen werden.",
-  banknotesTitle: "Banknoten — die Hauptgeschenke",
+  banknotesTitle: "Banknoten — die einzigen Geschenke",
   banknotesText:
     "Ediechatts eigene Spielbanknoten als Geschenk — in Werten von 10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 und 500 €, die es auf der Welt nicht gibt. Jede Banknote ist unser eigenes welliges, verzerrtes Bild mit dem Kätzchen und der Aufschrift SPIELBANKNOTE — sie sieht nicht wie echtes Geld aus und ist kein Zahlungsmittel. Beim Senden erscheint die Banknote bildschirmfüllend mit Soundeffekt. Der Käufer zahlt genau den aufgedruckten Betrag, und dem Empfänger wird ihr Wert in Münzen sofort gutgeschrieben, abzüglich der 3,50 € für den Gründer; der Empfänger zahlt nichts.",
   banknoteCardAria:
@@ -3803,7 +3803,7 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   hPayBtn: "30 € zahlen und Zimmer mieten",
   hAgreeFirst: "Bitte bestätige zuerst oben deine Zustimmung zu den Mietbedingungen.",
   hGiftWalletText:
-    "Du hast {balance} Münzen in deiner Geldbörse. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. Banknoten kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer; jedes andere Geschenk in der Galerie — klassische und luxuriöse Geschenke, das Videogeschenk Tanzende Mäuse und eigene Foto- und Videogeschenke — kostet einheitlich 25 € (2 500 Münzen) und der Empfänger erhält 2 150 Münzen in seine Geldbörse.",
+    "Du hast {balance} Münzen in deiner Geldbörse. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seine Geldbörse.",
   hGiftSentRoom: "Das Geschenk {name} wurde ins Zimmer gesendet.",
   hGiftSectionAria: "Geschenkbereich des Hotelzimmers Nr. {n}",
   hGiftSectionSub:

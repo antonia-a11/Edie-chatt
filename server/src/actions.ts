@@ -29,14 +29,15 @@ export interface GiftDef {
   name: string;
   icon: string;
   // What the buyer pays, in coins (100 coins = 1 EUR, so the coin price
-  // numerically equals the price in euro cents). Non-banknote gifts
-  // cost the owner's uniform price of 25 EUR (2 500 coins). A BANKNOTE
-  // gift costs exactly its face value: the number on the note IS the
-  // price (a 30 EUR note costs 30 EUR = 3 000 coins), and the
-  // recipient is credited that value in coins minus the founder's
-  // flat 3.50 EUR share, taken from EVERY gift (no percentages).
+  // numerically equals the price in euro cents). Every gift in the
+  // gallery is a BANKNOTE gift and costs exactly its face value: the
+  // number on the note IS the price (a 30 EUR note costs 30 EUR =
+  // 3 000 coins), and the recipient is credited that value in coins
+  // minus the founder's flat 3.50 EUR share, taken from EVERY gift
+  // (no percentages).
   coins: number;
-  // Face value in euro cents for banknote gifts; null for classic gifts.
+  // Face value in euro cents — set for every gift, because every gift
+  // in the catalog is a banknote.
   eurCents: number | null;
   color: string;
   bg: string;
@@ -59,11 +60,12 @@ export interface PackDef {
 // 1 EUR), the recipient is credited that value in coins minus the
 // founder's flat 3.50 EUR share, and the founder's 3.50 EUR from
 // every purchased gift is recorded in the owner revenue ledger.
-// Every OTHER gift in the gallery — classic gifts, the luxury
-// series, the video gift and the sender's own photo/video gifts —
-// keeps the uniform price of 25 EUR (2 500 coins) with nothing added
-// on top; the same flat 3.50 EUR founder share is taken out of it,
-// so their recipient is credited 2 150 coins.
+// These banknotes are the ONLY gifts in the gallery: every other
+// gift that used to be offered — the classic gifts, the luxury
+// series, the "Tancujúce myšky" video gift, the "Zlatý klavír"
+// picture gift and the sender's own photo/video gifts — was removed
+// at the owner's request, so nothing but banknotes can be bought or
+// sent anywhere in the app (gallery, chat, rooms, hotel, calls).
 const BANKNOTES: GiftDef[] = [
   { id: "banka-10", name: "Bankovka Ediechatt 10 €", icon: "banknote", coins: 1000, eurCents: 1000, color: "#C2255C", bg: "#FDEBF3" },
   { id: "banka-20", name: "Bankovka Ediechatt 20 €", icon: "banknote", coins: 2000, eurCents: 2000, color: "#1971C2", bg: "#E3F0FC" },
@@ -84,75 +86,11 @@ const BANKNOTES: GiftDef[] = [
   { id: "banka-500", name: "Bankovka Ediechatt 500 €", icon: "banknote", coins: 50000, eurCents: 50000, color: "#862E9C", bg: "#F3E5F9" },
 ];
 
-// The luxury series: 30 gifts presented as the gallery's luxury
-// selection, in three luxury windows of ten, five in a row (ids
-// prefixed "lux-", in this order: jewellery & gold, luxury
-// experiences, prestige). Like every other gift in the gallery they
-// cost the uniform 25 EUR (2 500 coins) with nothing added on top;
-// the recipient is credited the price minus the founder's flat
-// 3.50 EUR share (2 150 coins) when the gift lands.
-const LUXURY_GIFTS: GiftDef[] = [
-  { id: "lux-nahrdelnik", name: "Diamantový náhrdelník", icon: "gem", coins: 2500, eurCents: null, color: "#0B7285", bg: "#D9F2F5" },
-  { id: "lux-hodinky", name: "Zlaté hodinky", icon: "watch", coins: 2500, eurCents: null, color: "#96700A", bg: "#FBF3D3" },
-  { id: "lux-koruna", name: "Kráľovská koruna", icon: "crown", coins: 2500, eurCents: null, color: "#D99400", bg: "#FCF0D3" },
-  { id: "lux-prsten", name: "Diamantový prsteň", icon: "diamond", coins: 2500, eurCents: null, color: "#1971C2", bg: "#E3F0FC" },
-  { id: "lux-tehla", name: "Zlatá tehla", icon: "coins", coins: 2500, eurCents: null, color: "#B8860B", bg: "#FBF3D3" },
-  { id: "lux-perly", name: "Perlový náhrdelník", icon: "sparkles", coins: 2500, eurCents: null, color: "#862E9C", bg: "#F3E5F9" },
-  { id: "lux-smaragd", name: "Smaragd", icon: "gem", coins: 2500, eurCents: null, color: "#2B8A3E", bg: "#E2F2E5" },
-  { id: "lux-rubin", name: "Rubín", icon: "gem", coins: 2500, eurCents: null, color: "#C2255C", bg: "#FDEBF3" },
-  { id: "lux-zafir", name: "Zafír", icon: "gem", coins: 2500, eurCents: null, color: "#3B5BDB", bg: "#E7EBFB" },
-  { id: "lux-nausnice", name: "Diamantové náušnice", icon: "sparkles", coins: 2500, eurCents: null, color: "#D6336C", bg: "#FDE7F3" },
-  { id: "lux-auto", name: "Športové auto", icon: "car", coins: 2500, eurCents: null, color: "#E8590C", bg: "#FDEBDD" },
-  { id: "lux-jachta", name: "Luxusná jachta", icon: "sailboat", coins: 2500, eurCents: null, color: "#0B7285", bg: "#D9F2F5" },
-  { id: "lux-lietadlo", name: "Súkromné lietadlo", icon: "plane", coins: 2500, eurCents: null, color: "#5F3DC4", bg: "#ECE7FB" },
-  { id: "lux-vrtulnik", name: "Vrtuľník", icon: "helicopter", coins: 2500, eurCents: null, color: "#5C636A", bg: "#EEF1F3" },
-  { id: "lux-vila", name: "Luxusná vila", icon: "home", coins: 2500, eurCents: null, color: "#2B8A3E", bg: "#E2F2E5" },
-  { id: "lux-zamok", name: "Zámok", icon: "castle", coins: 2500, eurCents: null, color: "#7B4B2A", bg: "#F5EADF" },
-  { id: "lux-raketa", name: "Let raketou", icon: "rocket", coins: 2500, eurCents: null, color: "#C2255C", bg: "#FDEBF3" },
-  { id: "lux-cesta", name: "Cesta okolo sveta", icon: "globe", coins: 2500, eurCents: null, color: "#1971C2", bg: "#E3F0FC" },
-  { id: "lux-fotoaparat", name: "Luxusný fotoaparát", icon: "camera", coins: 2500, eurCents: null, color: "#5C636A", bg: "#EEF1F3" },
-  { id: "lux-gitara", name: "Zlatá gitara", icon: "guitar", coins: 2500, eurCents: null, color: "#D99400", bg: "#FCF0D3" },
-  { id: "lux-trofej", name: "Zlatá trofej", icon: "trophy", coins: 2500, eurCents: null, color: "#B8860B", bg: "#FBF3D3" },
-  { id: "lux-kluc", name: "Zlatý kľúč", icon: "key", coins: 2500, eurCents: null, color: "#96700A", bg: "#FBF3D3" },
-  { id: "lux-kufrik", name: "Kufrík plný zlata", icon: "briefcase", coins: 2500, eurCents: null, color: "#8A5A2B", bg: "#F7EBDD" },
-  { id: "lux-okuliare", name: "Diamantové okuliare", icon: "glasses", coins: 2500, eurCents: null, color: "#0B7285", bg: "#D9F2F5" },
-  { id: "lux-oblek", name: "Luxusný oblek", icon: "shirt", coins: 2500, eurCents: null, color: "#3B5BDB", bg: "#E7EBFB" },
-  { id: "lux-sampanske", name: "Vzácne šampanské", icon: "wine", coins: 2500, eurCents: null, color: "#862E9C", bg: "#F3E5F9" },
-  { id: "lux-hviezda-slavy", name: "Hviezda slávy", icon: "star", coins: 2500, eurCents: null, color: "#E8A100", bg: "#FDF3D7" },
-  { id: "lux-ostrov", name: "Súkromný ostrov", icon: "sun", coins: 2500, eurCents: null, color: "#E8590C", bg: "#FDEBDD" },
-  { id: "lux-sluchadla", name: "Zlaté slúchadlá", icon: "headphones", coins: 2500, eurCents: null, color: "#5F3DC4", bg: "#ECE7FB" },
-  { id: "lux-kytica", name: "Zlatá kytica", icon: "flower", coins: 2500, eurCents: null, color: "#D6336C", bg: "#FDEBF1" },
-];
-
-const GIFTS: GiftDef[] = [
-  ...BANKNOTES,
-  // Video gift the owner sent to be added to the gift gallery: an
-  // animated clip of two dancing mice. Like every gift it costs the
-  // uniform 25 EUR (2 500 coins) with nothing added on top. The
-  // client renders the actual video for this id (see GIFT_VIDEOS in
-  // lib.tsx).
-  { id: "tancujuce-mysky", name: "Tancujúce myšky", icon: "video", coins: 2500, eurCents: null, color: "#D6336C", bg: "#FDE7F3" },
-  // Demo gift from a picture the owner sent to try out: a golden
-  // piano / organ with sheet music and golden notes. Like every gift
-  // it costs the uniform 25 EUR (2 500 coins) with nothing added on
-  // top, and the founder's flat 3.50 EUR share comes out of the price
-  // as for every other gift. The client renders the actual picture
-  // for this id (see GIFT_IMAGES in lib.tsx).
-  { id: "zlaty-klavir", name: "Zlatý klavír", icon: "music", coins: 2500, eurCents: null, color: "#B8860B", bg: "#FBF3D3" },
-  ...LUXURY_GIFTS,
-  { id: "srdce", name: "Srdce", icon: "heart", coins: 2500, eurCents: null, color: "#E0245E", bg: "#FDE7F0" },
-  { id: "ruza", name: "Ruža", icon: "flower", coins: 2500, eurCents: null, color: "#D6336C", bg: "#FDEBF1" },
-  { id: "kava", name: "Káva", icon: "coffee", coins: 2500, eurCents: null, color: "#8A5A2B", bg: "#F7EBDD" },
-  { id: "ceresne", name: "Čerešne", icon: "cherry", coins: 2500, eurCents: null, color: "#C2255C", bg: "#FDEBF3" },
-  { id: "cokolada", name: "Čokoláda", icon: "candy", coins: 2500, eurCents: null, color: "#7B4B2A", bg: "#F5EADF" },
-  { id: "piesen", name: "Pieseň", icon: "music", coins: 2500, eurCents: null, color: "#5F3DC4", bg: "#ECE7FB" },
-  { id: "hviezda", name: "Hviezda", icon: "star", coins: 2500, eurCents: null, color: "#E8A100", bg: "#FDF3D7" },
-  { id: "torta", name: "Torta", icon: "cake", coins: 2500, eurCents: null, color: "#E8590C", bg: "#FDEBDD" },
-  { id: "darcek", name: "Darček", icon: "gift", coins: 2500, eurCents: null, color: "#1971C2", bg: "#E3F0FC" },
-  { id: "vino", name: "Víno", icon: "wine", coins: 2500, eurCents: null, color: "#862E9C", bg: "#F3E5F9" },
-  { id: "koruna", name: "Koruna", icon: "crown", coins: 2500, eurCents: null, color: "#D99400", bg: "#FCF0D3" },
-  { id: "diamant", name: "Diamant", icon: "gem", coins: 2500, eurCents: null, color: "#0B7285", bg: "#D9F2F5" },
-];
+// The gift catalog is exactly the banknotes above — nothing else.
+// Every other gift (the classic gifts, the luxury series, the video
+// gift, the picture gift and the sender's own photo/video gifts) was
+// removed at the owner's request.
+const GIFTS: GiftDef[] = [...BANKNOTES];
 
 const PACKS: PackDef[] = [
   { id: "pack-100", coins: 100, eurCents: 99, label: "Na skúšku" },
@@ -178,15 +116,11 @@ const AVATAR_COLORS = [
 //   (never added on top): the recipient is credited the price
 //   minus 3.50 EUR in coins, and the 3.50 EUR is recorded in the
 //   owner revenue ledger (the commissions table).
-// - BANKNOTE gifts cost exactly their face value: the buyer pays
-//   the amount printed on the note (in coins), so a banknote's
-//   recipient is credited the face value minus 3.50 EUR in coins.
-// - Every OTHER gift — classic gifts, the luxury series, the
-//   "Tancujúce myšky" video gift and the sender's own photo/video
-//   gifts — costs the uniform price of 25 EUR (2 500 coins), so
-//   their recipient is credited 2 150 coins. (The ledger also
-//   carries the founder's agreed share of partner-company sales
-//   in the Obchod section.)
+// - BANKNOTE gifts — the only gifts there are — cost exactly their
+//   face value: the buyer pays the amount printed on the note (in
+//   coins), so a banknote's recipient is credited the face value
+//   minus 3.50 EUR in coins. (The ledger also carries the founder's
+//   agreed share of partner-company sales in the Obchod section.)
 // - Cashing out (converting coins to money sent to a bank account) is
 //   paid by the person cashing out: a 1.50 EUR transfer fee plus a
 //   0.49 EUR SMS notification ("Váš prevod bol odoslaný.") — 1.99 EUR
@@ -205,14 +139,15 @@ const TOTAL_FEE_COINS = 0;
 // (numerically also coins: 100 coins = 1 EUR).
 const GIFT_FOUNDER_EUR_CENTS = 350;
 
-// Own-media gifts (the gift gallery's empty slots): the sender picks
-// a photo or a video from their own gallery and sends it as a gift.
-// They follow the same uniform pricing as every other gift: 25 EUR
-// (2 500 coins) each, photo or video alike, and the recipient is
-// credited the price minus the founder's flat 3.50 EUR share
-// (2 150 coins) the same way. A video gift plays for
-// at most 5 seconds — a longer video is cut off at 5 s when it is
-// played in the chat.
+// Own-media gifts (the sender's own photo/video gifts) were removed
+// together with every other non-banknote gift at the owner's
+// request: payMediaGift now refuses new purchases, so no new media
+// gift can be created or sent. The constants below stay only because
+// getShop still reports the (now unreachable) media-gift pricing
+// fields its response schema has always carried, and because a media
+// gift paid for before the removal can still be finished through
+// sendPaidMediaGift. A video gift plays for at most 5 seconds — a
+// longer video is cut off at 5 s when it is played in the chat.
 const MEDIA_VIDEO_COINS = 2500;
 const MEDIA_PHOTO_COINS = 2500;
 const MEDIA_VIDEO_EUR_CENTS = 2500;
@@ -3086,7 +3021,7 @@ export const Actions = {
 
   getShop: defineAction({
     description:
-      "Returns the gift gallery catalog (banknotes first — each banknote priced at its face value; every other gift at the owner's uniform price of 25 EUR = 2 500 coins; the founder's flat 3.50 EUR share of every gift reported per gift), the coin packs for sale, the fee overview (no fee is added on top of any gift's price, plus the cash-out transfer + SMS fees) and the signed-in user's coin balance.",
+      "Returns the gift gallery catalog — only Ediechatt's own play banknotes, each priced at its face value, with the founder's flat 3.50 EUR share of every gift reported per gift — the coin packs for sale, the fee overview (no fee is added on top of any gift's price, plus the cash-out transfer + SMS fees) and the signed-in user's coin balance.",
     request: z.object({ token: tokenField }),
     response: z.object({
       gifts: z.array(
@@ -3123,9 +3058,9 @@ export const Actions = {
         payoutFeeEurCents: z.number(),
         payoutSmsText: z.string(),
       }),
-      // The gift gallery's empty slots for the sender's own media:
-      // a video gift (plays at most 5 seconds) and a photo gift —
-      // both at the same uniform 25 EUR price as every other gift.
+      // Kept for response-shape compatibility only: the sender's
+      // own photo/video gifts were removed (payMediaGift refuses),
+      // so nothing in the app offers these any more.
       mediaGifts: z.object({
         videoCoins: z.number(),
         videoEurCents: z.number(),
@@ -3236,7 +3171,7 @@ export const Actions = {
 
   sendGift: defineAction({
     description:
-      "Buys a gift from the gallery with the signed-in user's coins and sends it into a conversation as a gift card. A banknote costs exactly its face value; every other gift (classic gifts, the luxury series, the video gift) costs the uniform 25 EUR (2 500 coins), and nothing is added on top of any price. The moment the gift lands, the recipient — when the contact is a registered user — is automatically credited the gift's value in coins into their own wallet, recorded in their history as a received gift: the price minus the founder's flat 3.50 EUR share, which is recorded in the owner revenue ledger — the same 3.50 EUR from every gift, no percentages. The recipient pays nothing and can convert the coins to money or cash them out to their bank account under the payout rules. Fails when the balance is too low.",
+      "Buys a gift from the gallery with the signed-in user's coins and sends it into a conversation as a gift card. Every gift in the gallery is an Ediechatt play banknote and costs exactly its face value; nothing is added on top of any price. The moment the gift lands, the recipient — when the contact is a registered user — is automatically credited the gift's value in coins into their own wallet, recorded in their history as a received gift: the price minus the founder's flat 3.50 EUR share, which is recorded in the owner revenue ledger — the same 3.50 EUR from every gift, no percentages. The recipient pays nothing and can convert the coins to money or cash them out to their bank account under the payout rules. Fails when the balance is too low.",
     request: z.object({
       token: tokenField,
       contactId: z.number().int().positive(),
@@ -3341,7 +3276,7 @@ export const Actions = {
 
   payMediaGift: defineAction({
     description:
-      "Step 1 of an own-media gift (the gift gallery's empty slots): the sender FIRST pays for a photo or video picked from their own gallery — the same uniform price as every other gift, 25 EUR (2 500 coins), photo or video alike — and the media is stored as a paid, not-yet-sent gift. Only after this payment succeeds may the gift be sent (see sendPaidMediaGift); one payment buys exactly one send. The founder's flat 3.50 EUR share is recorded when the gift is sent. Adults only (18+). A video gift is only ever played for 5 seconds in the chat, however long the original video is.",
+      "Removed feature: own-media gifts (a photo or video from the sender's own gallery sent as a gift) are no longer offered — the owner kept only the Ediechatt banknote gifts. This action now always refuses, so no new media gift can be paid for, created or sent; a media gift paid for before the removal can still be finished through sendPaidMediaGift.",
     request: z.object({
       token: tokenField,
       mediaType: z.enum(["photo", "video"]),
@@ -3356,6 +3291,14 @@ export const Actions = {
     async handler(ctx, args) {
       const user = await requireUser(ctx, args.token);
       requireAdultConfirmed(user);
+      // Own-media gifts were removed at the owner's request — only
+      // the Ediechatt banknote gifts remain — so no new media gift
+      // can be paid for or created any more.
+      if (user.id > 0) {
+        throw new Error(
+          "Vlastné foto a video darčeky už nie sú v ponuke — v galérii ostali len bankovky Ediechatt.",
+        );
+      }
       const isVideo = args.mediaType === "video";
       const allowedMimes: readonly string[] = isVideo
         ? MEDIA_VIDEO_MIMES
@@ -5219,7 +5162,7 @@ export const Actions = {
 
   sendRoomGift: defineAction({
     description:
-      "Buys a gift with the signed-in user's coins and sends it into a room as a gift card, with the same pricing as gifts everywhere in the app: a banknote costs exactly its face value, every other gift costs the uniform 25 EUR (2 500 coins), nothing is added on top of any price, and the founder's flat 3.50 EUR share of every gift is recorded in the owner revenue ledger. Fails when the balance is too low.",
+      "Buys a gift with the signed-in user's coins and sends it into a room as a gift card, with the same pricing as gifts everywhere in the app: every gift is an Ediechatt play banknote and costs exactly its face value, nothing is added on top of any price, and the founder's flat 3.50 EUR share of every gift is recorded in the owner revenue ledger. Fails when the balance is too low.",
     request: z.object({
       token: tokenField,
       roomId: z.number().int().positive(),
@@ -5762,7 +5705,7 @@ export const Actions = {
 
   sendHotelGift: defineAction({
     description:
-      "Buys a gift from the gift gallery inside a hotel room with the signed-in user's coins and sends it into the room as a gift card, with the same pricing as gifts everywhere else in the app: a banknote costs exactly its face value, every other gift costs the uniform 25 EUR (2 500 coins), nothing is added on top of any price, and the founder's flat 3.50 EUR share of every gift is recorded in the owner revenue ledger. Only the room's tenant and invited guests can send, and not while the tenant has the room closed. The gift card is deleted automatically after 24 hours, like everything in a hotel room. Fails when the balance is too low.",
+      "Buys a gift from the gift gallery inside a hotel room with the signed-in user's coins and sends it into the room as a gift card, with the same pricing as gifts everywhere else in the app: every gift is an Ediechatt play banknote and costs exactly its face value, nothing is added on top of any price, and the founder's flat 3.50 EUR share of every gift is recorded in the owner revenue ledger. Only the room's tenant and invited guests can send, and not while the tenant has the room closed. The gift card is deleted automatically after 24 hours, like everything in a hotel room. Fails when the balance is too low.",
     request: z.object({
       token: tokenField,
       roomNumber: z.number().int().min(1).max(HOTEL_ROOM_COUNT),

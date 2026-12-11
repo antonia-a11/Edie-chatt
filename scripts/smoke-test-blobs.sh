@@ -89,24 +89,9 @@ if [ -n "$PHOTO_URL" ] && [ "$PHOTO_URL" != "null" ]; then
     || { echo "FAIL removed photo URL still returns $CODE_AFTER"; FAIL=1; }
 fi
 
-# --- own media gift: pay, list, fetch ---
-MEDIA_OUT=$(step "payMediaGift photo (2500 coins)" '"balanceCoins":500' "$(act payMediaGift "{\"token\":\"$A_TOK\",\"mediaType\":\"photo\",\"dataBase64\":\"$PNG_B64\",\"mimeType\":\"image/png\"}")")
-PURCHASE_ID=$(printf '%s' "$MEDIA_OUT" | jq -r '.result.purchaseId')
-echo "media purchaseId: $PURCHASE_ID"
-LIST_OUT=$(curl -s -X POST "$BASE/actions" -H 'Content-Type: application/json' -d "$(act listPaidMediaGifts "{\"token\":\"$A_TOK\"}")")
-echo "$LIST_OUT" >> "$LOG"
-MEDIA_URL=$(printf '%s' "$LIST_OUT" | jq -r '.result.purchases[0].mediaUrl')
-echo "mediaUrl: $MEDIA_URL"
-[ -n "$MEDIA_URL" ] && [ "$MEDIA_URL" != "null" ] || { echo "FAIL no mediaUrl in listPaidMediaGifts"; FAIL=1; }
-if [ -n "$MEDIA_URL" ] && [ "$MEDIA_URL" != "null" ]; then
-  HTTP_CODE=$(curl -s -o /tmp/edie-media.png -w "%{http_code}" "$BASE$MEDIA_URL")
-  CT=$(curl -s -D - -o /dev/null "$BASE$MEDIA_URL" | grep -i '^content-type:' | tr -d '\r')
-  SIZE=$(stat -c%s /tmp/edie-media.png 2>/dev/null || echo 0)
-  echo "GET $MEDIA_URL -> HTTP $HTTP_CODE, $CT, $SIZE bytes"
-  [ "$HTTP_CODE" = "200" ] && echo "$CT" | grep -qi 'image/png' && [ "$SIZE" = "70" ] \
-    && echo "PASS GET media gift (200, image/png, 70 bytes round-trip)" >&2 \
-    || { echo "FAIL GET media gift (expected 200/image/png/70 bytes)"; FAIL=1; }
-fi
+# --- own media gift: removed at owner request (banknotes only) ---
+# payMediaGift must now refuse instead of selling a media gift.
+step "payMediaGift refused (media gifts removed)" 'Vlastné foto a video darčeky už nie sú v ponuke' "$(act payMediaGift "{\"token\":\"$A_TOK\",\"mediaType\":\"photo\",\"dataBase64\":\"$PNG_B64\",\"mimeType\":\"image/png\"}")"
 
 echo "== blob smoke test done: $([ $FAIL -eq 0 ] && echo ALL PASS || echo FAILURES) (full log $LOG) =="
 exit $FAIL

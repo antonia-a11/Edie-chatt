@@ -108,10 +108,10 @@ function GroupPeerVideo({
 }
 
 /**
- * The gift section of a 1:1 call: the full gift catalog — the euro
- * banknote gifts with real photos and the classic icon gifts — rendered
- * inside the call screen, so the two people on the call can send each
- * other gifts live, TikTok-style, without leaving the call.
+ * The gift section of a 1:1 call: the full gift catalog — only the
+ * Ediechatt banknote gifts with real photos — rendered inside the
+ * call screen, so the two people on the call can send each other
+ * gifts live, TikTok-style, without leaving the call.
  *
  * Tapping a gift opens its purchase step right in the panel, exactly
  * like the gift gallery: step 1 is the payment for the chosen gift.
@@ -177,8 +177,8 @@ function CallGiftCatalog({
   const balance = shop.data?.balanceCoins ?? 0;
   const fees = shop.data?.fees;
   // The full price of a gift in coins, mirroring FeeBreakdown: the
-  // buyer pays the gift's price alone — a banknote's face value, any
-  // other gift's uniform price — with nothing added on top (the
+  // buyer pays the gift's price alone — a banknote's face value —
+  // with nothing added on top (the
   // founder's flat 3.50 EUR share comes out of the gift's price, and
   // totalFeeCoins is 0).
   const totalFor = (g: GiftDef): number =>
@@ -428,8 +428,8 @@ function CallGiftCatalog({
         </p>
       )}
       {/* All gifts in TikTok-style compact tiles, five in a row —
-          banknotes first, then the classic gifts. One tap on a tile
-          opens that gift's purchase step with every payment method. */}
+          only the Ediechatt banknotes. One tap on a tile opens that
+          gift's purchase step with every payment method. */}
       <div className="mt-4 grid grid-cols-5 gap-2">
         {(shop.data?.gifts ?? [])
           .filter((g) => g.eurCents != null)
@@ -478,46 +478,6 @@ function CallGiftCatalog({
                   {tu("buyWord")}
                 </span>
               </button>
-            );
-          })}
-      </div>
-      <div className="mt-3 grid grid-cols-5 gap-2">
-        {(shop.data?.gifts ?? [])
-          .filter((g) => g.eurCents == null)
-          .map((g, i) => {
-            const gName = giftNameFor(lang, g.id, g.name);
-            return (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => pickGift(g)}
-              aria-label={tu("buyGiftInCallAria", { name: gName, coins: g.coins })}
-              className="gift-card-fx gift-neon-gold gift-tile-move flex flex-col items-center rounded-xl p-0.5 text-center"
-              style={{
-                background: g.bg,
-                color: g.color,
-                animationDelay: `${(i % 5) * 0.35}s`,
-              }}
-            >
-              <span className="gift-icon-bob flex items-center justify-center py-0">
-                <GiftTileVisual giftId={g.id} icon={g.icon} size={14} />
-              </span>
-              <span className="mt-px block w-full truncate text-[9px] font-extrabold leading-tight text-[var(--text)]">
-                {gName}
-              </span>
-              <span className="block text-[10px] font-black leading-tight text-[var(--text)]">
-                {formatEur(g.coins)}
-              </span>
-              <span className="block text-[8px] font-bold leading-tight text-[var(--dim)]">
-                {g.coins.toLocaleString(localeOf(lang))} {tu("coinsWord")}
-              </span>
-              <span
-                className="mt-0.5 inline-flex items-center rounded-full px-2 py-px text-[8px] font-extrabold text-white"
-                style={{ background: "var(--gift)" }}
-              >
-                {tu("buyWord")}
-              </span>
-            </button>
             );
           })}
       </div>
