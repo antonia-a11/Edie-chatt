@@ -49,6 +49,8 @@ localeOf,
 import { useSettings } from "../settings";
 import { Avatar } from "./ChatList";
 import {
+DuelStartIntro,
+DuelWinnerFireworks,
 LiveCommentsAndLikes,
 LiveDuelStrip,
 useLiveLikes,
@@ -2609,6 +2611,25 @@ export function CallScreen({
           picture at any point of the broadcast. */}
       {liveClean && duel && (duelActive || duel.status === "finished") && (
         <LiveDuelStrip duel={duel} />
+      )}
+      {/* In the duel's last second, as the two timer lines meet in
+          the middle, the beautiful fireworks explode directly in
+          the winner's window — whichever half of the top picture
+          is his on this phone. */}
+      {liveClean && duel && duelActive && <DuelStartIntro duel={duel} />}
+      {liveClean && duel && (duelActive || duel.status === "finished") && (
+        <DuelWinnerFireworks
+          duel={duel}
+          sideForWinner={(winnerUserId) =>
+            myLiveUserId != null && winnerUserId === myLiveUserId
+              ? localOnLeft
+                ? "left"
+                : "right"
+              : localOnLeft
+                ? "right"
+                : "left"
+          }
+        />
       )}
 
       {/* Choosing the duel time stands at the VERY TOP of the live

@@ -385,7 +385,7 @@ const SESSION_DAYS = 30;
 // Art. 6(1)(b) and (c)). The current terms
 // version; when it changes, everyone must accept the new version
 // through the age gate again.
-const TERMS_VERSION = "18plus-v26-2026-12-12";
+const TERMS_VERSION = "18plus-v27-2026-12-12";
 const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 void TERMS_EFFECTIVE_LABEL;
 

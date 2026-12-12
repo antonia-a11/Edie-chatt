@@ -844,3 +844,228 @@ export function playLionRoar(): () => void {
   autoStopWhenPlayed(ac, stop, 2600);
   return stop;
 }
+
+// ---- Duel winner fireworks ----------------------------------------------
+//
+// The beautiful fireworks that explode in the winner's window in the
+// duel's last second get their own sound, synthesized live — no audio
+// file: a rising whistle, a deep boom and a shower of crackles, several
+// bursts one after another like a real firework show. Best-effort like
+// the rest: if the browser has no audio, the fireworks stay silent.
+
+export function playFireworksSound(): void {
+  const ac = audioContext();
+  if (!ac) return;
+  try {
+    const master = ac.createGain();
+    master.gain.value = 0.9;
+    master.connect(ac.destination);
+    // One shared noise buffer for every boom and crackle.
+    const len = Math.max(1, Math.floor(ac.sampleRate * 1.2));
+    const noise = ac.createBuffer(1, len, ac.sampleRate);
+    const data = noise.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = last * 0.72 + white * 0.28;
+      data[i] = last * 2.2;
+    }
+    const boom = (at: number, peak: number) => {
+      const t0 = ac.currentTime + at;
+      // The deep thump: browned noise through a lowpass that falls
+      // fast, plus a low sine drop underneath.
+      const src = ac.createBufferSource();
+      src.buffer = noise;
+      const filter = ac.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(900, t0);
+      filter.frequency.exponentialRampToValueAtTime(70, t0 + 0.55);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(peak, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.85);
+      src.connect(filter).connect(g).connect(master);
+      src.start(t0);
+      src.stop(t0 + 0.9);
+      const sub = ac.createOscillator();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(120, t0);
+      sub.frequency.exponentialRampToValueAtTime(38, t0 + 0.5);
+      const subGain = ac.createGain();
+      subGain.gain.setValueAtTime(peak * 0.8, t0);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
+      sub.connect(subGain).connect(master);
+      sub.start(t0);
+      sub.stop(t0 + 0.65);
+      // The crackle shower after the burst: tiny bright pops
+      // scattered over the next second.
+      for (let i = 0; i < 26; i++) {
+        const ct = t0 + 0.08 + Math.random() * 0.95;
+        const pop = ac.createBufferSource();
+        pop.buffer = noise;
+        pop.playbackRate.value = 1.6 + Math.random() * 1.8;
+        const hp = ac.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = 2600;
+        const pg = ac.createGain();
+        pg.gain.setValueAtTime(0, ct);
+        pg.gain.linearRampToValueAtTime(0.05 + Math.random() * 0.09, ct + 0.004);
+        pg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.05);
+        pop.connect(hp).connect(pg).connect(master);
+        pop.start(ct, Math.random() * 0.8);
+        pop.stop(ct + 0.07);
+      }
+    };
+    const whistle = (at: number, dur: number) => {
+      const t0 = ac.currentTime + at;
+      const osc = ac.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(900, t0);
+      osc.frequency.exponentialRampToValueAtTime(2400, t0 + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.045, t0 + 0.06);
+      g.gain.setValueAtTime(0.045, t0 + dur - 0.03);
+      g.gain.linearRampToValueAtTime(0, t0 + dur);
+      osc.connect(g).connect(master);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    };
+    // The crowd cheers the winner: a warm noise swell with a slow
+    // rise, like everyone watching applauding at once, under the
+    // bursts.
+    const cheer = ac.createBufferSource();
+    cheer.buffer = noise;
+    cheer.loop = true;
+    const cheerFilter = ac.createBiquadFilter();
+    cheerFilter.type = "bandpass";
+    cheerFilter.frequency.setValueAtTime(700, ac.currentTime);
+    cheerFilter.frequency.linearRampToValueAtTime(1100, ac.currentTime + 0.7);
+    cheerFilter.frequency.linearRampToValueAtTime(800, ac.currentTime + 4.2);
+    cheerFilter.Q.value = 0.55;
+    const cheerGain = ac.createGain();
+    cheerGain.gain.setValueAtTime(0, ac.currentTime);
+    cheerGain.gain.linearRampToValueAtTime(0.16, ac.currentTime + 0.55);
+    cheerGain.gain.setValueAtTime(0.16, ac.currentTime + 3.4);
+    cheerGain.gain.linearRampToValueAtTime(0, ac.currentTime + 4.8);
+    cheer.connect(cheerFilter).connect(cheerGain).connect(master);
+    cheer.start();
+    cheer.stop(ac.currentTime + 4.9);
+    // The first burst explodes at once — that is the last second of
+    // the duel — then rockets whistle up and burst after it, the
+    // last one the biggest finale.
+    boom(0, 0.85);
+    whistle(0.35, 0.5);
+    boom(0.85, 0.7);
+    whistle(1.05, 0.45);
+    boom(1.5, 0.75);
+    boom(2.05, 0.65);
+    whistle(2.3, 0.55);
+    boom(2.85, 0.8);
+    boom(3.45, 0.7);
+    boom(3.7, 0.65);
+    boom(3.95, 1);
+  } catch {
+    // Audio is decorative; never let it break the effect.
+  }
+}
+
+// ---- Duel countdown ticks -------------------------------------------------
+//
+// The last five seconds of a duel tick out loud, higher and longer
+// on the final second, so the whole screen feels the two timer
+// lines meeting in the middle before the winner's fireworks
+// explode. Best-effort like the rest of the sounds here.
+
+export function playDuelCountdownTick(finalSecond: boolean): void {
+  const ac = audioContext();
+  if (!ac) return;
+  try {
+    tone(
+      ac,
+      finalSecond ? 1318 : 880,
+      0,
+      finalSecond ? 0.32 : 0.14,
+      "sine",
+      finalSecond ? 0.22 : 0.13,
+    );
+    tone(
+      ac,
+      finalSecond ? 2637 : 1760,
+      0,
+      finalSecond ? 0.2 : 0.09,
+      "sine",
+      0.05,
+    );
+  } catch {
+    // Audio is decorative; never let it break the duel.
+  }
+}
+
+// ---- Duel start clash and lead change ------------------------------------
+//
+// Better than TikTok: a duel in Ediechatt opens with a VS clash —
+// a whoosh, two swords ringing against each other and a deep drum
+// hit — and when the lead changes hands mid-duel a bright rising
+// arpeggio announces the new leader. Synthesized live, best-effort.
+
+export function playDuelStartSound(): void {
+  const ac = audioContext();
+  if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    // Whoosh in.
+    const len = Math.max(1, Math.floor(ac.sampleRate * 0.5));
+    const buffer = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const whoosh = ac.createBufferSource();
+    whoosh.buffer = buffer;
+    const bp = ac.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(400, t0);
+    bp.frequency.exponentialRampToValueAtTime(3200, t0 + 0.32);
+    bp.Q.value = 1.4;
+    const wg = ac.createGain();
+    wg.gain.setValueAtTime(0, t0);
+    wg.gain.linearRampToValueAtTime(0.22, t0 + 0.3);
+    wg.gain.linearRampToValueAtTime(0, t0 + 0.45);
+    whoosh.connect(bp).connect(wg).connect(ac.destination);
+    whoosh.start(t0);
+    // Swords clash: bright metallic partials ringing out.
+    for (const [freq, peak] of [
+      [2093, 0.16],
+      [2637, 0.12],
+      [3520, 0.09],
+      [4699, 0.06],
+    ] as const) {
+      tone(ac, freq, 0.34, 0.9, "triangle", peak);
+    }
+    // Deep drum hit under the clash.
+    const drum = ac.createOscillator();
+    drum.type = "sine";
+    drum.frequency.setValueAtTime(160, t0 + 0.34);
+    drum.frequency.exponentialRampToValueAtTime(45, t0 + 0.85);
+    const dg = ac.createGain();
+    dg.gain.setValueAtTime(0.5, t0 + 0.34);
+    dg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.95);
+    drum.connect(dg).connect(ac.destination);
+    drum.start(t0 + 0.34);
+    drum.stop(t0 + 1);
+  } catch {
+    // Audio is decorative; never let it break the duel.
+  }
+}
+
+export function playDuelLeadChangeSound(): void {
+  const ac = audioContext();
+  if (!ac) return;
+  try {
+    // A quick golden arpeggio up — the crown changes heads.
+    [659, 880, 1109, 1319].forEach((freq, i) => {
+      tone(ac, freq, i * 0.07, 0.34, "triangle", 0.14);
+    });
+  } catch {
+    // Audio is decorative; never let it break the duel.
+  }
+}

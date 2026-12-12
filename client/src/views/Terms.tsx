@@ -11,7 +11,7 @@ import { useSettings } from "../settings";
 // operator is established in Germany. The legally binding text is
 // Slovak; the version string and the effective date below must match
 // TERMS_VERSION in server actions.
-export const TERMS_VERSION_LABEL = "18plus-v26-2026-12-12";
+export const TERMS_VERSION_LABEL = "18plus-v27-2026-12-12";
 export const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 
 /** The red 18+ pill shown in the header, on the auth screen and in the
@@ -1465,10 +1465,19 @@ export function TermsContent() {
           prehrala — každému jeho vlastné mince, z každého
           darčeka hodnota po odpočítaní podielu zakladateľa podľa
           bodu 20. Po uplynutí dohodnutého časového limitu vyhráva
-          ten, kto má viac mincí; v poslednej sekunde duelu sa na
-          obrazovke pri víťazovi ukáže označenie WIN. Pri
-          rovnakom počte mincí je výsledok remíza a WIN sa
-          neukáže nikomu.
+          ten, kto má viac mincí; v poslednej sekunde duelu, keď
+          sa obe čiary časomiery stretnú v strede, sa na obrazovke
+          pri víťazovi ukáže označenie WIN a priamo v jeho
+          okienku vybuchne krásny ohňostroj pre víťaza v zlatom
+          ráme, so zvukom výbuchov a potlesku. Systém Ediechatt
+          tak počas duelov vytvára ľuďom krásny zážitok, lepší
+          ako TikTok: duel sa začne veľkým VS stretom oboch mien,
+          vedúci má pri mene zlatú korunku a zmena vedenia sa
+          ohlási, posledné sekundy odpočítava zvuk, časomiera na
+          konci žiari a meno víťaza stojí v zlate v jeho okienku,
+          kým okienko porazeného stlmene ustúpi. Pri
+          rovnakom počte mincí je výsledok remíza, WIN sa
+          neukáže nikomu a ohňostroj nevybuchne.
           Ktorýkoľvek z vysielajúcich môže duel ukončiť aj predčasne —
           vtedy rozhoduje skóre v okamihu ukončenia a live vysielanie
           pokračuje ďalej. Duel sa skončí aj skončením live

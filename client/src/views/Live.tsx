@@ -9,6 +9,7 @@ type TouchEvent as ReactTouchEvent,
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 Coins,
+Crown,
 Diamond,
 Eye,
 Gift,
@@ -38,7 +39,13 @@ type LiveLike,
 type LiveParticipant,
 } from "../lib";
 import { LivePeerManager } from "../livePeer";
-import { playGiftSound } from "../sound";
+import {
+playDuelCountdownTick,
+playDuelLeadChangeSound,
+playDuelStartSound,
+playFireworksSound,
+playGiftSound,
+} from "../sound";
 import { profileSummary } from "../profileInfo";
 import { useSettings } from "../settings";
 import { Avatar } from "./ChatList";
@@ -98,9 +105,12 @@ function DuelTimerBar({
       ? 1
       : Math.min(1, Math.max(0, 1 - remaining / totalSec));
   const half = `${progress * 50}%`;
+  const finalSeconds = duel.status === "active" && remaining <= 10;
   return (
     <div
-      className="relative mt-1 h-2.5 w-full overflow-hidden rounded-full bg-white/15"
+      className={`relative mt-1 h-2.5 w-full overflow-hidden rounded-full bg-white/15 ${
+        finalSeconds ? "duel-timer-final" : ""
+      }`}
       aria-hidden="true"
     >
       <div
@@ -112,6 +122,9 @@ function DuelTimerBar({
         style={{ width: half }}
       />
       <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white/80" />
+      {duel.status === "active" && remaining <= 1 && (
+        <div className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-200 shadow-[0_0_14px_6px_rgba(255,210,63,0.95)]" />
+      )}
     </div>
   );
 }
@@ -150,6 +163,524 @@ function DuelWinBadge() {
       <Trophy size={22} className="shrink-0" />
       {tu("duelWin")}
     </span>
+  );
+}
+
+/**
+ * The beautiful fireworks for the duel winner, exploding directly
+ * in the winner's own window (okienko): in the duel's last second,
+ * as the two timer lines approach each other and meet in the
+ * middle, the first burst explodes over the winner's picture and
+ * more rockets follow for a few seconds — peonies, golden willows,
+ * rings and a heart — with the boom and crackle of a real firework
+ * show. A draw explodes for nobody. It fires once per duel, only
+ * on a screen that saw the duel running (opening a broadcast whose
+ * duel already ended does not replay it), and `sideForWinner` says
+ * which half of the top picture is the winner's window on this
+ * screen, so the fireworks always stand in his window, never over
+ * the whole display.
+ */
+export function DuelWinnerFireworks({
+  duel,
+  sideForWinner,
+}: {
+  duel: LiveDuel;
+  sideForWinner: (winnerUserId: number) => "left" | "right";
+}) {
+  const { tu } = useSettings();
+  const remaining = useDuelRemaining(duel);
+  const winSide = duelWinSide(duel, remaining);
+  const winnerUserId =
+    winSide === "challenger"
+      ? duel.challengerUserId
+      : winSide === "opponent"
+        ? duel.opponentUserId
+        : null;
+  const [burst, setBurst] = useState<{
+    duelId: number;
+    winnerUserId: number;
+    winnerName: string;
+  } | null>(null);
+  const seenActiveRef = useRef<number | null>(null);
+  const firedRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (duel.status === "active") seenActiveRef.current = duel.id;
+    if (
+      winnerUserId != null &&
+      seenActiveRef.current === duel.id &&
+      firedRef.current !== duel.id
+    ) {
+      firedRef.current = duel.id;
+      setBurst({
+        duelId: duel.id,
+        winnerUserId,
+        winnerName:
+          winSide === "challenger" ? duel.challengerName : duel.opponentName,
+      });
+      playFireworksSound();
+    }
+  }, [duel, winSide, winnerUserId]);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const burstKey = burst ? `${burst.duelId}:${burst.winnerUserId}` : null;
+  useEffect(() => {
+    if (!burstKey) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx2d = canvas.getContext("2d");
+    if (!ctx2d) return;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let w = 0;
+    let h = 0;
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      w = Math.max(1, rect.width);
+      h = Math.max(1, rect.height);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    };
+    resize();
+
+    interface Spark {
+      x: number;
+      y: number;
+      px: number;
+      py: number;
+      vx: number;
+      vy: number;
+      life: number;
+      maxLife: number;
+      hue: number;
+      size: number;
+      gravity: number;
+      drag: number;
+      twinkle: number;
+      crackle: boolean;
+    }
+    interface Rocket {
+      x: number;
+      y: number;
+      vy: number;
+      targetY: number;
+      hue: number;
+      kind: number;
+    }
+    interface Flash {
+      x: number;
+      y: number;
+      r: number;
+      life: number;
+      hue: number;
+    }
+    const sparks: Spark[] = [];
+    const rockets: Rocket[] = [];
+    const flashes: Flash[] = [];
+    // Gold, rose, cyan, violet, emerald, orange, pink, blue.
+    const HUES = [45, 345, 190, 265, 150, 25, 320, 215];
+    let hueIdx = Math.floor(Math.random() * HUES.length);
+    const nextHue = () => HUES[hueIdx++ % HUES.length] ?? 45;
+    const unit = () => Math.min(w, h) / 220;
+
+    const explode = (x: number, y: number, kind: number, hue: number) => {
+      const u = unit();
+      flashes.push({ x, y, r: 34 * u, life: 1, hue });
+      const add = (
+        vx: number,
+        vy: number,
+        life: number,
+        sparkHue: number,
+        size: number,
+        gravity: number,
+        drag: number,
+        crackle: boolean,
+      ) => {
+        sparks.push({
+          x,
+          y,
+          px: x,
+          py: y,
+          vx,
+          vy,
+          life,
+          maxLife: life,
+          hue: sparkHue,
+          size,
+          gravity,
+          drag,
+          twinkle: Math.random() * Math.PI * 2,
+          crackle,
+        });
+      };
+      if (kind === 1) {
+        // Golden willow: slow, long-lived trails raining down.
+        for (let i = 0; i < 110; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = (0.35 + Math.random() * 0.85) * 2.5 * u;
+          add(
+            Math.cos(a) * sp,
+            Math.sin(a) * sp - 0.5 * u,
+            2.4 + Math.random() * 1.1,
+            42 + Math.random() * 10,
+            1.7,
+            0.032 * u,
+            0.012,
+            false,
+          );
+        }
+      } else if (kind === 2) {
+        // A clean ring, then a second smaller ring inside it.
+        for (const [count, sp, life] of [
+          [72, 3.1, 1.5],
+          [44, 1.9, 1.3],
+        ] as const) {
+          for (let i = 0; i < count; i++) {
+            const a = (i / count) * Math.PI * 2;
+            add(
+              Math.cos(a) * sp * u,
+              Math.sin(a) * sp * u,
+              life + Math.random() * 0.25,
+              hue + (Math.random() * 24 - 12),
+              1.9,
+              0.02 * u,
+              0.016,
+              true,
+            );
+          }
+        }
+      } else if (kind === 3) {
+        // A heart of sparks for the winner.
+        for (let i = 0; i < 90; i++) {
+          const t = (i / 90) * Math.PI * 2;
+          const hx = 16 * Math.pow(Math.sin(t), 3);
+          const hy =
+            13 * Math.cos(t) -
+            5 * Math.cos(2 * t) -
+            2 * Math.cos(3 * t) -
+            Math.cos(4 * t);
+          add(
+            hx * 0.16 * u,
+            -hy * 0.16 * u,
+            1.7 + Math.random() * 0.4,
+            340 + Math.random() * 18,
+            2,
+            0.014 * u,
+            0.02,
+            true,
+          );
+        }
+      } else {
+        // Peony: a full round burst, white-hot core sparks mixed in.
+        for (let i = 0; i < 150; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = Math.sqrt(Math.random()) * 3.4 * u;
+          const core = Math.random() < 0.16;
+          add(
+            Math.cos(a) * sp,
+            Math.sin(a) * sp,
+            1.3 + Math.random() * 0.9,
+            core ? 48 : hue + (Math.random() * 36 - 18),
+            core ? 2.2 : 1.8,
+            0.026 * u,
+            0.018,
+            true,
+          );
+        }
+      }
+    };
+    const launch = (kind: number) => {
+      rockets.push({
+        x: w * (0.22 + Math.random() * 0.56),
+        y: h + 4,
+        vy: -(h * 0.016 + Math.random() * h * 0.004),
+        targetY: h * (0.16 + Math.random() * 0.34),
+        hue: nextHue(),
+        kind,
+      });
+    };
+
+    // The show: the first burst explodes at once — that is the
+    // duel's last second — then rockets whistle up from the bottom
+    // of the winner's window, and a grand finale closes it.
+    const schedule: { at: number; run: () => void }[] = [
+      { at: 0, run: () => explode(w * 0.5, h * 0.34, 0, nextHue()) },
+      { at: 0.12, run: () => explode(w * 0.26, h * 0.2, 2, nextHue()) },
+      { at: 0.3, run: () => launch(1) },
+      { at: 0.75, run: () => launch(0) },
+      { at: 1.2, run: () => launch(3) },
+      { at: 1.7, run: () => launch(2) },
+      { at: 2.2, run: () => launch(0) },
+      { at: 2.65, run: () => launch(1) },
+      { at: 3.1, run: () => launch(0) },
+      { at: 3.35, run: () => launch(3) },
+      {
+        at: 3.95,
+        run: () => {
+          explode(w * 0.5, h * 0.3, 0, nextHue());
+          explode(w * 0.24, h * 0.46, 2, nextHue());
+          explode(w * 0.76, h * 0.46, 0, nextHue());
+        },
+      },
+    ];
+    const DURATION = 5.6;
+    let raf = 0;
+    let last = performance.now();
+    const start = last;
+    let firedCount = 0;
+    const frame = (now: number) => {
+      const elapsed = (now - start) / 1000;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (canvas.getBoundingClientRect().width !== w) resize();
+      while (
+        firedCount < schedule.length &&
+        (schedule[firedCount]?.at ?? Infinity) <= elapsed
+      ) {
+        schedule[firedCount]?.run();
+        firedCount++;
+      }
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx2d.clearRect(0, 0, w, h);
+      ctx2d.globalCompositeOperation = "lighter";
+      ctx2d.lineCap = "round";
+      // Golden sparkles twinkling over the winner's whole window
+      // for as long as the fireworks show lasts.
+      for (let i = 0; i < 42; i++) {
+        const sx = ((i * 73.7) % 100) / 100 * w;
+        const sy = ((i * 41.3) % 100) / 100 * h;
+        const tw = 0.25 + 0.75 * Math.abs(Math.sin(now / 380 + i * 1.7));
+        ctx2d.fillStyle = `hsla(46, 100%, 80%, ${0.55 * tw})`;
+        ctx2d.beginPath();
+        ctx2d.arc(sx, sy, 1 + tw * 1.3, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+      // Explosion flashes.
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const f = flashes[i];
+        if (!f) continue;
+        f.life -= dt * 3.2;
+        if (f.life <= 0) {
+          flashes.splice(i, 1);
+          continue;
+        }
+        const grad = ctx2d.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+        grad.addColorStop(
+          0,
+          `hsla(${f.hue}, 100%, 88%, ${0.75 * f.life})`,
+        );
+        grad.addColorStop(1, `hsla(${f.hue}, 100%, 60%, 0)`);
+        ctx2d.fillStyle = grad;
+        ctx2d.beginPath();
+        ctx2d.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+      // Rockets climbing with a sparkling tail.
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        if (!r) continue;
+        r.y += r.vy * dt * 60;
+        r.vy *= 0.985;
+        for (let s = 0; s < 3; s++) {
+          sparks.push({
+            x: r.x + (Math.random() * 4 - 2),
+            y: r.y + Math.random() * 8,
+            px: r.x,
+            py: r.y + 10,
+            vx: Math.random() * 0.5 - 0.25,
+            vy: 1 + Math.random(),
+            life: 0.35 + Math.random() * 0.3,
+            maxLife: 0.6,
+            hue: 45,
+            size: 1.4,
+            gravity: 0.01,
+            drag: 0.02,
+            twinkle: Math.random() * Math.PI * 2,
+            crackle: false,
+          });
+        }
+        ctx2d.fillStyle = `hsl(${r.hue}, 100%, 82%)`;
+        ctx2d.beginPath();
+        ctx2d.arc(r.x, r.y, 2.4, 0, Math.PI * 2);
+        ctx2d.fill();
+        if (r.y <= r.targetY || r.vy > -1.2) {
+          rockets.splice(i, 1);
+          explode(r.x, Math.max(r.y, h * 0.08), r.kind, r.hue);
+        }
+      }
+      // Sparks: glowing trails, gravity, twinkle, crackle at death.
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        if (!s) continue;
+        s.life -= dt;
+        if (s.life <= 0) {
+          sparks.splice(i, 1);
+          if (s.crackle && Math.random() < 0.3 && elapsed < DURATION - 0.6) {
+            for (let c = 0; c < 4; c++) {
+              const a = Math.random() * Math.PI * 2;
+              const sp = (0.4 + Math.random() * 0.8) * unit();
+              sparks.push({
+                x: s.x,
+                y: s.y,
+                px: s.x,
+                py: s.y,
+                vx: Math.cos(a) * sp,
+                vy: Math.sin(a) * sp,
+                life: 0.3 + Math.random() * 0.25,
+                maxLife: 0.5,
+                hue: 48,
+                size: 1.1,
+                gravity: 0.02 * unit(),
+                drag: 0.03,
+                twinkle: Math.random() * Math.PI * 2,
+                crackle: false,
+              });
+            }
+          }
+          continue;
+        }
+        s.px = s.x;
+        s.py = s.y;
+        const dragF = Math.pow(1 - s.drag, dt * 60);
+        s.vx *= dragF;
+        s.vy = s.vy * dragF + s.gravity * dt * 60;
+        s.x += s.vx * dt * 60;
+        s.y += s.vy * dt * 60;
+        const fade = Math.min(1, s.life / (s.maxLife * 0.55));
+        const tw =
+          s.life < s.maxLife * 0.45
+            ? 0.55 + 0.45 * Math.sin(now / 45 + s.twinkle)
+            : 1;
+        const alpha = Math.max(0, fade * tw);
+        ctx2d.strokeStyle = `hsla(${s.hue}, 100%, ${62 + 26 * fade}%, ${alpha})`;
+        ctx2d.lineWidth = s.size * (0.5 + 0.5 * fade);
+        ctx2d.beginPath();
+        ctx2d.moveTo(s.px - s.vx * 2.2, s.py - s.vy * 2.2);
+        ctx2d.lineTo(s.x, s.y);
+        ctx2d.stroke();
+        ctx2d.fillStyle = `hsla(${s.hue}, 100%, 90%, ${alpha})`;
+        ctx2d.beginPath();
+        ctx2d.arc(s.x, s.y, s.size * 0.55, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+      if (elapsed < DURATION || sparks.length > 0 || rockets.length > 0) {
+        raf = window.requestAnimationFrame(frame);
+      } else {
+        setBurst(null);
+      }
+    };
+    if (reduced) {
+      // No motion: one still burst over the winner's picture.
+      explode(w * 0.5, h * 0.34, 0, nextHue());
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx2d.globalCompositeOperation = "lighter";
+      for (const s of sparks) {
+        ctx2d.fillStyle = `hsla(${s.hue}, 100%, 78%, 0.9)`;
+        ctx2d.beginPath();
+        ctx2d.arc(s.x + s.vx * 26, s.y + s.vy * 26, 1.8, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+      const id = window.setTimeout(() => setBurst(null), 2600);
+      return () => window.clearTimeout(id);
+    }
+    raf = window.requestAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(raf);
+  }, [burstKey]);
+
+  if (!burst || burst.duelId !== duel.id) return null;
+  const side = sideForWinner(burst.winnerUserId);
+  return (
+    <>
+      {/* The loser's window dims respectfully while the winner's
+          fireworks explode, so all eyes stand on the winner. */}
+      <div
+        className={`pointer-events-none absolute top-0 z-30 h-1/2 w-1/2 bg-black/50 ${
+          side === "left" ? "right-0" : "left-0"
+        }`}
+        style={{ backdropFilter: "saturate(0.35)" }}
+        aria-hidden="true"
+      />
+      <div
+        className={`pointer-events-none absolute top-0 z-40 h-1/2 w-1/2 overflow-hidden ${
+          side === "left" ? "left-0" : "right-0"
+        }`}
+        role="status"
+        aria-label={tu("duelFireworks")}
+      >
+        <div className="duel-winner-frame pointer-events-none absolute inset-0 z-10" aria-hidden="true" />
+        <canvas ref={canvasRef} className="h-full w-full" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-x-1 bottom-[16%] z-20 flex flex-col items-center text-center">
+          <Crown
+            size={34}
+            className="duel-winner-name text-amber-300 drop-shadow-[0_0_14px_rgba(255,210,63,1)]"
+            aria-hidden="true"
+          />
+          <span className="duel-winner-name max-w-full truncate text-3xl font-black uppercase tracking-wide text-transparent [background:linear-gradient(180deg,#fff7cc,#ffd23f_55%,#f5a623)] [-webkit-background-clip:text] [background-clip:text] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+            {burst.winnerName}
+          </span>
+          <span className="duel-winner-name text-lg font-black uppercase tracking-[0.35em] text-amber-200 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+            {tu("duelWin")}
+          </span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Better than TikTok: the duel opens with a VS clash over the top
+ * half — both names rush in from their own sides and meet in a
+ * golden flash with the clash of swords — then the clean duel
+ * screen stands as before. It plays once, when this screen sees
+ * the duel switch on.
+ */
+export function DuelStartIntro({ duel }: { duel: LiveDuel }) {
+  const { tu } = useSettings();
+  const [show, setShow] = useState(false);
+  const seenRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (duel.status !== "active" || seenRef.current === duel.id) return;
+    // Only at the true start: a screen joining mid-duel (the agreed
+    // time already well run) does not replay the clash.
+    if (duel.remainingSec < duel.durationMinutes * 60 - 6) {
+      seenRef.current = duel.id;
+      return;
+    }
+    seenRef.current = duel.id;
+    setShow(true);
+    playDuelStartSound();
+    const id = window.setTimeout(() => setShow(false), 2050);
+    return () => window.clearTimeout(id);
+  }, [duel.id, duel.status, duel.remainingSec, duel.durationMinutes]);
+  if (!show) return null;
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-0 top-0 z-40 flex h-1/2 items-center justify-center overflow-hidden"
+      role="status"
+      aria-label={`${tu("duelBtn")}: ${duel.challengerName} VS ${duel.opponentName}`}
+    >
+      <div className="absolute inset-0 bg-black/35" aria-hidden="true" />
+      <span className="duel-vs-left relative min-w-0 flex-1 truncate pr-2 text-right text-2xl font-black uppercase text-rose-300 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
+        {duel.challengerName}
+      </span>
+      <span className="duel-vs-clash relative flex shrink-0 flex-col items-center">
+        <Swords
+          size={44}
+          className="text-amber-300 drop-shadow-[0_0_18px_rgba(255,210,63,1)]"
+          aria-hidden="true"
+        />
+        <span className="text-4xl font-black italic tracking-tight text-transparent [background:linear-gradient(180deg,#fff7cc,#ffd23f_55%,#f5a623)] [-webkit-background-clip:text] [background-clip:text] drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+          VS
+        </span>
+        <span className="text-xs font-black uppercase tracking-[0.3em] text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]">
+          {tu("duelBtn")} · {tu("duelMinutes", { minutes: duel.durationMinutes })}
+        </span>
+      </span>
+      <span className="duel-vs-right relative min-w-0 flex-1 truncate pl-2 text-left text-2xl font-black uppercase text-sky-300 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
+        {duel.opponentName}
+      </span>
+    </div>
   );
 }
 
@@ -365,6 +896,57 @@ export function LiveDuelStrip({
     const id = window.setTimeout(() => setAdded(null), 4000);
     return () => window.clearTimeout(id);
   }, [duel.id, duel.challengerScoreCoins, duel.opponentScoreCoins]);
+  // The last five seconds tick out loud — the final second higher
+  // and longer — as the two timer lines meet in the middle and the
+  // winner's fireworks are about to explode in his window.
+  const ceilRemaining = Math.ceil(remaining);
+  const prevCeilRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (duel.status !== "active") {
+      prevCeilRef.current = null;
+      return;
+    }
+    if (
+      ceilRemaining >= 1 &&
+      ceilRemaining <= 5 &&
+      prevCeilRef.current !== ceilRemaining
+    ) {
+      playDuelCountdownTick(ceilRemaining === 1);
+    }
+    prevCeilRef.current = ceilRemaining;
+  }, [duel.status, ceilRemaining]);
+  // When the lead changes hands, a golden banner announces the new
+  // leader and the crown arpeggio sounds — the first lead of the
+  // duel and a plain tie announce nothing.
+  const leader =
+    duel.challengerScoreCoins > duel.opponentScoreCoins
+      ? "challenger"
+      : duel.opponentScoreCoins > duel.challengerScoreCoins
+        ? "opponent"
+        : null;
+  const prevLeaderRef = useRef<{ duelId: number; leader: typeof leader } | null>(null);
+  const [leadBanner, setLeadBanner] = useState<{ name: string; seq: number } | null>(null);
+  useEffect(() => {
+    const prev = prevLeaderRef.current;
+    prevLeaderRef.current = { duelId: duel.id, leader };
+    if (
+      duel.status !== "active" ||
+      !prev ||
+      prev.duelId !== duel.id ||
+      !prev.leader ||
+      !leader ||
+      prev.leader === leader
+    ) {
+      return;
+    }
+    setLeadBanner((cur) => ({
+      name: leader === "challenger" ? duel.challengerName : duel.opponentName,
+      seq: (cur?.seq ?? 0) + 1,
+    }));
+    playDuelLeadChangeSound();
+    const id = window.setTimeout(() => setLeadBanner(null), 2600);
+    return () => window.clearTimeout(id);
+  }, [duel.id, duel.status, duel.challengerName, duel.opponentName, leader]);
   if (duel.status !== "active" && duel.status !== "finished") return null;
   const finished = duel.status === "finished";
   const total = duel.challengerScoreCoins + duel.opponentScoreCoins;
@@ -412,8 +994,11 @@ export function LiveDuelStrip({
     >
       <div className="flex items-start gap-2">
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-extrabold leading-tight">
-            {duel.challengerName}
+          <span className="flex items-center gap-1 text-xs font-extrabold leading-tight">
+            {duel.challengerScoreCoins > duel.opponentScoreCoins && (
+              <Crown size={14} className="shrink-0 text-amber-300 drop-shadow-[0_0_6px_rgba(255,210,63,0.95)]" aria-hidden="true" />
+            )}
+            <span className="truncate">{duel.challengerName}</span>
           </span>
           {coinLine("challenger", duel.challengerScoreCoins, false)}
         </span>
@@ -430,7 +1015,12 @@ export function LiveDuelStrip({
           <span className="flex shrink-0 flex-col items-center">
             <span className="flex items-center gap-1 font-mono text-2xl font-black tabular-nums leading-none">
               <Swords size={16} className="text-amber-300" />
-              {formatCallTimer(Math.ceil(remaining))}
+              <span
+                key={ceilRemaining}
+                className={ceilRemaining <= 5 ? "duel-countdown-beat" : undefined}
+              >
+                {formatCallTimer(ceilRemaining)}
+              </span>
             </span>
             <span className="mt-0.5 text-[11px] font-extrabold leading-none text-white/75">
               / {tu("duelMinutes", { minutes: duel.durationMinutes })}
@@ -438,8 +1028,11 @@ export function LiveDuelStrip({
           </span>
         )}
         <span className="min-w-0 flex-1 text-right">
-          <span className="block truncate text-xs font-extrabold leading-tight">
-            {duel.opponentName}
+          <span className="flex items-center justify-end gap-1 text-xs font-extrabold leading-tight">
+            <span className="truncate">{duel.opponentName}</span>
+            {duel.opponentScoreCoins > duel.challengerScoreCoins && (
+              <Crown size={14} className="shrink-0 text-amber-300 drop-shadow-[0_0_6px_rgba(255,210,63,0.95)]" aria-hidden="true" />
+            )}
           </span>
           {coinLine("opponent", duel.opponentScoreCoins, true)}
         </span>
@@ -467,6 +1060,16 @@ export function LiveDuelStrip({
             })}
           </span>
         </div>
+      )}
+      {leadBanner && !winSide && (
+        <span
+          key={leadBanner.seq}
+          className="duel-lead-banner absolute left-1/2 top-full z-10 mt-2 flex items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-1 text-base font-black text-black shadow-[0_0_24px_rgba(251,191,36,0.95)]"
+          role="status"
+        >
+          <Crown size={18} className="shrink-0" aria-hidden="true" />
+          {tu("duelLeading", { name: leadBanner.name })}
+        </span>
       )}
       {winSide && (
         <span
@@ -1406,6 +2009,19 @@ function LiveViewer({
           </div>
           {duel && (duel.status === "active" || duel.status === "finished") && (
             <LiveDuelStrip duel={duel} />
+          )}
+          {/* In the duel's last second the beautiful fireworks
+              explode directly in the winner's window — the
+              challenger stands on the left, the opponent on the
+              right, matching the strip and the pictures. */}
+          {duel && duel.status === "active" && <DuelStartIntro duel={duel} />}
+          {duel && (duel.status === "active" || duel.status === "finished") && (
+            <DuelWinnerFireworks
+              duel={duel}
+              sideForWinner={(winnerUserId) =>
+                winnerUserId === duel.challengerUserId ? "left" : "right"
+              }
+            />
           )}
 
           {/* A gift sent in this live fills the whole screen for

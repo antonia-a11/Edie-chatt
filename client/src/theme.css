@@ -1209,6 +1209,102 @@ body::after {
     animation: none;
   }
 }
+/* The beautiful duel experience: in the last ten seconds the two
+   timer lines glow hotter as they approach each other, the
+   countdown number beats like a heart in the last five, and while
+   the winner's fireworks explode his whole window stands in a
+   pulsing golden frame. */
+@keyframes duel-timer-final {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.65); }
+}
+.duel-timer-final {
+  animation: duel-timer-final 0.5s ease-in-out infinite;
+}
+@keyframes duel-countdown-beat {
+  0% { transform: scale(1.22); color: #ffd23f; }
+  100% { transform: scale(1); }
+}
+.duel-countdown-beat {
+  display: inline-block;
+  animation: duel-countdown-beat 0.9s ease-out both;
+}
+@keyframes duel-winner-frame {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 3px rgba(255, 210, 63, 0.95),
+      inset 0 0 42px rgba(255, 190, 0, 0.45);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 4px rgba(255, 236, 160, 1),
+      inset 0 0 74px rgba(255, 190, 0, 0.75);
+  }
+}
+.duel-winner-frame {
+  animation: duel-winner-frame 0.85s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .duel-timer-final,
+  .duel-countdown-beat,
+  .duel-winner-frame {
+    animation: none;
+  }
+}
+/* Better than TikTok: the duel opens with a VS clash — both names
+   rush in from their sides and meet in a golden flash — a banner
+   announces every change of the lead, and the winner's name stands
+   in gold over his fireworks. */
+@keyframes duel-vs-left {
+  0% { transform: translateX(-110%); opacity: 0; }
+  55% { transform: translateX(4%); opacity: 1; }
+  70% { transform: translateX(0); }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.duel-vs-left { animation: duel-vs-left 2s ease-out both; }
+@keyframes duel-vs-right {
+  0% { transform: translateX(110%); opacity: 0; }
+  55% { transform: translateX(-4%); opacity: 1; }
+  70% { transform: translateX(0); }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.duel-vs-right { animation: duel-vs-right 2s ease-out both; }
+@keyframes duel-vs-clash {
+  0%, 38% { transform: scale(0.2) rotate(-14deg); opacity: 0; }
+  55% { transform: scale(1.45) rotate(4deg); opacity: 1; }
+  68% { transform: scale(1) rotate(0deg); }
+  85% { opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+.duel-vs-clash { animation: duel-vs-clash 2s ease-out both; }
+@keyframes duel-lead-banner {
+  0% { transform: translate(-50%, -10px) scale(0.75); opacity: 0; }
+  14% { transform: translate(-50%, 0) scale(1.06); opacity: 1; }
+  22% { transform: translate(-50%, 0) scale(1); }
+  82% { opacity: 1; }
+  100% { transform: translate(-50%, -6px) scale(0.96); opacity: 0; }
+}
+.duel-lead-banner { animation: duel-lead-banner 2.6s ease-out both; }
+@keyframes duel-winner-name {
+  0% { transform: scale(0.4); opacity: 0; }
+  22% { transform: scale(1.18); opacity: 1; }
+  36% { transform: scale(1); }
+  88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.duel-winner-name { animation: duel-winner-name 5.4s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .duel-vs-left,
+  .duel-vs-right,
+  .duel-vs-clash,
+  .duel-lead-banner,
+  .duel-winner-name {
+    animation: none;
+    opacity: 0;
+  }
+}
 
 /* A new live comment slides in from below while the whole list
    glides up by itself (see LiveCommentsAndLikes). */

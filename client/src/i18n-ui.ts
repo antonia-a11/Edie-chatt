@@ -239,7 +239,7 @@ const SK_A = {
   duelUniqueNote:
     "V tomto sa duely v Ediechatt odlišujú od ostatných: časový limit si sami dohodnete — 5, 10, 15 alebo 20 minút.",
   duelPickText:
-    "Duel môže navrhnúť ktorýkoľvek z vás dvoch — nielen ten, kto prvý volal. Vyber časový limit a navrhni duel. Druhý človek ho musí prijať, až potom sa duel zapne a začne odpočet. Časomiera potom beží úplne hore z oboch strán — obe strany sa k sebe približujú a stretnú sa v strede. Každý darček sa hneď pripočíta v minciach pri mene toho, komu ho poslali — vidia to všetci. Vyhrá ten, kto má viac mincí; v poslednej sekunde sa pri ňom ukáže WIN. Po skončení duelu sa mince presunú do bankomatu víťazovi aj porazenému, každému jeho vlastné.",
+    "Duel môže navrhnúť ktorýkoľvek z vás dvoch — nielen ten, kto prvý volal. Vyber časový limit a navrhni duel. Druhý človek ho musí prijať, až potom sa duel zapne a začne odpočet. Časomiera potom beží úplne hore z oboch strán — obe strany sa k sebe približujú a stretnú sa v strede. Každý darček sa hneď pripočíta v minciach pri mene toho, komu ho poslali — vidia to všetci. Vyhrá ten, kto má viac mincí; v poslednej sekunde sa pri ňom ukáže WIN a priamo v jeho okienku vybuchne krásny ohňostroj v zlatom ráme. Systém Ediechatt počas duelov vytvára ľuďom krásny zážitok, lepší ako TikTok — duel sa začne veľkým VS stretom, vedúci má zlatú korunku, zmena vedenia sa ohlási a posledné sekundy odpočítava zvuk. Po skončení duelu sa mince presunú do bankomatu víťazovi aj porazenému, každému jeho vlastné.",
   duelMinutes: "{minutes} minút",
   duelProposeAria: "Navrhnúť duel na {minutes} minút",
   duelChallengeText: "{name} ťa vyzýva na duel na {minutes} minút. Prijmeš?",
@@ -253,6 +253,8 @@ const SK_A = {
   duelNew: "Nový duel",
   duelWinner: "Víťaz duelu: {name}",
   duelWin: "WIN",
+  duelFireworks: "Ohňostroj pre víťaza duelu",
+  duelLeading: "Vedie {name}!",
   duelCoinsToAtm: "+{coins} mincí do bankomatu",
   duelDraw: "Duel skončil remízou",
   duelDeclinedNote: "{name} duel odmietol.",
@@ -1696,7 +1698,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   duelUniqueNote:
     "This is what sets Ediechatt duels apart from the others: you agree the time limit between yourselves — 5, 10, 15 or 20 minutes.",
   duelPickText:
-    "Either of you two can propose the duel — not only the person who called first. Pick a time limit and propose the duel. The other person must accept it; only then does the duel switch on and the countdown start. The timer then runs at the very top from both sides — the two sides approach each other and meet in the middle. Every gift is added at once in coins by the name of the person it was sent to — everyone sees it. Whoever has more coins wins; in the last second WIN shows by their name. When the duel ends, the coins move into the Bankomat of the winner and the loser alike, each their own.",
+    "Either of you two can propose the duel — not only the person who called first. Pick a time limit and propose the duel. The other person must accept it; only then does the duel switch on and the countdown start. The timer then runs at the very top from both sides — the two sides approach each other and meet in the middle. Every gift is added at once in coins by the name of the person it was sent to — everyone sees it. Whoever has more coins wins; in the last second WIN shows by their name and beautiful fireworks explode directly in their window in a golden frame. The Ediechatt system creates a beautiful experience for people during duels, better than TikTok — the duel opens with a big VS clash, the leader wears a golden crown, a change of the lead is announced and the last seconds tick out loud. When the duel ends, the coins move into the Bankomat of the winner and the loser alike, each their own.",
   duelMinutes: "{minutes} minutes",
   duelProposeAria: "Propose a {minutes}-minute duel",
   duelChallengeText: "{name} challenges you to a {minutes}-minute duel. Accept?",
@@ -1710,6 +1712,8 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   duelNew: "New duel",
   duelWinner: "Duel winner: {name}",
   duelWin: "WIN",
+  duelFireworks: "Fireworks for the duel winner",
+  duelLeading: "{name} leads!",
   duelCoinsToAtm: "+{coins} coins to the Bankomat",
   duelDraw: "The duel ended in a draw",
   duelDeclinedNote: "{name} declined the duel.",
@@ -3105,7 +3109,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   duelUniqueNote:
     "V tomto se duely v Ediechatt odlišují od ostatních: časový limit si sami dohodnete — 5, 10, 15 nebo 20 minut.",
   duelPickText:
-    "Duel může navrhnout kdokoli z vás dvou — nejen ten, kdo první volal. Vyber časový limit a navrhni duel. Druhý člověk ho musí přijmout, teprve potom se duel zapne a začne odpočet. Časomíra pak běží úplně nahoře z obou stran — obě strany se k sobě přibližují a setkají se uprostřed. Každý dárek se hned připočítá v mincích u jména toho, komu ho poslali — vidí to všichni. Vyhraje ten, kdo má více mincí; v poslední sekundě se u něj ukáže WIN. Po skončení duelu se mince přesunou do bankomatu vítězi i poraženému, každému jeho vlastní.",
+    "Duel může navrhnout kdokoli z vás dvou — nejen ten, kdo první volal. Vyber časový limit a navrhni duel. Druhý člověk ho musí přijmout, teprve potom se duel zapne a začne odpočet. Časomíra pak běží úplně nahoře z obou stran — obě strany se k sobě přibližují a setkají se uprostřed. Každý dárek se hned připočítá v mincích u jména toho, komu ho poslali — vidí to všichni. Vyhraje ten, kdo má více mincí; v poslední sekundě se u něj ukáže WIN a přímo v jeho okénku vybuchne krásný ohňostroj ve zlatém rámu. Systém Ediechatt během duelů vytváří lidem krásný zážitek, lepší než TikTok — duel začne velkým VS střetem, vedoucí má zlatou korunku, změna vedení se ohlásí a poslední sekundy odpočítává zvuk. Po skončení duelu se mince přesunou do bankomatu vítězi i poraženému, každému jeho vlastní.",
   duelMinutes: "{minutes} minut",
   duelProposeAria: "Navrhnout duel na {minutes} minut",
   duelChallengeText: "{name} tě vyzývá na duel na {minutes} minut. Přijmeš?",
@@ -3119,6 +3123,8 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   duelNew: "Nový duel",
   duelWinner: "Vítěz duelu: {name}",
   duelWin: "WIN",
+  duelFireworks: "Ohňostroj pro vítěze duelu",
+  duelLeading: "Vede {name}!",
   duelCoinsToAtm: "+{coins} mincí do bankomatu",
   duelDraw: "Duel skončil remízou",
   duelDeclinedNote: "{name} duel odmítl.",
@@ -4529,7 +4535,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   duelUniqueNote:
     "Darin unterscheiden sich die Duelle in Ediechatt von den anderen: Ihr vereinbart das Zeitlimit selbst — 5, 10, 15 oder 20 Minuten.",
   duelPickText:
-    "Jeder von euch beiden kann das Duell vorschlagen — nicht nur die Person, die zuerst angerufen hat. Wähle ein Zeitlimit und schlage das Duell vor. Die andere Person muss es annehmen; erst dann startet das Duell und der Countdown läuft. Die Zeitanzeige läuft dann ganz oben von beiden Seiten — die beiden Seiten nähern sich einander und treffen sich in der Mitte. Jedes Geschenk wird sofort in Münzen beim Namen der Person dazugezählt, an die es geschickt wurde — alle sehen es. Es gewinnt, wer mehr Münzen hat; in der letzten Sekunde erscheint WIN bei dieser Person. Nach dem Duell wandern die Münzen in den Geldautomaten des Siegers und des Verlierers, jedem seine eigenen.",
+    "Jeder von euch beiden kann das Duell vorschlagen — nicht nur die Person, die zuerst angerufen hat. Wähle ein Zeitlimit und schlage das Duell vor. Die andere Person muss es annehmen; erst dann startet das Duell und der Countdown läuft. Die Zeitanzeige läuft dann ganz oben von beiden Seiten — die beiden Seiten nähern sich einander und treffen sich in der Mitte. Jedes Geschenk wird sofort in Münzen beim Namen der Person dazugezählt, an die es geschickt wurde — alle sehen es. Es gewinnt, wer mehr Münzen hat; in der letzten Sekunde erscheint WIN bei dieser Person und ein schönes Feuerwerk explodiert direkt in ihrem Fenster in einem goldenen Rahmen. Das Ediechatt-System schafft den Menschen während der Duelle ein schönes Erlebnis, besser als TikTok — das Duell beginnt mit einem großen VS-Zusammenstoß, der Führende trägt eine goldene Krone, ein Führungswechsel wird angekündigt und die letzten Sekunden ticken laut. Nach dem Duell wandern die Münzen in den Geldautomaten des Siegers und des Verlierers, jedem seine eigenen.",
   duelMinutes: "{minutes} Minuten",
   duelProposeAria: "Duell über {minutes} Minuten vorschlagen",
   duelChallengeText:
@@ -4544,6 +4550,8 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   duelNew: "Neues Duell",
   duelWinner: "Sieger des Duells: {name}",
   duelWin: "WIN",
+  duelFireworks: "Feuerwerk für den Duellsieger",
+  duelLeading: "{name} führt!",
   duelCoinsToAtm: "+{coins} Münzen in den Geldautomaten",
   duelDraw: "Das Duell endete unentschieden",
   duelDeclinedNote: "{name} hat das Duell abgelehnt.",
