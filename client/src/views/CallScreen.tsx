@@ -730,6 +730,12 @@ export function CallScreen({
   // consent request and, after the other confirms, switch the
   // video call to live beside my profile.
   const [isCaller, setIsCaller] = useState(false);
+  // My own user id, told by the server on every live poll. The
+  // contact id this screen holds is a contacts-table row id, NOT a
+  // user id — deriving "which side of the proposal am I on" from it
+  // compared two different id spaces, so the consent request the
+  // caller sent never appeared to the other person.
+  const [myUserId, setMyUserId] = useState<number | null>(null);
   const [liveCommentDraft, setLiveCommentDraft] = useState("");
   const [liveCommentBusy, setLiveCommentBusy] = useState(false);
   const [duelPickerOpen, setDuelPickerOpen] = useState(false);
@@ -1179,6 +1185,7 @@ export function CallScreen({
         if (stopped || endedRef.current) return;
         setLiveProposal(state.proposal);
         setIsCaller(state.isCaller);
+        setMyUserId(state.myUserId);
         if (!state.live) {
           if (liveIdRef.current != null) {
             liveIdRef.current = null;
@@ -1998,25 +2005,18 @@ export function CallScreen({
     }
   }, [messagesQuery.data, shopQuery.data]);
 
-  // The duel in this live broadcast, and which side of it I am on.
-  // My own user id is the publisher who is not the contact.
+  // The duel in this live broadcast, and which side of it I am on:
+  // my own user id comes from the server (see myUserId above).
   const duel = liveBroadcast?.duel ?? null;
-  const myLiveUserId = liveBroadcast
-    ? liveBroadcast.hostUserId === contact.id
-      ? liveBroadcast.partnerUserId
-      : liveBroadcast.hostUserId
-    : null;
+  const myLiveUserId = myUserId;
   const duelChallengedMe =
     duel?.status === "pending" && duel.opponentUserId === myLiveUserId;
   const duelProposedByMe =
     duel?.status === "pending" && duel.challengerUserId === myLiveUserId;
-  // The live proposal, and which side of it I am on: my own user id
-  // is the party who is not the contact.
-  const myProposalUserId = liveProposal
-    ? liveProposal.proposerUserId === contact.id
-      ? liveProposal.partnerUserId
-      : liveProposal.proposerUserId
-    : null;
+  // The live proposal, and which side of it I am on: my own user
+  // id comes from the server (see myUserId above), so the consent
+  // request appears to the person it was sent to.
+  const myProposalUserId = myUserId;
   const liveChallengedMe =
     !liveBroadcast &&
     liveProposal?.status === "pending" &&

@@ -8016,6 +8016,13 @@ export const Actions = {
       // consent request and, after the other confirms, switch the
       // video call to live beside their profile.
       isCaller: z.boolean(),
+      // My own user id, so the call screen can tell which side of
+      // the live proposal (and of a duel) I am on. It must come
+      // from the server: the contact id the screen holds is a
+      // contacts-table row id, not a user id, and comparing the
+      // proposal's user ids against it meant the consent request
+      // never appeared to the other person.
+      myUserId: z.number(),
     }),
     async handler(ctx, args) {
       const me = await requireUser(ctx, args.token);
@@ -8027,7 +8034,12 @@ export const Actions = {
       );
       const live = await liveBroadcastForSession(ctx, session.id);
       if (!live)
-        return { live: null, proposal, isCaller: session.callerUserId === me.id };
+        return {
+          live: null,
+          proposal,
+          isCaller: session.callerUserId === me.id,
+          myUserId: me.id,
+        };
       const db = ctx.db<typeof schema>();
       await db
         .update(schema.liveBroadcasts)
@@ -8037,6 +8049,7 @@ export const Actions = {
         live: await liveShapeOf(ctx, live),
         proposal,
         isCaller: session.callerUserId === me.id,
+        myUserId: me.id,
       };
     },
   }),
