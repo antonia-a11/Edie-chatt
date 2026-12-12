@@ -171,7 +171,7 @@ const MEDIA_VIDEO_MIMES = [
 
 // Cash-out fees, in euro cents: the ATM charges a flat 1.58 EUR for
 // the transfer to the user's bank account and 0.49 EUR for the SMS
-// notification that follows it (sent within a minute of the transfer
+// notification that follows it (sent after the transfer completes
 // in real operation; in the trial operation the SMS text is shown
 // in-app only, terms section 5). Both fees land in the founder's
 // company account (the commissions ledger) with every payout.
@@ -314,9 +314,30 @@ const PAYMENT_METHODS = {
 } as const;
 type PaymentMethod = keyof typeof PAYMENT_METHODS;
 
-// Cash-out: minimum payout and the promised transfer time.
+// Cash-out: minimum payout and how long a payout stays
+// "processing". A transfer within 5 minutes — or crediting on the
+// same day — is NEVER promised: crediting the bank account can take
+// several working days, depending on the licensed payment provider
+// (e.g. Stripe) and the recipient's bank; weekends, holidays and
+// identity checks can extend it (terms section 8). The in-app
+// record therefore stays "processing" for three working days before
+// it is marked "paid" (in trial operation it is only a simulated
+// record, terms section 5).
 const MIN_PAYOUT_COINS = 500;
-const PAYOUT_ETA_MS = 5 * 60 * 1000;
+const PAYOUT_PROCESSING_WORKING_DAYS = 3;
+
+// When a payout record flips from "processing" to "paid": three
+// working days (Mon-Fri, UTC) after the request — never 5 minutes.
+function payoutPaidAt(createdAt: Date): number {
+  const d = new Date(createdAt.getTime());
+  let remaining = PAYOUT_PROCESSING_WORKING_DAYS;
+  while (remaining > 0) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const day = d.getUTCDay();
+    if (day !== 0 && day !== 6) remaining -= 1;
+  }
+  return d.getTime();
+}
 
 const SESSION_DAYS = 30;
 
@@ -326,15 +347,16 @@ const SESSION_DAYS = 30;
 //
 // Edie chatt is an adults-only service: the whole app — chats, video
 // calls, rooms, the paid gift gallery, coin purchases and cash-out
-// payouts — is for people who have turned 18, in line with Slovak and
-// EU law (full legal capacity at 18 under the Civil Code; paid
-// functions and payouts additionally fall under consumer-protection
-// and payment-services rules, and the date of birth is processed only
-// to verify age, under GDPR Art. 6(1)(b) and (c)). The current terms
+// payouts — is for people who have turned 18, under German and EU
+// law (the operator is established in Germany; full legal capacity
+// at 18 under § 2 BGB; paid functions and payouts additionally fall
+// under German consumer-protection law, BGB §§ 312 ff., and the
+// date of birth is processed only to verify age, under GDPR
+// Art. 6(1)(b) and (c)). The current terms
 // version; when it changes, everyone must accept the new version
 // through the age gate again.
-const TERMS_VERSION = "18plus-v16-2026-12-11";
-const TERMS_EFFECTIVE_LABEL = "11. decembra 2026";
+const TERMS_VERSION = "18plus-v20-2026-12-12";
+const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 void TERMS_EFFECTIVE_LABEL;
 
 // Parses a "YYYY-MM-DD" date of birth; returns null when the string is
@@ -1236,9 +1258,15 @@ async function clearHiddenMarks(
 
 const TRASH_TTL_MS = 24 * 60 * 60 * 1000;
 
-// A photo/video sent into a 1:1 chat from the sender's own gallery
-// can be downloaded by the other person for 24 hours; after that
-// the system deletes it from the chat automatically, bytes included.
+// Owner's rule (11 Dec 2026): everything people write and send each
+// other — text messages, photos and videos — is deleted by the
+// system automatically 24 hours after it was sent, in 1:1 chats and
+// in the room alike (hotel rooms already worked this way). That is
+// why every chat carries the warning to download a photo or video
+// into one's own gallery within 24 hours. A plain banknote gift
+// card stays in the chat as the visible record of the gift; its
+// payment records and coin balances live in their own tables and
+// are never touched by this purge either way.
 const CHAT_MEDIA_TTL_MS = 24 * 60 * 60 * 1000;
 
 async function purgeExpiredChatMedia(ctx: Ctx): Promise<number> {
@@ -1249,8 +1277,11 @@ async function purgeExpiredChatMedia(ctx: Ctx): Promise<number> {
     .from(schema.messages)
     .where(
       and(
-        eq(schema.messages.kind, "media"),
         lt(schema.messages.createdAt, cutoff),
+        or(
+          ne(schema.messages.kind, "gift"),
+          sql`${schema.messages.mediaBlobKey} IS NOT NULL`,
+        ),
       ),
     );
   for (const row of rows) {
@@ -1264,8 +1295,24 @@ async function purgeExpiredChatMedia(ctx: Ctx): Promise<number> {
     await db
       .delete(schema.messages)
       .where(eq(schema.messages.id, row.id));
+    await clearHiddenMarks(ctx, "chat", row.id);
   }
-  return rows.length;
+  const roomRows = await db
+    .select({ id: schema.roomMessages.id })
+    .from(schema.roomMessages)
+    .where(
+      and(
+        lt(schema.roomMessages.createdAt, cutoff),
+        ne(schema.roomMessages.kind, "gift"),
+      ),
+    );
+  for (const row of roomRows) {
+    await db
+      .delete(schema.roomMessages)
+      .where(eq(schema.roomMessages.id, row.id));
+    await clearHiddenMarks(ctx, "room", row.id);
+  }
+  return rows.length + roomRows.length;
 }
 
 // Purges trash items whose 24 hours are up (all users, or one user's
@@ -1570,6 +1617,363 @@ async function expireRinging(
     return { ...session, status: "missed" };
   }
   return session;
+}
+
+// ---------------------------------------------------------------------------
+// Push upozornenia (Web Push) — a call rings even when Ediechatt is
+// closed or the phone is locked.
+//
+// How it works, end to end:
+//  - The phone's browser subscribes through its PushManager (client:
+//    push.ts) after the person allows notifications; the subscription
+//    (push-service endpoint + encryption keys) is stored per user in
+//    push_subscriptions (savePushSubscription).
+//  - The moment a call starts ringing (startCall / inviteToCall), the
+//    server sends an encrypted push to every phone of the callee. The
+//    push service (Google FCM on Android, Mozilla, Apple) wakes the
+//    phone's service worker (client/public/sw.js), which shows a
+//    system notification with the caller's name and vibration — even
+//    with Ediechatt fully closed. Tapping it opens Ediechatt, where
+//    the full-screen Prijať / Odmietnuť overlay is already ringing.
+//  - Encryption is RFC 8291 (aes128gcm) and sender authentication is
+//    VAPID (RFC 8292), implemented directly on WebCrypto — no extra
+//    library, so the same code runs here and on the standalone
+//    server. The VAPID key pair is generated once and kept in the
+//    database (app_settings), never in the source code: the private
+//    half must not be published with the code.
+//  - Push is best-effort by design: every failure is swallowed, so a
+//    dead push service can never break or delay a call beyond a short
+//    timeout, and the in-app ringing (polling + overlay) keeps working
+//    exactly as before. Subscriptions the push service reports gone
+//    (404/410) are deleted.
+// Honest limit of a web app: the notification carries the phone's
+// system notification sound and vibration, not the person's chosen
+// Ediechatt ringtone — that starts the moment they tap and the app
+// opens. No web API can ring a locked phone like a native call.
+// ---------------------------------------------------------------------------
+
+interface PushPayload {
+  title: string;
+  body: string;
+  tag: string;
+  kind: "incoming-call" | "call-invite" | "test";
+}
+
+interface VapidKeys {
+  /** base64url uncompressed P-256 public key — the client's
+   *  applicationServerKey. */
+  publicKey: string;
+  /** base64url PKCS8 private key. Server-only, stored in the DB. */
+  privateKey: string;
+}
+
+const PUSH_VAPID_SETTINGS_KEY = "pushVapidKeys";
+// Identifies Ediechatt to the push services in the VAPID token (the
+// "sub" claim). An https URL of the app itself, so no personal
+// e-mail address is handed to Google/Mozilla/Apple.
+const PUSH_VAPID_SUBJECT = "https://edie-chatt.onrender.com/";
+
+function base64UrlEncode(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function base64UrlDecode(value: string): Uint8Array {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function pushHkdf(
+  ikm: Uint8Array,
+  salt: Uint8Array,
+  info: Uint8Array,
+  bits: number,
+): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, [
+    "deriveBits",
+  ]);
+  const derived = await crypto.subtle.deriveBits(
+    { name: "HKDF", hash: "SHA-256", salt, info },
+    key,
+    bits,
+  );
+  return new Uint8Array(derived);
+}
+
+/** The server's VAPID key pair, generated once and stored in the
+ *  database. The insert-then-reread dance makes two simultaneous
+ *  first calls converge on the same pair. */
+async function getVapidKeys(ctx: Ctx): Promise<VapidKeys> {
+  const db = ctx.db<typeof schema>();
+  const read = async (): Promise<VapidKeys | null> => {
+    const rows = await db
+      .select()
+      .from(schema.appSettings)
+      .where(eq(schema.appSettings.key, PUSH_VAPID_SETTINGS_KEY));
+    const row = rows[0];
+    if (!row) return null;
+    try {
+      const parsed = JSON.parse(row.value) as Partial<VapidKeys>;
+      if (
+        typeof parsed.publicKey === "string" &&
+        typeof parsed.privateKey === "string"
+      ) {
+        return { publicKey: parsed.publicKey, privateKey: parsed.privateKey };
+      }
+    } catch {
+      // corrupted row — regenerate below
+    }
+    return null;
+  };
+  const existing = await read();
+  if (existing) return existing;
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const publicRaw = new Uint8Array(
+    await crypto.subtle.exportKey("raw", pair.publicKey),
+  );
+  const privatePkcs8 = new Uint8Array(
+    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
+  );
+  const keys: VapidKeys = {
+    publicKey: base64UrlEncode(publicRaw),
+    privateKey: base64UrlEncode(privatePkcs8),
+  };
+  await db
+    .insert(schema.appSettings)
+    .values({ key: PUSH_VAPID_SETTINGS_KEY, value: JSON.stringify(keys) })
+    .onConflictDoNothing();
+  return (await read()) ?? keys;
+}
+
+/** RFC 8292 VAPID Authorization header value for one push endpoint. */
+async function vapidAuthorization(
+  endpoint: string,
+  keys: VapidKeys,
+): Promise<string> {
+  const encodeJson = (value: unknown) =>
+    base64UrlEncode(new TextEncoder().encode(JSON.stringify(value)));
+  const unsigned =
+    `${encodeJson({ typ: "JWT", alg: "ES256" })}.` +
+    encodeJson({
+      aud: new URL(endpoint).origin,
+      exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+      sub: PUSH_VAPID_SUBJECT,
+    });
+  const signingKey = await crypto.subtle.importKey(
+    "pkcs8",
+    base64UrlDecode(keys.privateKey),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"],
+  );
+  const signature = new Uint8Array(
+    await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      signingKey,
+      new TextEncoder().encode(unsigned),
+    ),
+  );
+  return `vapid t=${unsigned}.${base64UrlEncode(signature)}, k=${keys.publicKey}`;
+}
+
+/** RFC 8291 aes128gcm encryption of one push payload for one
+ *  subscription (the phone's p256dh public key + auth secret). */
+async function encryptPushPayload(
+  p256dh: string,
+  auth: string,
+  plaintext: string,
+): Promise<Uint8Array> {
+  const uaPublic = base64UrlDecode(p256dh);
+  const authSecret = base64UrlDecode(auth);
+  const ephemeral = await crypto.subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" },
+    true,
+    ["deriveBits"],
+  );
+  const asPublic = new Uint8Array(
+    await crypto.subtle.exportKey("raw", ephemeral.publicKey),
+  );
+  const uaKey = await crypto.subtle.importKey(
+    "raw",
+    uaPublic,
+    { name: "ECDH", namedCurve: "P-256" },
+    false,
+    [],
+  );
+  const ecdhSecret = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: "ECDH", public: uaKey },
+      ephemeral.privateKey,
+      256,
+    ),
+  );
+  const enc = new TextEncoder();
+  const keyInfo = new Uint8Array([
+    ...enc.encode("WebPush: info"),
+    0,
+    ...uaPublic,
+    ...asPublic,
+  ]);
+  const ikm = await pushHkdf(ecdhSecret, authSecret, keyInfo, 256);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await pushHkdf(
+    ikm,
+    salt,
+    new Uint8Array([...enc.encode("Content-Encoding: aes128gcm"), 0]),
+    128,
+  );
+  const nonce = await pushHkdf(
+    ikm,
+    salt,
+    new Uint8Array([...enc.encode("Content-Encoding: nonce"), 0]),
+    96,
+  );
+  const aesKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, [
+    "encrypt",
+  ]);
+  // One record: payload + the 0x02 last-record padding delimiter.
+  const record = new Uint8Array([...enc.encode(plaintext), 2]);
+  const ciphertext = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aesKey, record),
+  );
+  const header = new Uint8Array(21 + asPublic.length);
+  header.set(salt, 0);
+  new DataView(header.buffer).setUint32(16, 4096);
+  header[20] = asPublic.length;
+  header.set(asPublic, 21);
+  return new Uint8Array([...header, ...ciphertext]);
+}
+
+/**
+ * Sends one push notification to every phone the user allowed
+ * notifications on. Returns how many push services accepted it.
+ * Never throws: push must not break the call/message that triggered
+ * it. `ttlSeconds` bounds how long the push service keeps trying —
+ * for a ringing call that is the ring timeout, so a phone that comes
+ * back online later is not rung for a call that already ended.
+ */
+async function sendPushToUser(
+  ctx: Ctx,
+  userId: number,
+  payload: PushPayload,
+  options: { ttlSeconds: number; topic: string },
+): Promise<number> {
+  try {
+    const db = ctx.db<typeof schema>();
+    const subscriptions = await db
+      .select()
+      .from(schema.pushSubscriptions)
+      .where(eq(schema.pushSubscriptions.userId, userId));
+    if (subscriptions.length === 0) return 0;
+    const keys = await getVapidKeys(ctx);
+    const body = JSON.stringify(payload);
+    let sent = 0;
+    await Promise.all(
+      subscriptions.map(async (sub) => {
+        try {
+          const encrypted = await encryptPushPayload(
+            sub.p256dh,
+            sub.auth,
+            body,
+          );
+          const response = await fetch(sub.endpoint, {
+            method: "POST",
+            headers: {
+              Authorization: await vapidAuthorization(sub.endpoint, keys),
+              "Content-Encoding": "aes128gcm",
+              "Content-Type": "application/octet-stream",
+              TTL: String(options.ttlSeconds),
+              Urgency: "high",
+              Topic: options.topic,
+            },
+            body: encrypted,
+            signal: AbortSignal.timeout(8_000),
+          });
+          if (response.status === 404 || response.status === 410) {
+            // The phone unsubscribed or the subscription expired —
+            // forget it so it is never tried again.
+            await db
+              .delete(schema.pushSubscriptions)
+              .where(eq(schema.pushSubscriptions.id, sub.id));
+          } else if (response.ok) {
+            sent++;
+          }
+        } catch {
+          // One dead endpoint must not stop the others.
+        }
+      }),
+    );
+    return sent;
+  } catch {
+    return 0;
+  }
+}
+
+/** Push for a call that just started ringing (startCall). */
+async function pushIncomingCall(
+  ctx: Ctx,
+  calleeUserId: number,
+  callerName: string,
+  type: "video" | "voice",
+  sessionId: number,
+): Promise<void> {
+  await sendPushToUser(
+    ctx,
+    calleeUserId,
+    {
+      title: callerName,
+      body:
+        type === "video"
+          ? "Videohovor — ťukni a prijmi hovor"
+          : "Hlasový hovor — ťukni a prijmi hovor",
+      tag: `ediechatt-call-${sessionId}`,
+      kind: "incoming-call",
+    },
+    {
+      ttlSeconds: Math.floor(RING_TIMEOUT_MS / 1000),
+      topic: `call-${sessionId}`,
+    },
+  );
+}
+
+/** Push for an invitation to join a running call (inviteToCall). */
+async function pushCallInvite(
+  ctx: Ctx,
+  inviteeUserId: number,
+  inviterName: string,
+  inviteId: number,
+): Promise<void> {
+  await sendPushToUser(
+    ctx,
+    inviteeUserId,
+    {
+      title: inviterName,
+      body: "Pozýva ťa do hovoru — ťukni a pridaj sa",
+      tag: `ediechatt-invite-${inviteId}`,
+      kind: "call-invite",
+    },
+    {
+      ttlSeconds: Math.floor(CALL_INVITE_TIMEOUT_MS / 1000),
+      topic: `invite-${inviteId}`,
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1888,11 +2292,12 @@ const HOTEL_MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
 // The owner's door rules (11 Dec 2026): after paying, the code is
 // shown to the tenant only during the first 10 minutes — then it
 // disappears from the screen for safety and the tenant uses the code
-// they remembered. The code itself stays valid for 24 hours from
-// the start of the rental and can be used again and again within
-// those 24 hours; the rental itself still runs its 48 hours.
+// they remembered. The code itself stays valid for the WHOLE
+// rental (48 hours, the same as HOTEL_RENT_MS) and can be used
+// again and again until the rental ends; then it dies with the
+// rental. Terms section 9 says exactly this.
 const HOTEL_CODE_DISPLAY_MS = 10 * 60 * 1000;
-const HOTEL_CODE_VALID_MS = 24 * 60 * 60 * 1000;
+const HOTEL_CODE_VALID_MS = HOTEL_RENT_MS;
 
 // Opening codes rotate with every booking: each room runs its own
 // reservations automatically — it takes the payment, verifies the
@@ -2536,6 +2941,7 @@ async function doRequestPayout(
       `Poplatok za prevod: −${eurLabel(PAYOUT_TRANSFER_FEE_EUR_CENTS)}`,
       `Poplatok za SMS: −${eurLabel(PAYOUT_SMS_FEE_EUR_CENTS)}`,
       `Na účet: ${eurLabel(eurCents)}`,
+      "Pripísanie na účet môže trvať niekoľko pracovných dní — prevod do 5 minút ani v ten istý deň sa nesľubuje (podmienky, bod 8). V skúšobnej prevádzke je výplata len záznam v aplikácii.",
     ].join("\n"),
     coinsDelta: -coins,
     eurCents,
@@ -3527,6 +3933,9 @@ export const Actions = {
     async handler(ctx, args) {
       const me = await requireUser(ctx, args.token);
       const db = ctx.db<typeof schema>();
+      // Messages/photos/videos older than 24 hours are gone before
+      // the previews are read, so no preview outlives its message.
+      await purgeExpiredChatMedia(ctx);
       const contacts = await db.select().from(schema.contacts);
       const myBlocks = await db
         .select()
@@ -4488,7 +4897,7 @@ export const Actions = {
 
   listMessages: defineAction({
     description:
-      "Lists the messages of one conversation, oldest first, capped at the latest 200.",
+      "Lists the messages of one conversation, oldest first, capped at the latest 200. Text messages, photos and videos older than 24 hours are deleted automatically before the list is read (the owner's 24-hour rule); plain banknote gift cards stay as the visible gift record.",
     request: z.object({
       token: tokenField,
       contactId: z.number().int().positive(),
@@ -4499,8 +4908,8 @@ export const Actions = {
       const me = await requireUser(ctx, args.token);
       const db = ctx.db<typeof schema>();
       const contact = await requireContact(ctx, args.contactId);
-      // Photos/videos older than 24 hours leave the chat by
-      // themselves before the list is read.
+      // Messages, photos and videos older than 24 hours leave the
+      // chat by themselves before the list is read.
       await purgeExpiredChatMedia(ctx);
       // Merge the pair's two threads (see conversationContactIds):
       // my messages to this person sit under their contact, their
@@ -4682,7 +5091,7 @@ export const Actions = {
 
   purgeExpiredChatMedia: defineAction({
     description:
-      "Scheduled hourly: deletes every chat photo/video older than 24 hours from the chats, bytes included, so media nobody downloaded in time disappears by itself.",
+      "Scheduled hourly: deletes every text message, photo and video older than 24 hours from the 1:1 chats and the room, media bytes included, so nothing people wrote or sent each other is kept longer than 24 hours. Plain banknote gift cards and all payment/coin records stay untouched.",
     request: z.object({}),
     response: z.object({ ok: z.literal(true), removed: z.number() }),
     async handler(ctx): Promise<{ ok: true; removed: number }> {
@@ -5441,7 +5850,7 @@ export const Actions = {
 
   listPayouts: defineAction({
     description:
-      "Lists the signed-in user's cash-out payouts with live status: processing during the first 5 minutes after the request, paid afterwards.",
+      "Lists the signed-in user's cash-out payouts with live status: processing for several working days after the request (a transfer within 5 minutes or on the same day is never promised, terms section 8), paid afterwards. In trial operation the payout is only a simulated in-app record.",
     request: z.object({
       token: tokenField,
       limit: z.number().int().positive().max(100).default(50),
@@ -5475,7 +5884,7 @@ export const Actions = {
           eurCents: p.eurCents,
           ibanLast4: p.ibanLast4,
           status:
-            now - p.createdAt.getTime() < PAYOUT_ETA_MS
+            now < payoutPaidAt(p.createdAt)
               ? ("processing" as const)
               : ("paid" as const),
           createdAt: p.createdAt.toISOString(),
@@ -5635,9 +6044,145 @@ export const Actions = {
     },
   }),
 
+  getPushConfig: defineAction({
+    description:
+      "Returns the server's Web Push VAPID public key, which the phone's browser needs as applicationServerKey to subscribe for push notifications about incoming calls.",
+    request: z.object({ token: tokenField }),
+    response: z.object({ publicKey: z.string() }),
+    async handler(ctx, args) {
+      await requireUser(ctx, args.token);
+      const keys = await getVapidKeys(ctx);
+      return { publicKey: keys.publicKey };
+    },
+  }),
+
+  savePushSubscription: defineAction({
+    description:
+      "Stores this phone/browser's Web Push subscription for the signed-in user, so incoming calls ring as a system notification even when Ediechatt is closed. Re-saving the same endpoint moves it to the signed-in user (a phone shared by two accounts rings only for the one signed in).",
+    request: z.object({
+      token: tokenField,
+      endpoint: z
+        .string()
+        .min(1)
+        .max(2_000)
+        .refine((v) => v.startsWith("https://"), "endpoint must be https"),
+      p256dh: z.string().min(1).max(200),
+      auth: z.string().min(1).max(100),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const me = await requireUser(ctx, args.token);
+      // The keys must be a real uncompressed P-256 point and an auth
+      // secret of at least 16 bytes, or every push to this row would
+      // fail encryption later.
+      let p256dhBytes: Uint8Array;
+      let authBytes: Uint8Array;
+      try {
+        p256dhBytes = base64UrlDecode(args.p256dh);
+        authBytes = base64UrlDecode(args.auth);
+      } catch {
+        throw new Error("Upozornenia sa nepodarilo zapnúť. Skús to znova.");
+      }
+      if (
+        p256dhBytes.length !== 65 ||
+        p256dhBytes[0] !== 4 ||
+        authBytes.length < 16
+      ) {
+        throw new Error("Upozornenia sa nepodarilo zapnúť. Skús to znova.");
+      }
+      const db = ctx.db<typeof schema>();
+      const existing = await db
+        .select()
+        .from(schema.pushSubscriptions)
+        .where(eq(schema.pushSubscriptions.endpoint, args.endpoint));
+      const row = existing[0];
+      if (row) {
+        await db
+          .update(schema.pushSubscriptions)
+          .set({
+            userId: me.id,
+            p256dh: args.p256dh,
+            auth: args.auth,
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.pushSubscriptions.id, row.id));
+      } else {
+        await db.insert(schema.pushSubscriptions).values({
+          userId: me.id,
+          endpoint: args.endpoint,
+          p256dh: args.p256dh,
+          auth: args.auth,
+        });
+      }
+      // Keep at most the 10 most recently used phones per account, so
+      // stale subscriptions from old browsers cannot pile up forever.
+      const mine = await db
+        .select()
+        .from(schema.pushSubscriptions)
+        .where(eq(schema.pushSubscriptions.userId, me.id))
+        .orderBy(desc(schema.pushSubscriptions.updatedAt));
+      for (const stale of mine.slice(10)) {
+        await db
+          .delete(schema.pushSubscriptions)
+          .where(eq(schema.pushSubscriptions.id, stale.id));
+      }
+      return { ok: true };
+    },
+  }),
+
+  removePushSubscription: defineAction({
+    description:
+      "Removes this phone/browser's Web Push subscription for the signed-in user (notifications turned off in Settings, or signing out), so the phone no longer rings for their calls.",
+    request: z.object({
+      token: tokenField,
+      endpoint: z.string().min(1).max(2_000),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      await db
+        .delete(schema.pushSubscriptions)
+        .where(
+          and(
+            eq(schema.pushSubscriptions.endpoint, args.endpoint),
+            eq(schema.pushSubscriptions.userId, me.id),
+          ),
+        );
+      return { ok: true };
+    },
+  }),
+
+  sendTestPush: defineAction({
+    description:
+      "Sends a test push notification to the signed-in user's own phones, so they can check in Settings that call notifications really arrive with Ediechatt closed. Returns how many phones the push service accepted it for.",
+    request: z.object({ token: tokenField }),
+    response: z.object({ sent: z.number(), subscriptions: z.number() }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const mine = await db
+        .select({ id: schema.pushSubscriptions.id })
+        .from(schema.pushSubscriptions)
+        .where(eq(schema.pushSubscriptions.userId, me.id));
+      const sent = await sendPushToUser(
+        ctx,
+        me.id,
+        {
+          title: "Ediechatt",
+          body: "Upozornenia fungujú — takto ti telefón zazvoní pri hovore.",
+          tag: "ediechatt-test",
+          kind: "test",
+        },
+        { ttlSeconds: 300, topic: "test" },
+      );
+      return { sent, subscriptions: mine.length };
+    },
+  }),
+
   startCall: defineAction({
     description:
-      "Starts a real 1:1 call to the registered user behind a contact: stores the caller's WebRTC offer in a ringing call session the callee's app picks up by polling. Fails when the contact is not a registered user, when the callee has blocked the caller, or when either side is already in a call.",
+      "Starts a real 1:1 call to the registered user behind a contact: stores the caller's WebRTC offer in a ringing call session the callee's app picks up by polling, and sends the callee a Web Push notification so their phone rings even when Ediechatt is closed. Fails when the contact is not a registered user, when the callee has blocked the caller, or when either side is already in a call.",
     request: z.object({
       token: tokenField,
       contactId: z.number().int().positive(),
@@ -5714,6 +6259,10 @@ export const Actions = {
         .returning({ id: schema.callSessions.id });
       const row = inserted[0];
       if (!row) throw new Error("Hovor sa nepodarilo začať.");
+      // Ring the callee's phone even when Ediechatt is closed there:
+      // a Web Push notification with the caller's name. Best-effort —
+      // sendPushToUser never throws, so the call starts either way.
+      await pushIncomingCall(ctx, callee.id, me.name, args.type, row.id);
       ctx.invalidateQueries();
       return { sessionId: row.id, calleeName: callee.name };
     },
@@ -6029,6 +6578,9 @@ export const Actions = {
         .returning({ id: schema.callInvites.id });
       const row = inserted[0];
       if (!row) throw new Error("Pozvánku sa nepodarilo odoslať.");
+      // Same wake-up as a ringing call: the invited person's phone
+      // shows the invitation even with Ediechatt closed.
+      await pushCallInvite(ctx, invitee.id, me.name, row.id);
       ctx.invalidateQueries();
       return { inviteId: row.id, inviteeName: invitee.name };
     },
@@ -6739,7 +7291,7 @@ export const Actions = {
 
   listRoomMessages: defineAction({
     description:
-      "Lists the messages of one room, oldest first, capped at the latest 200. Private rooms are readable only by their members.",
+      "Lists the messages of one room, oldest first, capped at the latest 200. Private rooms are readable only by their members. Messages, photos and videos older than 24 hours are deleted automatically before the list is read (the owner's 24-hour rule); plain banknote gift cards stay as the visible gift record.",
     request: z.object({
       token: tokenField,
       roomId: z.number().int().positive(),
@@ -6750,6 +7302,8 @@ export const Actions = {
       const user = await requireUser(ctx, args.token);
       const room = await requireRoom(ctx, args.roomId);
       await requireRoomReadAccess(ctx, room, user);
+      // The 24-hour rule applies in the room exactly as in chats.
+      await purgeExpiredChatMedia(ctx);
       const db = ctx.db<typeof schema>();
       const fetched = await db
         .select()
@@ -7370,7 +7924,7 @@ export const Actions = {
         }
         if (Date.now() - rental.startedAt.getTime() > HOTEL_CODE_VALID_MS) {
           throw new Error(
-            "Tento kód už neplatí — hotelový kód platí 24 hodín od prenájmu izby.",
+            "Tento kód už neplatí — hotelový kód platí počas celého prenájmu izby (48 hodín od zaplatenia).",
           );
         }
         const mine = await hotelMyRequestStatus(ctx, rental, user.id);
@@ -9142,7 +9696,7 @@ export const Actions = {
 
   atmRequestPayout: defineAction({
     description:
-      "Výber inside the virtual ATM, PIN-verified: converts the user's coins into money and records the transfer to their saved bank account — the same conversion, minimum, cooldown and daily limits as a cash-out from the gift gallery. The ATM automatically charges a 1.58 EUR fee for the transfer and 0.49 EUR for the SMS notification \"Ediechatt: váš prevod prebehol úspešne na váš účet.\" that follows within a minute; both fees are credited to the founder's company account (the owner revenue ledger) at once. The machine then issues a real paper statement (výpis) from its cash-withdrawal slot and sends the same statement as a message into the user's private Ediechatt Bankomat chat, where it can be downloaded/saved or deleted; at every transaction the ATM automatically deducts 10 coins (0.10 EUR) for the founder, credited to his company account from the remaining balance and credited to the founder's company account. The transfer is a simulated in-app record in the trial operation (terms section 5): no real bank transfer is made and the SMS is shown in-app only.",
+      "Výber inside the virtual ATM, PIN-verified: converts the user's coins into money and records the transfer to their saved bank account — the same conversion, minimum, cooldown and daily limits as a cash-out from the gift gallery. The ATM automatically charges a 1.58 EUR fee for the transfer and 0.49 EUR for the SMS notification \"Ediechatt: váš prevod prebehol úspešne na váš účet.\" that follows after the transfer completes; crediting the account can take several working days and a transfer within 5 minutes or on the same day is never promised (terms section 8); both fees are credited to the founder's company account (the owner revenue ledger) at once. The machine then issues a real paper statement (výpis) from its cash-withdrawal slot and sends the same statement as a message into the user's private Ediechatt Bankomat chat, where it can be downloaded/saved or deleted; at every transaction the ATM automatically deducts 10 coins (0.10 EUR) for the founder, credited to his company account from the remaining balance and credited to the founder's company account. The transfer is a simulated in-app record in the trial operation (terms section 5): no real bank transfer is made and the SMS is shown in-app only.",
     request: z.object({
       token: tokenField,
       pin: z

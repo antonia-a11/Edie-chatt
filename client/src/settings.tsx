@@ -9,7 +9,14 @@ type ChangeEvent,
 type CSSProperties,
 type ReactNode,
 } from "react";
-import { BellRing, Check, Download, Globe, ImagePlus, MapPin, Palette, Play, Search, Smartphone, Square, Trash, Upload, X } from "lucide-react";
+import { Bell, BellRing, Check, Download, Globe, ImagePlus, MapPin, Palette, Play, Search, Smartphone, Square, Trash, Upload, X } from "lucide-react";
+import {
+disablePush,
+ensurePushSubscription,
+getPushState,
+pushToken,
+sendTestPush,
+} from "./push";
 import {
 CUSTOM_RINGTONE_MAX_BYTES,
 DEFAULT_RINGTONE_ID,
@@ -376,12 +383,19 @@ export function SettingsPanel() {
   const [bgError, setBgError] = useState("");
   const bgFileRef = useRef<HTMLInputElement>(null);
   const onBgFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     setBgError("");
-    const ok = await setCustomBgPhoto(file);
-    if (!ok) setBgError(tu("customBgError"));
+    try {
+      // Clear the input only after the photo is read into memory:
+      // clearing it first revokes the gallery permission on Android
+      // and the read fails (see pickedFile.ts).
+      const ok = await setCustomBgPhoto(file);
+      if (!ok) setBgError(tu("customBgError"));
+    } finally {
+      input.value = "";
+    }
   };
   if (!open) return null;
 
@@ -516,6 +530,8 @@ export function SettingsPanel() {
 
           <RingtoneSection />
 
+          <PushSection />
+
           <InstallAppSection />
         </div>
       </div>
@@ -567,22 +583,30 @@ function RingtoneSection() {
   };
 
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     setError("");
     if (file.size > CUSTOM_RINGTONE_MAX_BYTES) {
+      input.value = "";
       setError(t("ringtoneTooBig"));
       return;
     }
     void (async () => {
-      const ok = await saveCustomRingtone(file);
-      if (!ok) {
-        setError(t("ringtoneSaveError"));
-        return;
+      try {
+        // Clear the input only after the sound is read into memory:
+        // clearing it first revokes the gallery permission on
+        // Android and the read fails (see pickedFile.ts).
+        const ok = await saveCustomRingtone(file);
+        if (!ok) {
+          setError(t("ringtoneSaveError"));
+          return;
+        }
+        setCustomName(file.name);
+        pick(RINGTONE_CUSTOM_ID);
+      } finally {
+        input.value = "";
       }
-      setCustomName(file.name);
-      pick(RINGTONE_CUSTOM_ID);
     })();
   };
 
@@ -682,6 +706,164 @@ function RingtoneSection() {
         <Upload size={18} />
         {t("ringtoneUpload")}
       </button>
+      {error && (
+        <p className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Push upozornenia na hovory (Web Push) in the settings panel: the
+ * switch that makes this phone ring for a call even when Ediechatt
+ * is closed or the phone is locked. Turning it on asks for the
+ * notification permission (a real tap, as browsers require) and
+ * subscribes the phone on the server; "Vyskúšať" sends a test push
+ * so the person can see it arrive. When the phone/browser cannot do
+ * push (inside Muse's frame, iPhone Safari without the home-screen
+ * app), the section says so plainly instead of promising a ring.
+ * The panel lives outside App's state, so the session token is read
+ * from the same localStorage key App keeps it in (push.ts).
+ */
+function PushSection() {
+  const { t } = useSettings();
+  const [state, setState] = useState<{
+    supported: boolean;
+    permission: NotificationPermission | "unsupported";
+    subscribed: boolean;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+
+  const refresh = async () => {
+    setState(await getPushState());
+  };
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  const enable = async () => {
+    setBusy(true);
+    setNote("");
+    setError("");
+    try {
+      const status = await ensurePushSubscription(pushToken(), {
+        requestPermission: true,
+      });
+      if (status === "subscribed") {
+        setNote(t("pushOnNote"));
+      } else if (status === "denied") {
+        setError(t("pushDenied"));
+      } else if (status === "unsupported") {
+        setError(t("pushUnsupported"));
+      } else {
+        setError(t("pushError"));
+      }
+    } finally {
+      setBusy(false);
+      void refresh();
+    }
+  };
+
+  const disable = async () => {
+    setBusy(true);
+    setNote("");
+    setError("");
+    try {
+      await disablePush(pushToken());
+    } finally {
+      setBusy(false);
+      void refresh();
+    }
+  };
+
+  const test = async () => {
+    setBusy(true);
+    setNote("");
+    setError("");
+    try {
+      const result = await sendTestPush();
+      if (result.sent > 0) {
+        setNote(t("pushTestOk"));
+      } else {
+        setError(t("pushTestFail"));
+      }
+    } catch {
+      setError(t("pushTestFail"));
+    } finally {
+      setBusy(false);
+      void refresh();
+    }
+  };
+
+  const on = state?.subscribed === true && state.permission === "granted";
+
+  return (
+    <div className="mt-6 border-t border-[var(--border)] pt-4">
+      <h3 className="flex items-center gap-2 font-extrabold text-[var(--text)]">
+        <Bell size={17} /> {t("pushTitle")}
+      </h3>
+      <p className="mt-2 text-sm font-semibold leading-relaxed text-[var(--dim)]">
+        {t("pushHint")}
+      </p>
+      {state && !state.supported ? (
+        <p className="mt-3 rounded-2xl bg-[var(--surface-alt)] px-3.5 py-3 text-sm font-bold leading-relaxed text-[var(--text)]">
+          {t("pushUnsupported")}
+        </p>
+      ) : on ? (
+        <>
+          <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[var(--surface-alt)] px-3.5 py-3 text-sm font-bold leading-relaxed text-[var(--text)]">
+            <Check size={17} className="mt-0.5 shrink-0 text-green-600" />
+            <span>{t("pushOnNote")}</span>
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void test()}
+            aria-label={t("pushTest")}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-extrabold text-white shadow disabled:opacity-60"
+            style={{
+              background:
+                "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+            }}
+          >
+            <BellRing size={18} />
+            {t("pushTest")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void disable()}
+            aria-label={t("pushDisable")}
+            className="mt-2 w-full text-center text-sm font-extrabold text-red-500 underline disabled:opacity-60"
+          >
+            {t("pushDisable")}
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          disabled={busy || state == null}
+          onClick={() => void enable()}
+          aria-label={t("pushEnable")}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-extrabold text-white shadow disabled:opacity-60"
+          style={{
+            background:
+              "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+          }}
+        >
+          <Bell size={18} />
+          {t("pushEnable")}
+        </button>
+      )}
+      {note && (
+        <p className="mt-3 rounded-2xl bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-700 dark:bg-green-950 dark:text-green-300">
+          {note}
+        </p>
+      )}
       {error && (
         <p className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
           {error}

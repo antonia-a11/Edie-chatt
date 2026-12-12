@@ -139,10 +139,14 @@ const SK_A = {
   sendMediaBtn: "Poslať fotku alebo video z galérie",
   downloadToGallery: "Stiahnuť do galérie",
   mediaExpiresNote: "Stiahni si to do 24 hodín — potom to systém z chatu sám odstráni. Zmizne: {when}",
+  chatAutoDeleteNote:
+    "Upozornenie: správy, fotky a videá systém v Ediechatt automaticky vymaže po 24 hodinách. Fotku alebo video, ktoré si chceš nechať, si preto do 24 hodín stiahni do svojej galérie.",
   mediaSending: "Odosielam fotku/video…",
   mediaTooBigPhoto: "Fotka je príliš veľká. Vyber fotku do 4 MB.",
   mediaTooBigVideo: "Video je príliš veľké. Vyber video do 15 MB.",
   mediaBadType: "Vyber fotku (JPG, PNG, WebP) alebo video (MP4, WebM, MOV).",
+  mediaReadError:
+    "Fotku/video sa nepodarilo prečítať z galérie. Vyber ju prosím znova. Ak je len v cloude (napríklad Google Fotky), najprv si ju stiahni do telefónu.",
   playVideoAria: "Prehrať video",
   videoPlayFailed: "Video sa nepodarilo prehrať. Stiahni si ho do galérie.",
   closeAdding: "Zavrieť pridávanie",
@@ -477,7 +481,7 @@ const SK_C = {
   walletAria: "Bankomat",
   yourWallet: "Tvoj virtuálny bankomat",
   walletText:
-    "Mincami platíš za darčeky. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. Bankovky v galérii stoja podľa sumy na nich, ostatné darčeky stoja jednotných 25 € (2 500 mincí). Pri výplate vlastných mincí na účet sa strhne poplatok za prevod 1,58 € a SMS upozornenie 0,49 €. Edie chatt je v skúšobnej prevádzke — platby aj výplaty sú len simulované v aplikácii, skutočné peniaze sa neposielajú (podmienky, bod 5).",
+    "Mincami platíš za darčeky. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt a stoja podľa sumy na nich (10 € až 500 €); iné darčeky sa neponúkajú. Pri výplate vlastných mincí na účet sa strhne poplatok za prevod 1,58 € a SMS upozornenie 0,49 €. Edie chatt je v skúšobnej prevádzke — platby aj výplaty sú len simulované v aplikácii, skutočné peniaze sa neposielajú (podmienky, bod 5).",
   wallet18Note:
     "Nákup mincí, darčeky aj výplaty sú len pre dospelých (18+) s potvrdeným vekom podľa podmienok používania.",
   buyCoinsTitle: "Kúpiť mince",
@@ -502,7 +506,7 @@ const SK_C = {
   selectGiftBtn: "Vybrať",
   luxTitle: "Luxusné darčeky",
   luxSub:
-    "Luxusná séria Edie chatt: každý darček stojí 25 € (2 500 mincí) — rovnako ako všetky darčeky v galérii. Po zakúpení a odoslaní dostane príjemca 2 150 mincí do svojho bankomatu (cena mínus 3,50 € pre zakladateľa).",
+    "V galérii sú len vlastné hracie bankovky Ediechatt v hodnotách 10 € až 500 €. Po zakúpení a odoslaní dostane príjemca hodnotu bankovky v minciach mínus 3,50 € pre zakladateľa do svojho bankomatu.",
   luxWindow1: "Šperky a zlato",
   luxWindow2: "Luxusné zážitky",
   luxWindow3: "Prestíž",
@@ -556,7 +560,7 @@ const SK_C = {
   noTransactions: "Zatiaľ žiadne nákupy ani odoslané darčeky.",
   ownerRevenue: "Výnosy majiteľa",
   ownerRevenueText:
-    "Príjem zakladateľa aplikácie: pevných 3,50 € z každého zakúpeného darčeka — bankovky, klasické aj luxusné darčeky, video darček aj vlastné foto a video darčeky, žiadne percentá — a podiel z každého predaja partnerskej firmy v sekcii Obchod — percentá podľa dohody s danou firmou. Príjemca dostane cenu darčeka zníženú o 3,50 € v minciach do svojho bankomatu (pri darčeku za 25 € je to 2 150 mincí). Poplatky za výplatu na účet (prevod 1,58 € + SMS 0,49 €) bankomat pri každej výplate automaticky strhne a hneď pripíše sem, na firemný účet zakladateľa. Rovnako sem bankomat pripíše pevný poplatok 0,10 € za každý papierový výpis vydaný po transakcii v bankomate.",
+    "Príjem zakladateľa aplikácie: pevných 3,50 € z každého zakúpeného darčeka — v galérii sú len bankovky Ediechatt, žiadne percentá — a podiel z každého predaja partnerskej firmy v sekcii Obchod — percentá podľa dohody s danou firmou. Príjemca dostane cenu darčeka zníženú o 3,50 € v minciach do svojho bankomatu (pri bankovke 10 € je to 650 mincí). Poplatky za výplatu na účet (prevod 1,58 € + SMS 0,49 €) bankomat pri každej výplate automaticky strhne a hneď pripíše sem, na firemný účet zakladateľa. Rovnako sem bankomat pripíše pevný poplatok 0,10 € za každý papierový výpis vydaný po transakcii v bankomate.",
   totalRevenue: "Celkový výnos",
   fromBuyers: "Od kupujúcich",
   fromRecipients: "Od príjemcov",
@@ -682,7 +686,7 @@ const SK_C = {
   convertTitle: "Premeniť na peniaze",
   convertAria: "Premena darčekov na peniaze",
   convertText:
-    "Tu si premieňaš mince zo svojho bankomatu. Edie chatt je v skúšobnej prevádzke, preto je výplata zatiaľ len simulovaný záznam v aplikácii — skutočné peniaze sa na účet neposielajú a záznam sa po 5 minútach označí ako vyplatený (podmienky, bod 5). Kurz je 100 mincí = 1 €, minimálna výplata je {min} €. Zo sumy sa počítajú poplatky za prevod {transfer} a SMS upozornenie {sms} (spolu {total}), ktoré sa budú strhávať rovnako aj v skutočnej prevádzke.",
+    "Tu si premieňaš mince zo svojho bankomatu. Edie chatt je v skúšobnej prevádzke, preto je výplata zatiaľ len simulovaný záznam v aplikácii — skutočné peniaze sa na účet neposielajú a záznam zostáva niekoľko pracovných dní v stave „spracováva sa“ (podmienky, bod 5 a 8). Ani v skutočnej prevádzke sa prevod do 5 minút nesľubuje: pripísanie na účet môže trvať niekoľko pracovných dní podľa poskytovateľa platieb a banky. Kurz je 100 mincí = 1 €, minimálna výplata je {min} €. Zo sumy sa počítajú poplatky za prevod {transfer} a SMS upozornenie {sms} (spolu {total}), ktoré sa budú strhávať rovnako aj v skutočnej prevádzke.",
   convertSimBold: "len simulovaný záznam v aplikácii",
   payout18Note:
     "Výplata je len pre dospelých (18+) a len na účet vedený na tvoje meno.",
@@ -724,14 +728,14 @@ const SK_C = {
   rowMethod: "Spôsob",
   methodValue: "Bankový prevod — v skúšobnej prevádzke len simulovaný záznam",
   confirmNote:
-    "Po potvrdení sa mince hneď odpočítajú a záznam výplaty sa začne spracovávať; po 5 minútach sa označí ako vyplatený. SMS upozornenie „{smsText}“ ({smsFee}) sa v skúšobnej prevádzke zobrazí len v aplikácii — skutočná SMS ani bankový prevod sa neposielajú. Stav výplaty uvidíš v zozname „Moje výplaty“.",
+    "Po potvrdení sa mince hneď odpočítajú a výplata sa začne spracovávať. Pripísanie na účet môže trvať niekoľko pracovných dní — prevod do 5 minút ani v ten istý deň sa nesľubuje. SMS upozornenie „{smsText}“ ({smsFee}) príde až po dokončení prevodu; v skúšobnej prevádzke sa zobrazí len v aplikácii — skutočná SMS ani bankový prevod sa neposielajú. Stav výplaty uvidíš v zozname „Moje výplaty“.",
   adultConfirmPayout:
     "Potvrdzujem, že mám 18 rokov alebo viac a bankový účet je vedený na moje meno (podmienka výplaty podľa podmienok používania 18+).",
   sendingVerb: "Odosielam…",
   confirmWithdraw: "Potvrdiť výber",
   doneTitle: "Hotovo! Výplata je zaznamenaná.",
   doneText:
-    "Záznam výplaty {net} na účet {iban} (už po odpočítaní poplatkov {fees}) sa po 5 minútach označí ako vyplatený. V skúšobnej prevádzke ide len o záznam v aplikácii — skutočné peniaze sa neposielajú. Stav sleduj v zozname „Moje výplaty“.",
+    "Záznam výplaty {net} na účet {iban} (už po odpočítaní poplatkov {fees}) je v spracovaní. Pripísanie na účet môže trvať niekoľko pracovných dní — prevod do 5 minút sa nesľubuje. V skúšobnej prevádzke ide len o záznam v aplikácii — skutočné peniaze sa neposielajú. Stav sleduj v zozname „Moje výplaty“.",
   smsNoteLabel: "SMS upozornenie ({fee}):",
   errHolder: "Zadaj meno držiteľa účtu.",
   errIban: "Zadaj celý IBAN.",
@@ -813,7 +817,7 @@ const SK_D = {
     "Rezervovaná izba sa uvoľní po 48 hodinách od prenájmu, alebo keď ju prenajímateľ ukončí skôr.",
   hTermsTitle: "Podmienky prenájmu a pravidlá hotela",
   hTerm1:
-    "Prenájom izby stojí 30 € (3 000 mincí) a trvá 48 hodín od zaplatenia. Platí sa mincami z bankomatu: až keď sa mince skutočne odpočítajú, izba prenajímateľovi odovzdá nový tajný kód, ktorým si izbu sám otvorí. Platba je v skúšobnej prevádzke len simulovaná v aplikácii — skutočné peniaze sa neposielajú (podmienky používania, bod 5).",
+    "Prenájom izby stojí 30 € (3 000 mincí) a trvá 48 hodín od zaplatenia. Platí sa mincami z bankomatu: až keď sa mince skutočne odpočítajú, izba prenajímateľovi odovzdá nový tajný kód, ktorým si izbu sám otvorí. Kód sa prenajímateľovi ukazuje len 10 minút po zaplatení — za ten čas si ho musí zapamätať alebo bezpečne zapísať. Ak kód zabudne, nový kód už neobdrží a izbu si musí zaplatiť znova. Platba je v skúšobnej prevádzke len simulovaná v aplikácii — skutočné peniaze sa neposielajú (podmienky používania, bod 5).",
   hTerm2Bold: "Za každú prenajatú izbu zodpovedá prenajímateľ",
   hTerm2:
     " — za všetko, čo sa v izbe odohrá, aj za ľudí, ktorým dá kód alebo ktorých do izby pozve.",
@@ -846,6 +850,14 @@ const SK_D = {
   hPayingVerb: "Izba overuje platbu…",
   hPayBtn: "Zaplatiť z bankomatu a prenajať izbu",
   hAgreeFirst: "Najprv prosím potvrď súhlas s podmienkami prenájmu vyššie.",
+  hCodeWarnTitle: "Upozornenie — kód izby",
+  hCodeWarnText:
+    "Kód izby sa ti po zaplatení ukáže len na 10 minút. Za ten čas si ho musíš zapamätať alebo bezpečne zapísať. Ak kód zabudneš, nový kód už neobdržíš a izbu si budeš musieť zaplatiť znova.",
+  hCodeAgree:
+    "Prečítal som si toto upozornenie, rozumiem mu a súhlasím s ním.",
+  hCodeAgreeAria: "Súhlasím s upozornením o kóde izby",
+  hCodeAgreeFirst:
+    "Najprv prosím prečítaj upozornenie o kóde izby a potvrď, že s ním súhlasíš.",
   hGiftWalletText:
     "V bankomate máš {balance} mincí. Z každého darčeka idú zakladateľovi pevné 3,50 € — žiadne percentá. V galérii sú len bankovky Ediechatt: stoja podľa sumy na bankovke (10 € až 500 €) a príjemca z nej dostane jej hodnotu v minciach mínus 3,50 € pre zakladateľa do svojho bankomatu.",
   hGiftSentRoom: "Darček {name} bol odoslaný do izby.",
@@ -875,9 +887,9 @@ const SK_D = {
   hCodeCorrectClosed:
     "Kód je správny, ale prenajímateľ má izbu práve zatvorenú. Keď ju znova otvorí, tento kód ťa pustí dnu.",
   hCodeRememberNote:
-    "Kód si zapamätaj — kvôli bezpečnosti z obrazovky zmizne o 10 minút. Kód platí 24 hodín od zaplatenia a môžeš ho používať opakovane.",
+    "Kód si zapamätaj alebo si ho bezpečne zapíš — máš na to 10 minút, potom kvôli bezpečnosti z obrazovky zmizne. Ak kód zabudneš, nový kód už neobdržíš a izbu si budeš musieť zaplatiť znova. Kód platí počas celého prenájmu — 48 hodín od zaplatenia — a môžeš ho používať opakovane.",
   hCodeHiddenNote:
-    "Kód sa kvôli bezpečnosti ukazoval len 10 minút po zaplatení a už sa nezobrazuje. Zapamätaný kód platí 24 hodín od prenájmu.",
+    "Kód sa kvôli bezpečnosti ukazoval len 10 minút po zaplatení a už sa nezobrazuje. Ak si kód zabudol, nový kód už neobdržíš a izbu si musíš zaplatiť znova. Zapamätaný kód platí počas celého prenájmu — 48 hodín od zaplatenia.",
   hEntryRequestSent:
     "Žiadosť o vstup bola odoslaná prenajímateľovi. Keď ju prijme, izba sa ti sama otvorí — táto obrazovka sa obnovuje sama, stačí počkať.",
   hEntryRequestDeclined:
@@ -898,7 +910,7 @@ const SK_D = {
   hTenantPanelAria: "Ovládanie izby pre prenajímateľa",
   hSecretCodeLabel: "Tajný kód tejto izby",
   hCodeShareNote:
-    "Kód povedz len ľuďom, ktorých chceš pozvať dnu. Kto ho zadá, zaklope na dvere — dnu sa dostane, až keď jeho žiadosť prijmeš tlačidlom Prijať. Kód platí 24 hodín od prenájmu a kvôli bezpečnosti sa na obrazovke ukazuje len prvých 10 minút po zaplatení.",
+    "Kód povedz len ľuďom, ktorých chceš pozvať dnu. Kto ho zadá, zaklope na dvere — dnu sa dostane, až keď jeho žiadosť prijmeš tlačidlom Prijať. Kód platí počas celého prenájmu — 48 hodín od zaplatenia — a kvôli bezpečnosti sa na obrazovke ukazuje len prvých 10 minút po zaplatení.",
   hGuestsInRoom: "Hostia v izbe ({count})",
   hNoGuests: "Zatiaľ tu nie je žiadny hosť.",
   hRemoveGuestAria: "Odobrať hosťa {name} z izby",
@@ -1176,11 +1188,11 @@ const SK_D = {
   atmWithdrawTitle: "Výber",
   atmConvertTitle: "Premeniť mince na peniaze",
   atmConvertText:
-    "Zadaj sumu v eurách. Mince sa premenia na peniaze a pošlú na tvoj uložený účet. Poplatky výberu: prevod {transfer} + SMS {sms} = {total} — odpočítajú sa zo sumy. Minimum je {min} €.",
+    "Zadaj sumu v eurách. Mince sa premenia na peniaze a pošlú na tvoj uložený účet. Pripísanie na účet môže trvať niekoľko pracovných dní — prevod do 5 minút ani v ten istý deň sa nesľubuje. V skúšobnej prevádzke je výplata len záznam v aplikácii (podmienky, bod 5 a 8). Poplatky výberu: prevod {transfer} + SMS {sms} = {total} — odpočítajú sa zo sumy. Minimum je {min} €.",
   atmAmountEurLabel: "Suma v eurách",
   atmWithdrawBtn: "Vybrať peniaze na účet",
   atmWithdrawDone:
-    "Hotovo! {amount} pôjde na tvoj účet {iban}. SMS upozornenie „{sms}“ ti v skúšobnej prevádzke príde do minúty sem do aplikácie — skutočná SMS sa zatiaľ neposiela (podmienky, bod 5). Výplatu nájdeš v Histórii bankomatu v záložke Darčeky.",
+    "Hotovo! Výplata {amount} na tvoj účet {iban} je v spracovaní. Pripísanie na účet môže trvať niekoľko pracovných dní — prevod do 5 minút sa nesľubuje. SMS upozornenie „{sms}“ príde až po dokončení prevodu; v skúšobnej prevádzke sa zobrazí len tu v aplikácii — skutočná SMS ani skutočné peniaze sa zatiaľ neposielajú (podmienky, bod 5 a 8). Výplatu nájdeš v Histórii bankomatu v záložke Darčeky.",
   atmGiftCoinsTitle: "Mince na darčeky",
   atmGiftCoinsText:
     "Mince z bankomatu používaš na darčeky rovno v galérii darčekov — nemusíš ich nikam presúvať. Práve máš {coins} mincí.",
@@ -1464,10 +1476,14 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   sendMediaBtn: "Send a photo or video from the gallery",
   downloadToGallery: "Download to gallery",
   mediaExpiresNote: "Download it within 24 hours — then the system deletes it from the chat by itself. Gone: {when}",
+  chatAutoDeleteNote:
+    "Please note: the Ediechatt system automatically deletes messages, photos and videos after 24 hours. So download any photo or video you want to keep into your gallery within 24 hours.",
   mediaSending: "Sending photo/video…",
   mediaTooBigPhoto: "The photo is too big. Pick a photo up to 4 MB.",
   mediaTooBigVideo: "The video is too big. Pick a video up to 15 MB.",
   mediaBadType: "Pick a photo (JPG, PNG, WebP) or a video (MP4, WebM, MOV).",
+  mediaReadError:
+    "The photo/video could not be read from the gallery. Please pick it again. If it is only in the cloud (for example Google Photos), download it to the phone first.",
   playVideoAria: "Play the video",
   videoPlayFailed: "The video could not be played. Download it to your gallery.",
   closeAdding: "Close adding",
@@ -1782,7 +1798,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   walletAria: "ATM",
   yourWallet: "Your virtual ATM",
   walletText:
-    "You pay for gifts with coins. The founder gets a flat €3.50 from every gift — no percentages. Banknotes in the gallery cost the amount printed on them; every other gift costs a uniform €25 (2,500 coins). When you cash out your own coins to an account, a €1.58 transfer fee and a €0.49 SMS notification are deducted. Edie chatt is in trial operation — payments and payouts are only simulated in the app, no real money is sent (terms, point 5).",
+    "You pay for gifts with coins. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes and they cost the amount printed on them (€10 to €500); no other gifts are offered. When you cash out your own coins to an account, a €1.58 transfer fee and a €0.49 SMS notification are deducted. Edie chatt is in trial operation — payments and payouts are only simulated in the app, no real money is sent (terms, point 5).",
   wallet18Note:
     "Buying coins, gifts and payouts are for adults only (18+) with a confirmed age under the terms of use.",
   buyCoinsTitle: "Buy coins",
@@ -1807,7 +1823,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   selectGiftBtn: "Select",
   luxTitle: "Luxury gifts",
   luxSub:
-    "Edie chatt's luxury series: every gift costs €25 (2,500 coins) — the same as every gift in the gallery. Once bought and sent, the recipient gets 2,150 coins into their ATM (the price minus the founder's €3.50).",
+    "The gallery holds only Ediechatt play banknotes worth €10 to €500. Once bought and sent, the recipient gets the banknote's value in coins minus the founder's €3.50 into their ATM.",
   luxWindow1: "Jewellery & gold",
   luxWindow2: "Luxury experiences",
   luxWindow3: "Prestige",
@@ -1859,7 +1875,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   noTransactions: "No purchases or sent gifts yet.",
   ownerRevenue: "Owner revenue",
   ownerRevenueText:
-    "The founder's income: a flat €3.50 from every purchased gift — banknotes, classic and luxury gifts, the video gift and your own photo and video gifts, no percentages — and a share of every partner-company sale in the Shop section — the percentage agreed with that company. The recipient gets the gift's price minus €3.50 in coins into their ATM (a €25 gift = 2,150 coins). Payout fees (transfer €1.58 + SMS €0.49) are charged by the ATM on every payout and credited here, to the founder's company account, at once. The flat €0.10 fee for every paper statement issued after an ATM transaction is credited here the same way.",
+    "The founder's income: a flat €3.50 from every purchased gift — the gallery holds only Ediechatt banknotes, no percentages — and a share of every partner-company sale in the Shop section — the percentage agreed with that company. The recipient gets the gift's price minus €3.50 in coins into their ATM (a €10 banknote = 650 coins). Payout fees (transfer €1.58 + SMS €0.49) are charged by the ATM on every payout and credited here, to the founder's company account, at once. The flat €0.10 fee for every paper statement issued after an ATM transaction is credited here the same way.",
   totalRevenue: "Total revenue",
   fromBuyers: "From buyers",
   fromRecipients: "From recipients",
@@ -1981,7 +1997,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   convertTitle: "Convert to money",
   convertAria: "Converting gifts to money",
   convertText:
-    "Here you convert coins from your ATM. Edie chatt is in trial operation, so a payout is for now only a simulated record in the app — no real money is sent to the account, and the record is marked as paid after 5 minutes (terms, point 5). The rate is 100 coins = €1; the minimum payout is {min} €. The transfer fee {transfer} and the SMS notification {sms} ({total} in total) are counted from the amount and will be deducted the same way in real operation.",
+    "Here you convert coins from your ATM. Edie chatt is in trial operation, so a payout is for now only a simulated record in the app — no real money is sent to the account, and the record stays “processing” for several working days (terms, points 5 and 8). A transfer within 5 minutes is not promised in real operation either: crediting the account can take several working days, depending on the payment provider and the bank. The rate is 100 coins = €1; the minimum payout is {min} €. The transfer fee {transfer} and the SMS notification {sms} ({total} in total) are counted from the amount and will be deducted the same way in real operation.",
   convertSimBold: "only a simulated record in the app",
   payout18Note: "Payouts are for adults only (18+) and only to an account held in your own name.",
   youHaveForPayout: "You have {amount} available ({coins} coins)",
@@ -2022,14 +2038,14 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   rowMethod: "Method",
   methodValue: "Bank transfer — in trial operation, only a simulated record",
   confirmNote:
-    "Once confirmed, the coins are deducted right away and the payout record starts processing; after 5 minutes it is marked as paid. The SMS notification “{smsText}” ({smsFee}) is shown only in the app in trial operation — no real SMS or bank transfer is sent. You can follow the payout status in the “My payouts” list.",
+    "Once confirmed, the coins are deducted right away and the payout starts processing. Crediting the account can take several working days — a transfer within 5 minutes or on the same day is not promised. The SMS notification “{smsText}” ({smsFee}) arrives only after the transfer is completed; in trial operation it is shown only in the app — no real SMS or bank transfer is sent. You can follow the payout status in the “My payouts” list.",
   adultConfirmPayout:
     "I confirm that I am 18 years old or older and the bank account is held in my name (a payout condition under the 18+ terms of use).",
   sendingVerb: "Sending…",
   confirmWithdraw: "Confirm the withdrawal",
   doneTitle: "Done! The payout is recorded.",
   doneText:
-    "The payout record of {net} to account {iban} (already after deducting the {fees} fees) will be marked as paid after 5 minutes. In trial operation this is only a record in the app — no real money is sent. Follow the status in the “My payouts” list.",
+    "The payout record of {net} to account {iban} (already after deducting the {fees} fees) is processing. Crediting the account can take several working days — a transfer within 5 minutes is not promised. In trial operation this is only a record in the app — no real money is sent. Follow the status in the “My payouts” list.",
   smsNoteLabel: "SMS notification ({fee}):",
   errHolder: "Enter the account holder's name.",
   errIban: "Enter the full IBAN.",
@@ -2108,7 +2124,7 @@ const EN_D: Record<keyof typeof SK_D, string> = {
     "A reserved room is freed 48 hours after the rental, or when the tenant ends it earlier.",
   hTermsTitle: "Rental terms and hotel rules",
   hTerm1:
-    "Renting a room costs €30 (3,000 coins) and lasts 48 hours from payment. You pay with coins from your ATM: only once the coins are actually deducted does the room hand the tenant a new secret code to open the room themselves. In the trial operation the payment is only simulated in the app — no real money is sent (terms of use, section 5).",
+    "Renting a room costs €30 (3,000 coins) and lasts 48 hours from payment. You pay with coins from your ATM: only once the coins are actually deducted does the room hand the tenant a new secret code to open the room themselves. The code is shown to the tenant for only 10 minutes after payment — in that time they must memorise it or write it down safely. If they forget the code, they will not get a new one and must pay for the room again. In the trial operation the payment is only simulated in the app — no real money is sent (terms of use, section 5).",
   hTerm2Bold: "The tenant is responsible for every rented room",
   hTerm2:
     " — for everything that happens in the room, and for the people they give the code to or invite into the room.",
@@ -2141,6 +2157,13 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   hPayingVerb: "The room is verifying the payment…",
   hPayBtn: "Pay from the ATM and rent the room",
   hAgreeFirst: "Please confirm your agreement to the rental terms above first.",
+  hCodeWarnTitle: "Warning — room code",
+  hCodeWarnText:
+    "After payment, the room code is shown to you for only 10 minutes. In that time you must memorise it or write it down safely. If you forget the code, you will not get a new one and will have to pay for the room again.",
+  hCodeAgree: "I have read this warning, I understand it and I agree to it.",
+  hCodeAgreeAria: "I agree to the room-code warning",
+  hCodeAgreeFirst:
+    "Please read the room-code warning first and confirm that you agree to it.",
   hGiftWalletText:
     "You have {balance} coins in your ATM. The founder gets a flat €3.50 from every gift — no percentages. The gallery holds only Ediechatt banknotes: they cost the amount printed on them (€10 to €500) and the recipient gets that value in coins minus the founder's €3.50 into their ATM.",
   hGiftSentRoom: "The gift {name} was sent to the room.",
@@ -2170,9 +2193,9 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   hCodeCorrectClosed:
     "The code is correct, but the tenant has the room closed right now. Once they open it again, this code will let you in.",
   hCodeRememberNote:
-    "Remember the code — for safety it disappears from the screen in 10 minutes. The code is valid for 24 hours from paying and you can use it again and again.",
+    "Memorise the code or write it down safely — you have 10 minutes, then it disappears from the screen for safety. If you forget the code, you will not get a new one and you will have to pay for the room again. The code is valid for the whole rental — 48 hours from paying — and you can use it again and again.",
   hCodeHiddenNote:
-    "For safety, the code was shown only during the first 10 minutes after paying and is no longer displayed. The code you remembered is valid for 24 hours from the rental.",
+    "For safety, the code was shown only during the first 10 minutes after paying and is no longer displayed. If you forgot the code, you will not get a new one and must pay for the room again. The code you remembered is valid for the whole rental — 48 hours from paying.",
   hEntryRequestSent:
     "Your entry request was sent to the tenant. Once they accept it, the room opens for you by itself — this screen refreshes on its own, just wait.",
   hEntryRequestDeclined:
@@ -2193,7 +2216,7 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   hTenantPanelAria: "Room controls for the tenant",
   hSecretCodeLabel: "This room's secret code",
   hCodeShareNote:
-    "Tell the code only to people you want to invite in. Entering it knocks on the door — the person gets in only when you accept their request with the Accept button. The code is valid for 24 hours from the rental and, for safety, is shown on screen only during the first 10 minutes after paying.",
+    "Tell the code only to people you want to invite in. Entering it knocks on the door — the person gets in only when you accept their request with the Accept button. The code is valid for the whole rental — 48 hours from paying — and, for safety, is shown on screen only during the first 10 minutes after paying.",
   hGuestsInRoom: "Guests in the room ({count})",
   hNoGuests: "There is no guest here yet.",
   hRemoveGuestAria: "Remove guest {name} from the room",
@@ -2466,11 +2489,11 @@ const EN_D: Record<keyof typeof SK_D, string> = {
   atmWithdrawTitle: "Withdraw",
   atmConvertTitle: "Convert coins to money",
   atmConvertText:
-    "Enter an amount in euros. The coins are converted to money and sent to your saved account. Withdrawal fees: transfer {transfer} + SMS {sms} = {total} — deducted from the amount. The minimum is {min} €.",
+    "Enter an amount in euros. The coins are converted to money and sent to your saved account. Crediting the account can take several working days — a transfer within 5 minutes or on the same day is not promised. In trial operation a payout is only a record in the app (terms, points 5 and 8). Withdrawal fees: transfer {transfer} + SMS {sms} = {total} — deducted from the amount. The minimum is {min} €.",
   atmAmountEurLabel: "Amount in euros",
   atmWithdrawBtn: "Withdraw money to my account",
   atmWithdrawDone:
-    "Done! {amount} will go to your account {iban}. The SMS notification “{sms}” arrives here in the app within a minute in trial operation — no real SMS is sent yet (terms, point 5). You will find the payout in the ATM history in the Gifts tab.",
+    "Done! The payout of {amount} to your account {iban} is processing. Crediting the account can take several working days — a transfer within 5 minutes is not promised. The SMS notification “{sms}” arrives only after the transfer is completed; in trial operation it is shown only here in the app — no real SMS and no real money are sent yet (terms, points 5 and 8). You will find the payout in the ATM history in the Gifts tab.",
   atmGiftCoinsTitle: "Coins for gifts",
   atmGiftCoinsText:
     "You spend the ATM coins on gifts right in the gift gallery — there is nothing to move. You currently have {coins} coins.",
@@ -2740,10 +2763,14 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   sendMediaBtn: "Poslat fotku nebo video z galerie",
   downloadToGallery: "Stáhnout do galerie",
   mediaExpiresNote: "Stáhni si to do 24 hodin — potom to systém z chatu sám odstraní. Zmizí: {when}",
+  chatAutoDeleteNote:
+    "Upozornění: zprávy, fotky a videa systém v Ediechatt automaticky smaže po 24 hodinách. Fotku nebo video, které si chceš nechat, si proto do 24 hodin stáhni do své galerie.",
   mediaSending: "Odesílám fotku/video…",
   mediaTooBigPhoto: "Fotka je příliš velká. Vyber fotku do 4 MB.",
   mediaTooBigVideo: "Video je příliš velké. Vyber video do 15 MB.",
   mediaBadType: "Vyber fotku (JPG, PNG, WebP) nebo video (MP4, WebM, MOV).",
+  mediaReadError:
+    "Fotku/video se nepodařilo přečíst z galerie. Vyber ji prosím znovu. Pokud je jen v cloudu (například Google Fotky), nejdřív si ji stáhni do telefonu.",
   playVideoAria: "Přehrát video",
   videoPlayFailed: "Video se nepodařilo přehrát. Stáhni si ho do galerie.",
   closeAdding: "Zavřít přidávání",
@@ -3067,7 +3094,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   walletAria: "Bankomat",
   yourWallet: "Tvůj virtuální bankomat",
   walletText:
-    "Mincemi platíš za dárky. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. Bankovky v galerii stojí podle částky na nich, ostatní dárky stojí jednotných 25 € (2 500 mincí). Při výplatě vlastních mincí na účet se strhne poplatek za převod 1,58 € a SMS upozornění 0,49 €. Edie chatt je ve zkušebním provozu — platby i výplaty jsou jen simulované v aplikaci, skutečné peníze se neposílají (podmínky, bod 5).",
+    "Mincemi platíš za dárky. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt a stojí podle částky na nich (10 € až 500 €); jiné dárky se nenabízejí. Při výplatě vlastních mincí na účet se strhne poplatek za převod 1,58 € a SMS upozornění 0,49 €. Edie chatt je ve zkušebním provozu — platby i výplaty jsou jen simulované v aplikaci, skutečné peníze se neposílají (podmínky, bod 5).",
   wallet18Note:
     "Nákup mincí, dárky i výplaty jsou jen pro dospělé (18+) s potvrzeným věkem podle podmínek používání.",
   buyCoinsTitle: "Koupit mince",
@@ -3092,7 +3119,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   selectGiftBtn: "Vybrat",
   luxTitle: "Luxusní dárky",
   luxSub:
-    "Luxusní série Edie chatt: každý dárek stojí 25 € (2 500 mincí) — stejně jako všechny dárky v galerii. Po zakoupení a odeslání dostane příjemce 2 150 mincí do svého bankomatu (cena minus 3,50 € pro zakladatele).",
+    "V galerii jsou jen vlastní hrací bankovky Ediechatt v hodnotách 10 € až 500 €. Po zakoupení a odeslání dostane příjemce hodnotu bankovky v mincích minus 3,50 € pro zakladatele do svého bankomatu.",
   luxWindow1: "Šperky a zlato",
   luxWindow2: "Luxusní zážitky",
   luxWindow3: "Prestíž",
@@ -3146,7 +3173,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   noTransactions: "Zatím žádné nákupy ani odeslané dárky.",
   ownerRevenue: "Výnosy majitele",
   ownerRevenueText:
-    "Příjem zakladatele aplikace: pevných 3,50 € z každého koupeného dárku — bankovky, klasické i luxusní dárky, video dárek i vlastní foto a video dárky, žádná procenta — a podíl z každého prodeje partnerské firmy v sekci Obchod — procenta podle dohody s danou firmou. Příjemce dostane cenu dárku sníženou o 3,50 € v mincích do svého bankomatu (u dárku za 25 € je to 2 150 mincí). Poplatky za výplatu na účet (převod 1,58 € + SMS 0,49 €) bankomat při každé výplatě automaticky strhne a hned připíše sem, na firemní účet zakladatele. Stejně sem bankomat připíše pevný poplatek 0,10 € za každý papírový výpis vydaný po transakci v bankomatu.",
+    "Příjem zakladatele aplikace: pevných 3,50 € z každého koupeného dárku — v galerii jsou jen bankovky Ediechatt, žádná procenta — a podíl z každého prodeje partnerské firmy v sekci Obchod — procenta podle dohody s danou firmou. Příjemce dostane cenu dárku sníženou o 3,50 € v mincích do svého bankomatu (u bankovky 10 € je to 650 mincí). Poplatky za výplatu na účet (převod 1,58 € + SMS 0,49 €) bankomat při každé výplatě automaticky strhne a hned připíše sem, na firemní účet zakladatele. Stejně sem bankomat připíše pevný poplatek 0,10 € za každý papírový výpis vydaný po transakci v bankomatu.",
   totalRevenue: "Celkový výnos",
   fromBuyers: "Od kupujících",
   fromRecipients: "Od příjemců",
@@ -3269,7 +3296,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   convertTitle: "Proměnit na peníze",
   convertAria: "Proměna dárků na peníze",
   convertText:
-    "Tady si proměňuješ mince ze svého bankomatu. Edie chatt je ve zkušebním provozu, proto je výplata zatím jen simulovaný záznam v aplikaci — skutečné peníze se na účet neposílají a záznam se po 5 minutách označí jako vyplacený (podmínky, bod 5). Kurz je 100 mincí = 1 €, minimální výplata je {min} €. Ze částky se počítají poplatky za převod {transfer} a SMS upozornění {sms} (celkem {total}), které se budou strhávat stejně i ve skutečném provozu.",
+    "Tady si proměňuješ mince ze svého bankomatu. Edie chatt je ve zkušebním provozu, proto je výplata zatím jen simulovaný záznam v aplikaci — skutečné peníze se na účet neposílají a záznam zůstává několik pracovních dní ve stavu „zpracovává se“ (podmínky, bod 5 a 8). Ani ve skutečném provozu se převod do 5 minut neslibuje: připsání na účet může trvat několik pracovních dní podle poskytovatele plateb a banky. Kurz je 100 mincí = 1 €, minimální výplata je {min} €. Ze částky se počítají poplatky za převod {transfer} a SMS upozornění {sms} (celkem {total}), které se budou strhávat stejně i ve skutečném provozu.",
   convertSimBold: "jen simulovaný záznam v aplikaci",
   payout18Note:
     "Výplata je jen pro dospělé (18+) a jen na účet vedený na tvoje jméno.",
@@ -3311,14 +3338,14 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   rowMethod: "Způsob",
   methodValue: "Bankovní převod — ve zkušebním provozu jen simulovaný záznam",
   confirmNote:
-    "Po potvrzení se mince hned odečtou a záznam výplaty se začne zpracovávat; po 5 minutách se označí jako vyplacený. SMS upozornění „{smsText}“ ({smsFee}) se ve zkušebním provozu zobrazí jen v aplikaci — skutečná SMS ani bankovní převod se neposílají. Stav výplaty uvidíš v seznamu „Moje výplaty“.",
+    "Po potvrzení se mince hned odečtou a výplata se začne zpracovávat. Připsání na účet může trvat několik pracovních dní — převod do 5 minut ani tentýž den se neslibuje. SMS upozornění „{smsText}“ ({smsFee}) přijde až po dokončení převodu; ve zkušebním provozu se zobrazí jen v aplikaci — skutečná SMS ani bankovní převod se neposílají. Stav výplaty uvidíš v seznamu „Moje výplaty“.",
   adultConfirmPayout:
     "Potvrzuji, že je mi 18 let nebo více a bankovní účet je vedený na moje jméno (podmínka výplaty podle podmínek používání 18+).",
   sendingVerb: "Odesílám…",
   confirmWithdraw: "Potvrdit výběr",
   doneTitle: "Hotovo! Výplata je zaznamenána.",
   doneText:
-    "Záznam výplaty {net} na účet {iban} (už po odečtení poplatků {fees}) se po 5 minutách označí jako vyplacený. Ve zkušebním provozu jde jen o záznam v aplikaci — skutečné peníze se neposílají. Stav sleduj v seznamu „Moje výplaty“.",
+    "Záznam výplaty {net} na účet {iban} (už po odečtení poplatků {fees}) se zpracovává. Připsání na účet může trvat několik pracovních dní — převod do 5 minut se neslibuje. Ve zkušebním provozu jde jen o záznam v aplikaci — skutečné peníze se neposílají. Stav sleduj v seznamu „Moje výplaty“.",
   smsNoteLabel: "SMS upozornění ({fee}):",
   errHolder: "Zadej jméno držitele účtu.",
   errIban: "Zadej celý IBAN.",
@@ -3397,7 +3424,7 @@ const CS_D: Record<keyof typeof SK_D, string> = {
     "Rezervovaný pokoj se uvolní po 48 hodinách od pronájmu, nebo když ho nájemce ukončí dřív.",
   hTermsTitle: "Podmínky pronájmu a pravidla hotelu",
   hTerm1:
-    "Pronájem pokoje stojí 30 € (3 000 mincí) a trvá 48 hodin od zaplacení. Platí se mincemi z bankomatu: až když se mince skutečně odečtou, pokoj nájemci předá nový tajný kód, kterým si pokoj sám otevře. Platba je ve zkušebním provozu jen simulovaná v aplikaci — skutečné peníze se neposílají (podmínky používání, bod 5).",
+    "Pronájem pokoje stojí 30 € (3 000 mincí) a trvá 48 hodin od zaplacení. Platí se mincemi z bankomatu: až když se mince skutečně odečtou, pokoj nájemci předá nový tajný kód, kterým si pokoj sám otevře. Kód se nájemci ukazuje jen 10 minut po zaplacení — za tu dobu si ho musí zapamatovat nebo bezpečně zapsat. Pokud kód zapomene, nový kód už neobdrží a pokoj si musí zaplatit znovu. Platba je ve zkušebním provozu jen simulovaná v aplikaci — skutečné peníze se neposílají (podmínky používání, bod 5).",
   hTerm2Bold: "Za každý pronajatý pokoj odpovídá nájemce",
   hTerm2:
     " — za všechno, co se v pokoji odehraje, i za lidi, kterým dá kód nebo které do pokoje pozve.",
@@ -3430,6 +3457,14 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   hPayingVerb: "Pokoj ověřuje platbu…",
   hPayBtn: "Zaplatit z bankomatu a pronajmout pokoj",
   hAgreeFirst: "Nejprve prosím potvrď souhlas s podmínkami pronájmu výše.",
+  hCodeWarnTitle: "Upozornění — kód pokoje",
+  hCodeWarnText:
+    "Kód pokoje se ti po zaplacení ukáže jen na 10 minut. Za tu dobu si ho musíš zapamatovat nebo bezpečně zapsat. Pokud kód zapomeneš, nový kód už neobdržíš a pokoj si budeš muset zaplatit znovu.",
+  hCodeAgree:
+    "Přečetl jsem si toto upozornění, rozumím mu a souhlasím s ním.",
+  hCodeAgreeAria: "Souhlasím s upozorněním o kódu pokoje",
+  hCodeAgreeFirst:
+    "Nejprve si prosím přečti upozornění o kódu pokoje a potvrď, že s ním souhlasíš.",
   hGiftWalletText:
     "V bankomatu máš {balance} mincí. Z každého dárku jdou zakladateli pevné 3,50 € — žádná procenta. V galerii jsou jen bankovky Ediechatt: stojí podle částky na bankovce (10 € až 500 €) a příjemce z ní dostane její hodnotu v mincích minus 3,50 € pro zakladatele do svého bankomatu.",
   hGiftSentRoom: "Dárek {name} byl odeslán do pokoje.",
@@ -3459,9 +3494,9 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   hCodeCorrectClosed:
     "Kód je správný, ale nájemce má pokoj právě zavřený. Až ho znovu otevře, tento kód tě pustí dovnitř.",
   hCodeRememberNote:
-    "Kód si zapamatuj — kvůli bezpečnosti z obrazovky zmizí za 10 minut. Kód platí 24 hodin od zaplacení a můžeš ho používat opakovaně.",
+    "Kód si zapamatuj nebo si ho bezpečně zapiš — máš na to 10 minut, potom kvůli bezpečnosti z obrazovky zmizí. Pokud kód zapomeneš, nový kód už neobdržíš a pokoj si budeš muset zaplatit znovu. Kód platí po celý pronájem — 48 hodin od zaplacení — a můžeš ho používat opakovaně.",
   hCodeHiddenNote:
-    "Kód se kvůli bezpečnosti ukazoval jen 10 minut po zaplacení a už se nezobrazuje. Zapamatovaný kód platí 24 hodin od pronájmu.",
+    "Kód se kvůli bezpečnosti ukazoval jen 10 minut po zaplacení a už se nezobrazuje. Pokud jsi kód zapomněl, nový kód už neobdržíš a pokoj si musíš zaplatit znovu. Zapamatovaný kód platí po celý pronájem — 48 hodin od zaplacení.",
   hEntryRequestSent:
     "Žádost o vstup byla odeslána nájemci. Když ji přijme, pokoj se ti sám otevře — tato obrazovka se obnovuje sama, stačí počkat.",
   hEntryRequestDeclined:
@@ -3482,7 +3517,7 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   hTenantPanelAria: "Ovládání pokoje pro nájemce",
   hSecretCodeLabel: "Tajný kód tohoto pokoje",
   hCodeShareNote:
-    "Kód řekni jen lidem, které chceš pozvat dovnitř. Kdo ho zadá, zaklepe na dveře — dovnitř se dostane, až když jeho žádost přijmeš tlačítkem Přijmout. Kód platí 24 hodin od pronájmu a kvůli bezpečnosti se na obrazovce ukazuje jen prvních 10 minut po zaplacení.",
+    "Kód řekni jen lidem, které chceš pozvat dovnitř. Kdo ho zadá, zaklepe na dveře — dovnitř se dostane, až když jeho žádost přijmeš tlačítkem Přijmout. Kód platí po celý pronájem — 48 hodin od zaplacení — a kvůli bezpečnosti se na obrazovce ukazuje jen prvních 10 minut po zaplacení.",
   hGuestsInRoom: "Hosté v pokoji ({count})",
   hNoGuests: "Zatím tu není žádný host.",
   hRemoveGuestAria: "Odebrat hosta {name} z pokoje",
@@ -3756,11 +3791,11 @@ const CS_D: Record<keyof typeof SK_D, string> = {
   atmWithdrawTitle: "Výběr",
   atmConvertTitle: "Převést mince na peníze",
   atmConvertText:
-    "Zadej částku v eurech. Mince se přemění na peníze a pošlou na tvůj uložený účet. Poplatky výběru: převod {transfer} + SMS {sms} = {total} — odečtou se z částky. Minimum je {min} €.",
+    "Zadej částku v eurech. Mince se přemění na peníze a pošlou na tvůj uložený účet. Připsání na účet může trvat několik pracovních dní — převod do 5 minut ani tentýž den se neslibuje. Ve zkušebním provozu je výplata jen záznam v aplikaci (podmínky, bod 5 a 8). Poplatky výběru: převod {transfer} + SMS {sms} = {total} — odečtou se z částky. Minimum je {min} €.",
   atmAmountEurLabel: "Částka v eurech",
   atmWithdrawBtn: "Vybrat peníze na účet",
   atmWithdrawDone:
-    "Hotovo! {amount} půjde na tvůj účet {iban}. SMS upozornění „{sms}“ ti ve zkušebním provozu přijde do minuty sem do aplikace — skutečná SMS se zatím neposílá (podmínky, bod 5). Výplatu najdeš v Historii bankomatu v záložce Dárky.",
+    "Hotovo! Výplata {amount} na tvůj účet {iban} se zpracovává. Připsání na účet může trvat několik pracovních dní — převod do 5 minut se neslibuje. SMS upozornění „{sms}“ přijde až po dokončení převodu; ve zkušebním provozu se zobrazí jen tady v aplikaci — skutečná SMS ani skutečné peníze se zatím neposílají (podmínky, bod 5 a 8). Výplatu najdeš v Historii bankomatu v záložce Dárky.",
   atmGiftCoinsTitle: "Mince na dárky",
   atmGiftCoinsText:
     "Mince z bankomatu používáš na dárky rovnou v galerii dárků — nemusíš je nikam přesouvat. Právě máš {coins} mincí.",
@@ -4032,10 +4067,14 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   sendMediaBtn: "Foto oder Video aus der Galerie senden",
   downloadToGallery: "In Galerie herunterladen",
   mediaExpiresNote: "Lade es innerhalb von 24 Stunden herunter — danach löscht das System es selbst aus dem Chat. Weg: {when}",
+  chatAutoDeleteNote:
+    "Hinweis: Nachrichten, Fotos und Videos löscht das System in Ediechatt automatisch nach 24 Stunden. Lade ein Foto oder Video, das du behalten möchtest, deshalb innerhalb von 24 Stunden in deine Galerie herunter.",
   mediaSending: "Foto/Video wird gesendet…",
   mediaTooBigPhoto: "Das Foto ist zu groß. Wähle ein Foto bis 4 MB.",
   mediaTooBigVideo: "Das Video ist zu groß. Wähle ein Video bis 15 MB.",
   mediaBadType: "Wähle ein Foto (JPG, PNG, WebP) oder ein Video (MP4, WebM, MOV).",
+  mediaReadError:
+    "Das Foto/Video konnte nicht aus der Galerie gelesen werden. Bitte wähle es erneut. Wenn es nur in der Cloud ist (zum Beispiel Google Fotos), lade es zuerst auf das Handy herunter.",
   playVideoAria: "Video abspielen",
   videoPlayFailed: "Das Video konnte nicht abgespielt werden. Lade es in deine Galerie herunter.",
   closeAdding: "Hinzufügen schließen",
@@ -4351,7 +4390,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   walletAria: "Geldautomat",
   yourWallet: "Dein virtueller Geldautomat",
   walletText:
-    "Mit Münzen bezahlst du Geschenke. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. Banknoten in der Galerie kosten den aufgedruckten Betrag; jedes andere Geschenk kostet einheitlich 25 € (2 500 Münzen). Bei der Auszahlung eigener Münzen auf ein Konto werden 1,58 € Überweisungsgebühr und 0,49 € für die SMS-Benachrichtigung abgezogen. Edie chatt ist im Probebetrieb — Zahlungen und Auszahlungen sind nur in der App simuliert, es wird kein echtes Geld gesendet (Bedingungen, Punkt 5).",
+    "Mit Münzen bezahlst du Geschenke. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten; sie kosten den aufgedruckten Betrag (10 € bis 500 €). Andere Geschenke werden nicht angeboten. Bei der Auszahlung eigener Münzen auf ein Konto werden 1,58 € Überweisungsgebühr und 0,49 € für die SMS-Benachrichtigung abgezogen. Edie chatt ist im Probebetrieb — Zahlungen und Auszahlungen sind nur in der App simuliert, es wird kein echtes Geld gesendet (Bedingungen, Punkt 5).",
   wallet18Note:
     "Münzenkauf, Geschenke und Auszahlungen sind nur für Erwachsene (18+) mit bestätigtem Alter gemäß den Nutzungsbedingungen.",
   buyCoinsTitle: "Münzen kaufen",
@@ -4376,7 +4415,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   selectGiftBtn: "Auswählen",
   luxTitle: "Luxusgeschenke",
   luxSub:
-    "Die Luxusserie von Edie chatt: Jedes Geschenk kostet 25 € (2 500 Münzen) — wie jedes Geschenk in der Galerie. Nach Kauf und Versand erhält der Empfänger 2 150 Münzen in seinen Geldautomaten (Preis abzüglich der 3,50 € für den Gründer).",
+    "In der Galerie gibt es nur Ediechatt-Spielbanknoten im Wert von 10 € bis 500 €. Nach Kauf und Versand erhält der Empfänger den Wert der Banknote in Münzen abzüglich der 3,50 € für den Gründer in seinen Geldautomaten.",
   luxWindow1: "Schmuck & Gold",
   luxWindow2: "Luxus-Erlebnisse",
   luxWindow3: "Prestige",
@@ -4428,7 +4467,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   noTransactions: "Noch keine Käufe oder gesendeten Geschenke.",
   ownerRevenue: "Einnahmen des Inhabers",
   ownerRevenueText:
-    "Einkommen des Gründers: pauschal 3,50 € von jedem gekauften Geschenk — Banknoten, klassische und luxuriöse Geschenke, das Videogeschenk und eigene Foto- und Videogeschenke, keine Prozente — und ein Anteil an jedem Verkauf einer Partnerfirma im Bereich Shop — Prozente gemäß der Vereinbarung mit der jeweiligen Firma. Der Empfänger erhält den Geschenkpreis abzüglich 3,50 € in Münzen in seinen Geldautomaten (bei einem Geschenk für 25 € sind das 2 150 Münzen). Die Gebühren für die Auszahlung auf ein Konto (Überweisung 1,58 € + SMS 0,49 €) zieht der Geldautomat bei jeder Auszahlung automatisch ab und schreibt sie sofort hier, auf dem Firmenkonto des Gründers, gut. Die pauschale Gebühr von 0,10 € für jeden Papierauszug nach einer Transaktion am Geldautomaten wird hier ebenso gutgeschrieben.",
+    "Einkommen des Gründers: pauschal 3,50 € von jedem gekauften Geschenk — in der Galerie gibt es nur Ediechatt-Banknoten, keine Prozente — und ein Anteil an jedem Verkauf einer Partnerfirma im Bereich Shop — Prozente gemäß der Vereinbarung mit der jeweiligen Firma. Der Empfänger erhält den Geschenkpreis abzüglich 3,50 € in Münzen in seinen Geldautomaten (bei einer 10-€-Banknote sind das 650 Münzen). Die Gebühren für die Auszahlung auf ein Konto (Überweisung 1,58 € + SMS 0,49 €) zieht der Geldautomat bei jeder Auszahlung automatisch ab und schreibt sie sofort hier, auf dem Firmenkonto des Gründers, gut. Die pauschale Gebühr von 0,10 € für jeden Papierauszug nach einer Transaktion am Geldautomaten wird hier ebenso gutgeschrieben.",
   totalRevenue: "Gesamteinnahmen",
   fromBuyers: "Von Käufern",
   fromRecipients: "Von Empfängern",
@@ -4550,7 +4589,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   convertTitle: "In Geld umwandeln",
   convertAria: "Geschenke in Geld umwandeln",
   convertText:
-    "Hier wandelst du Münzen aus deinem Geldautomaten um. Edie chatt ist im Probebetrieb, deshalb ist die Auszahlung vorerst nur ein simulierter Eintrag in der App — es wird kein echtes Geld auf das Konto gesendet, und der Eintrag wird nach 5 Minuten als ausgezahlt markiert (Bedingungen, Punkt 5). Der Kurs ist 100 Münzen = 1 €, die Mindestauszahlung ist {min} €. Vom Betrag werden die Überweisungsgebühr {transfer} und die SMS-Benachrichtigung {sms} (insgesamt {total}) berechnet, die auch im echten Betrieb gleich abgezogen werden.",
+    "Hier wandelst du Münzen aus deinem Geldautomaten um. Edie chatt ist im Probebetrieb, deshalb ist die Auszahlung vorerst nur ein simulierter Eintrag in der App — es wird kein echtes Geld auf das Konto gesendet, und der Eintrag bleibt mehrere Werktage im Status „wird verarbeitet“ (Bedingungen, Punkte 5 und 8). Eine Überweisung innerhalb von 5 Minuten wird auch im echten Betrieb nicht versprochen: Die Gutschrift auf dem Konto kann je nach Zahlungsdienstleister und Bank mehrere Werktage dauern. Der Kurs ist 100 Münzen = 1 €, die Mindestauszahlung ist {min} €. Vom Betrag werden die Überweisungsgebühr {transfer} und die SMS-Benachrichtigung {sms} (insgesamt {total}) berechnet, die auch im echten Betrieb gleich abgezogen werden.",
   convertSimBold: "nur ein simulierter Eintrag in der App",
   payout18Note:
     "Die Auszahlung ist nur für Erwachsene (18+) und nur auf ein Konto, das auf deinen Namen läuft.",
@@ -4592,14 +4631,14 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   rowMethod: "Art",
   methodValue: "Banküberweisung — im Probebetrieb nur ein simulierter Eintrag",
   confirmNote:
-    "Nach der Bestätigung werden die Münzen sofort abgezogen und der Auszahlungseintrag beginnt sich zu verarbeiten; nach 5 Minuten wird er als ausgezahlt markiert. Die SMS-Benachrichtigung „{smsText}“ ({smsFee}) wird im Probebetrieb nur in der App angezeigt — es werden keine echte SMS und keine Banküberweisung gesendet. Den Status der Auszahlung siehst du in der Liste „Meine Auszahlungen“.",
+    "Nach der Bestätigung werden die Münzen sofort abgezogen und die Auszahlung beginnt sich zu verarbeiten. Die Gutschrift auf dem Konto kann mehrere Werktage dauern — eine Überweisung innerhalb von 5 Minuten oder am selben Tag wird nicht versprochen. Die SMS-Benachrichtigung „{smsText}“ ({smsFee}) kommt erst nach Abschluss der Überweisung; im Probebetrieb wird sie nur in der App angezeigt — es werden keine echte SMS und keine Banküberweisung gesendet. Den Status der Auszahlung siehst du in der Liste „Meine Auszahlungen“.",
   adultConfirmPayout:
     "Ich bestätige, dass ich 18 Jahre oder älter bin und das Bankkonto auf meinen Namen läuft (Auszahlungsbedingung gemäß den Nutzungsbedingungen 18+).",
   sendingVerb: "Senden…",
   confirmWithdraw: "Auszahlung bestätigen",
   doneTitle: "Fertig! Die Auszahlung ist vermerkt.",
   doneText:
-    "Der Auszahlungseintrag von {net} auf das Konto {iban} (schon nach Abzug der Gebühren {fees}) wird nach 5 Minuten als ausgezahlt markiert. Im Probebetrieb ist es nur ein Eintrag in der App — es wird kein echtes Geld gesendet. Verfolge den Status in der Liste „Meine Auszahlungen“.",
+    "Der Auszahlungseintrag von {net} auf das Konto {iban} (schon nach Abzug der Gebühren {fees}) wird verarbeitet. Die Gutschrift auf dem Konto kann mehrere Werktage dauern — eine Überweisung innerhalb von 5 Minuten wird nicht versprochen. Im Probebetrieb ist es nur ein Eintrag in der App — es wird kein echtes Geld gesendet. Verfolge den Status in der Liste „Meine Auszahlungen“.",
   smsNoteLabel: "SMS-Benachrichtigung ({fee}):",
   errHolder: "Gib den Namen des Kontoinhabers ein.",
   errIban: "Gib die vollständige IBAN ein.",
@@ -4678,7 +4717,7 @@ const DE_D: Record<keyof typeof SK_D, string> = {
     "Ein reserviertes Zimmer wird 48 Stunden nach der Buchung frei, oder wenn der Mieter sie früher beendet.",
   hTermsTitle: "Mietbedingungen und Hotelregeln",
   hTerm1:
-    "Die Miete eines Zimmers kostet 30 € (3 000 Münzen) und dauert 48 Stunden ab Zahlung. Bezahlt wird mit Münzen aus dem Geldautomaten: Erst wenn die Münzen tatsächlich abgebucht sind, übergibt das Zimmer dem Mieter einen neuen geheimen Code, mit dem er das Zimmer selbst öffnet. Die Zahlung ist im Probebetrieb nur in der App simuliert — es wird kein echtes Geld gesendet (Nutzungsbedingungen, Punkt 5).",
+    "Die Miete eines Zimmers kostet 30 € (3 000 Münzen) und dauert 48 Stunden ab Zahlung. Bezahlt wird mit Münzen aus dem Geldautomaten: Erst wenn die Münzen tatsächlich abgebucht sind, übergibt das Zimmer dem Mieter einen neuen geheimen Code, mit dem er das Zimmer selbst öffnet. Der Code wird dem Mieter nur 10 Minuten nach der Zahlung gezeigt — in dieser Zeit muss er ihn sich merken oder sicher aufschreiben. Wenn er den Code vergisst, bekommt er keinen neuen und muss das Zimmer erneut bezahlen. Die Zahlung ist im Probebetrieb nur in der App simuliert — es wird kein echtes Geld gesendet (Nutzungsbedingungen, Punkt 5).",
   hTerm2Bold: "Für jedes gemietete Zimmer ist der Mieter verantwortlich",
   hTerm2:
     " — für alles, was im Zimmer geschieht, und für die Personen, denen er den Code gibt oder die er ins Zimmer einlädt.",
@@ -4711,6 +4750,14 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   hPayingVerb: "Das Zimmer prüft die Zahlung…",
   hPayBtn: "Vom Geldautomaten zahlen und Zimmer mieten",
   hAgreeFirst: "Bitte bestätige zuerst oben deine Zustimmung zu den Mietbedingungen.",
+  hCodeWarnTitle: "Warnung — Zimmercode",
+  hCodeWarnText:
+    "Der Zimmercode wird dir nach der Zahlung nur 10 Minuten gezeigt. In dieser Zeit musst du ihn dir merken oder sicher aufschreiben. Wenn du den Code vergisst, bekommst du keinen neuen und musst das Zimmer erneut bezahlen.",
+  hCodeAgree:
+    "Ich habe diese Warnung gelesen, ich verstehe sie und ich stimme ihr zu.",
+  hCodeAgreeAria: "Ich stimme der Warnung zum Zimmercode zu",
+  hCodeAgreeFirst:
+    "Bitte lies zuerst die Warnung zum Zimmercode und bestätige, dass du ihr zustimmst.",
   hGiftWalletText:
     "Du hast {balance} Münzen in deinem Geldautomaten. Der Gründer bekommt von jedem Geschenk pauschal 3,50 € — keine Prozente. In der Galerie gibt es nur Ediechatt-Banknoten: Sie kosten den aufgedruckten Betrag (10 € bis 500 €) und der Empfänger erhält diesen Wert in Münzen abzüglich der 3,50 € für den Gründer in seinen Geldautomaten.",
   hGiftSentRoom: "Das Geschenk {name} wurde ins Zimmer gesendet.",
@@ -4740,9 +4787,9 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   hCodeCorrectClosed:
     "Der Code ist richtig, aber der Mieter hat das Zimmer gerade geschlossen. Sobald er es wieder öffnet, lässt dich dieser Code hinein.",
   hCodeRememberNote:
-    "Merke dir den Code — aus Sicherheitsgründen verschwindet er in 10 Minuten vom Bildschirm. Der Code gilt 24 Stunden ab Bezahlung und kann immer wieder verwendet werden.",
+    "Merke dir den Code oder schreibe ihn sicher auf — du hast 10 Minuten, dann verschwindet er aus Sicherheitsgründen vom Bildschirm. Wenn du den Code vergisst, bekommst du keinen neuen und musst das Zimmer erneut bezahlen. Der Code gilt für die ganze Buchung — 48 Stunden ab Bezahlung — und kann immer wieder verwendet werden.",
   hCodeHiddenNote:
-    "Aus Sicherheitsgründen wurde der Code nur in den ersten 10 Minuten nach dem Bezahlen gezeigt und wird nicht mehr angezeigt. Der gemerkte Code gilt 24 Stunden ab Buchung.",
+    "Aus Sicherheitsgründen wurde der Code nur in den ersten 10 Minuten nach dem Bezahlen gezeigt und wird nicht mehr angezeigt. Wenn du den Code vergessen hast, bekommst du keinen neuen und musst das Zimmer erneut bezahlen. Der gemerkte Code gilt für die ganze Buchung — 48 Stunden ab Bezahlung.",
   hEntryRequestSent:
     "Deine Eintrittsanfrage wurde an den Mieter gesendet. Sobald er sie annimmt, öffnet sich das Zimmer von selbst für dich — diese Anzeige aktualisiert sich von selbst, warte einfach.",
   hEntryRequestDeclined:
@@ -4763,7 +4810,7 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   hTenantPanelAria: "Zimmersteuerung für den Mieter",
   hSecretCodeLabel: "Geheimer Code dieses Zimmers",
   hCodeShareNote:
-    "Sage den Code nur Personen, die du einladen willst. Wer ihn eingibt, klopft an die Tür — hinein kommt die Person erst, wenn du ihre Anfrage mit der Schaltfläche Annehmen annimmst. Der Code gilt 24 Stunden ab Buchung und wird aus Sicherheitsgründen nur in den ersten 10 Minuten nach dem Bezahlen auf dem Bildschirm gezeigt.",
+    "Sage den Code nur Personen, die du einladen willst. Wer ihn eingibt, klopft an die Tür — hinein kommt die Person erst, wenn du ihre Anfrage mit der Schaltfläche Annehmen annimmst. Der Code gilt für die ganze Buchung — 48 Stunden ab Bezahlung — und wird aus Sicherheitsgründen nur in den ersten 10 Minuten nach dem Bezahlen auf dem Bildschirm gezeigt.",
   hGuestsInRoom: "Gäste im Zimmer ({count})",
   hNoGuests: "Hier ist noch kein Gast.",
   hRemoveGuestAria: "Gast {name} aus dem Zimmer entfernen",
@@ -5037,11 +5084,11 @@ const DE_D: Record<keyof typeof SK_D, string> = {
   atmWithdrawTitle: "Auszahlung",
   atmConvertTitle: "Münzen in Geld umwandeln",
   atmConvertText:
-    "Gib einen Betrag in Euro ein. Die Münzen werden in Geld umgewandelt und auf dein gespeichertes Konto gesendet. Auszahlungsgebühren: Überweisung {transfer} + SMS {sms} = {total} — sie werden vom Betrag abgezogen. Das Minimum ist {min} €.",
+    "Gib einen Betrag in Euro ein. Die Münzen werden in Geld umgewandelt und auf dein gespeichertes Konto gesendet. Die Gutschrift auf dem Konto kann mehrere Werktage dauern — eine Überweisung innerhalb von 5 Minuten oder am selben Tag wird nicht versprochen. Im Probebetrieb ist eine Auszahlung nur ein Eintrag in der App (Bedingungen, Punkte 5 und 8). Auszahlungsgebühren: Überweisung {transfer} + SMS {sms} = {total} — sie werden vom Betrag abgezogen. Das Minimum ist {min} €.",
   atmAmountEurLabel: "Betrag in Euro",
   atmWithdrawBtn: "Geld auf mein Konto auszahlen",
   atmWithdrawDone:
-    "Fertig! {amount} geht auf dein Konto {iban}. Die SMS-Benachrichtigung „{sms}“ kommt im Probebetrieb innerhalb einer Minute hier in der App an — eine echte SMS wird noch nicht gesendet (Bedingungen, Punkt 5). Die Auszahlung findest du im Verlauf des Geldautomaten in der Registerkarte Geschenke.",
+    "Fertig! Die Auszahlung von {amount} auf dein Konto {iban} wird verarbeitet. Die Gutschrift auf dem Konto kann mehrere Werktage dauern — eine Überweisung innerhalb von 5 Minuten wird nicht versprochen. Die SMS-Benachrichtigung „{sms}“ kommt erst nach Abschluss der Überweisung; im Probebetrieb wird sie nur hier in der App angezeigt — eine echte SMS und echtes Geld werden noch nicht gesendet (Bedingungen, Punkte 5 und 8). Die Auszahlung findest du im Verlauf des Geldautomaten in der Registerkarte Geschenke.",
   atmGiftCoinsTitle: "Münzen für Geschenke",
   atmGiftCoinsText:
     "Die Münzen aus dem Geldautomaten verwendest du für Geschenke direkt in der Geschenkgalerie — du musst nichts verschieben. Du hast gerade {coins} Münzen.",

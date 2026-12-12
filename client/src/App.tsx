@@ -17,6 +17,7 @@ X,
 import { SafeAreaTopScrim } from "./sdk-client";
 import { api } from "./api";
 import { armCallNotificationPermission } from "./callAlert";
+import { ensurePushSubscription, removePushFromServer } from "./push";
 import type { Contact, CurrentUser, Room } from "./lib";
 import { Avatar, ChatList, PresenceBadge } from "./views/ChatList";
 import { HomeView } from "./views/Home";
@@ -153,10 +154,37 @@ function AppInner() {
   // browser only accepts from a real tap: arm a one-time ask on the
   // first tap after signing in (see callAlert.ts). Without it, a call
   // still rings in-app; with it, the phone also shows the call while
-  // Ediechatt is in the background.
+  // Ediechatt is in the background — and the phone is subscribed for
+  // Web Push (push.ts), so a call rings as a system notification
+  // even when Ediechatt is fully closed or the phone is locked.
+  // Re-ensured on every sign-in, so the subscription always belongs
+  // to whoever is signed in on this phone.
   useEffect(() => {
-    if (user) armCallNotificationPermission();
-  }, [user]);
+    if (user && token) {
+      armCallNotificationPermission(() => {
+        void ensurePushSubscription(token, { requestPermission: false });
+      });
+    }
+  }, [user, token]);
+
+  // Tapping the push notification focuses Ediechatt and the service
+  // worker tells us: check for the ringing call at once instead of
+  // waiting for the next poll, so Prijať is on screen immediately.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (
+        (event.data as { type?: string } | null)?.type ===
+        "ediechatt-push-click"
+      ) {
+        void queryClient.invalidateQueries({ queryKey: ["incomingCall"] });
+        void queryClient.invalidateQueries({ queryKey: ["callInvite"] });
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () =>
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [queryClient]);
 
   // Contacts for the top video-call button's picker. Shares the
   // ["contacts", token] cache with the chat list and calls tab; only
@@ -212,7 +240,11 @@ function AppInner() {
     friendRequestsQuery.data?.requests.length ?? 0;
 
   const logout = useMutation({
-    mutationFn: async () => await api.logout({ token }),
+    mutationFn: async () => {
+      // This phone stops ringing for the account being signed out.
+      await removePushFromServer(token);
+      return await api.logout({ token });
+    },
     onSettled: () => {
       try {
         localStorage.removeItem(TOKEN_KEY);

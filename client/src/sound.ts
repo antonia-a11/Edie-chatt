@@ -6,6 +6,8 @@
 // best-effort: browsers may block audio before the first user gesture,
 // and that is fine.
 
+import { materializePickedFile } from "./pickedFile";
+
 let ctx: AudioContext | null = null;
 
 function audioContext(): AudioContext | null {
@@ -323,12 +325,21 @@ function dropCustomUrlCache() {
  * Returns false when the device cannot store it (no IndexedDB).
  */
 export async function saveCustomRingtone(file: File): Promise<boolean> {
+  // Copy the gallery pick into memory first (see pickedFile.ts):
+  // storing the raw pick would read it later, after its Android
+  // permission grant may already be gone.
+  let safeFile: File;
+  try {
+    safeFile = await materializePickedFile(file);
+  } catch {
+    return false;
+  }
   const db = await openCustomDb();
   if (!db) return false;
   const ok = await new Promise<boolean>((resolve) => {
     try {
       const tx = db.transaction(CUSTOM_STORE, "readwrite");
-      tx.objectStore(CUSTOM_STORE).put(file, CUSTOM_BLOB_KEY);
+      tx.objectStore(CUSTOM_STORE).put(safeFile, CUSTOM_BLOB_KEY);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);

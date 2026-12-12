@@ -7,11 +7,12 @@ import { useSettings } from "../settings";
 
 // The global 18+ terms of Edie chatt: the adults-only rule applies to
 // the WHOLE app (chats, video calls, the room, the paid gift gallery,
-// coin purchases and cash-out payouts), in line with Slovak and EU
-// law. The legally binding text is Slovak; the version string and the
-// effective date below must match TERMS_VERSION in server actions.
-export const TERMS_VERSION_LABEL = "18plus-v16-2026-12-11";
-export const TERMS_EFFECTIVE_LABEL = "11. decembra 2026";
+// coin purchases and cash-out payouts), under German and EU law — the
+// operator is established in Germany. The legally binding text is
+// Slovak; the version string and the effective date below must match
+// TERMS_VERSION in server actions.
+export const TERMS_VERSION_LABEL = "18plus-v20-2026-12-12";
+export const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 
 /** The red 18+ pill shown in the header, on the auth screen and in the
  *  paid sections, so the adults-only rule is visible everywhere. */
@@ -285,14 +286,20 @@ export function TermsContent() {
         je slovenské znenie.
       </p>
       <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
-        Prevádzkovateľ zatiaľ nemá pridelené IČO ani IČ DPH, pretože
-        živnosť (Gewerbe) ešte nie je zaregistrovaná. Hneď po registrácii
-        živnosti sa IČO a prípadné IČ DPH do týchto podmienok doplnia
-        novou verziou podmienok. Toto znenie podmienok je úplné podľa
-        najlepšieho vedomia prevádzkovateľa, ale konečná právnická
-        kontrola podmienok právnikom ešte prebehne; dovtedy zostáva
-        Edie chatt v skúšobnej prevádzke so simulovanými platbami podľa
-        bodu 5.
+        Údaje prevádzkovateľa podľa § 5 nemeckého zákona o digitálnych
+        službách (Digitale-Dienste-Gesetz, DDG): Anton Schmid, Zur
+        alten Höhle 1, 35325 Mücke, Nemecko; e-mail
+        ediechatt@gmail.com; telefón +49 163 1879282. Zodpovednou
+        osobou za obsah aplikácie je Anton Schmid. Prevádzkovateľ
+        zatiaľ nemá zaregistrovanú živnosť (Gewerbe), a preto ani
+        daňové číslo (Steuernummer) ani identifikačné číslo pre DPH
+        (USt-IdNr.); tieto údaje sa do podmienok doplnia novou verziou
+        hneď po ich pridelení. Kým prevádzkovateľ nezaregistruje
+        živnosť, nezíska daňové číslo a neuzavrie zmluvu so
+        skutočným poskytovateľom platieb, zostáva Edie chatt
+        v skúšobnej prevádzke so simulovanými platbami podľa bodu 5
+        a žiadne skutočné peniaze sa od používateľov neprijímajú ani
+        používateľom nevyplácajú.
       </p>
 
       <TermsSection title="1. Edie chatt je len pre dospelých (18+)">
@@ -305,13 +312,15 @@ export function TermsContent() {
           používať nesmie.
         </p>
         <p>
-          Dôvod je zákonný: plná spôsobilosť na právne úkony vzniká
-          dovŕšením 18. roku veku (Občiansky zákonník). Nákup mincí,
-          posielanie platených darčekov a výplata peňazí sú právne úkony
-          a platobné operácie, ktoré môže samostatne vykonávať len
-          dospelá osoba; vzťahujú sa na ne aj pravidlá ochrany
-          spotrebiteľa a platobných služieb platné v Slovenskej republike
-          a v Európskej únii.
+          Dôvod je zákonný: prevádzkovateľ má sídlo v Nemecku a plná
+          spôsobilosť na právne úkony tam vzniká dovŕšením 18. roku
+          veku (§ 2 nemeckého Občianskeho zákonníka, BGB). Nákup
+          mincí, posielanie platených darčekov a výplata peňazí sú
+          právne úkony, ktoré môže samostatne vykonávať len dospelá
+          osoba; vzťahujú sa na ne nemecké pravidlá ochrany
+          spotrebiteľa (§§ 312 a nasl. BGB) a právo Európskej únie.
+          Edie chatt je zároveň určený výlučne dospelým a prevádzkovateľ
+          ho maloletým nesprístupňuje.
         </p>
       </TermsSection>
 
@@ -377,8 +386,10 @@ export function TermsContent() {
         <p>
           Mince sú preto len herná mena vnútri aplikácie bez skutočnej
           peňažnej hodnoty. Výplata je len záznam v aplikácii: po
-          požiadaní má 5 minút stav „spracováva sa“ a potom sa označí ako
-          „vyplatená“ — nejde o skutočný bankový prevod. Aj SMS
+          požiadaní má niekoľko pracovných dní stav „spracováva sa“
+          a až potom sa označí ako „vyplatená“ — nejde o skutočný
+          bankový prevod a prevod do 5 minút sa nesľubuje ani
+          v skúšobnej, ani v skutočnej prevádzke (bod 8). Aj SMS
           upozornenie „Ediechatt: váš prevod prebehol úspešne na váš
           účet.“ sa zobrazuje len v aplikácii; skutočná SMS sa
           neposiela.
@@ -390,6 +401,19 @@ export function TermsContent() {
           alebo skutočnej výplaty. Ceny a poplatky v bode 6 popisujú, ako
           bude platená prevádzka fungovať a ako sa sumy počítajú
           v minciach už teraz.
+        </p>
+        <p>
+          Virtuálny bankomat je len vizuálna podoba peňaženky vnútri
+          aplikácie. Nie je to banka, bankový účet, platobný účet ani
+          elektronické peniaze v zmysle nemeckého zákona o dohľade nad
+          platobnými službami (ZAG) a mince nie sú kryptomena ani
+          cenný papier. Prevádzkovateľ sám nedrží peniaze používateľov
+          a nevykonáva platobné služby: skutočné platby a výplaty bude
+          po spustení platenej prevádzky vykonávať výlučne licencovaný
+          poskytovateľ platieb (napríklad Stripe pri platbe na webe
+          alebo Google Play pri nákupe v aplikácii), ktorý bude
+          spracúvať aj údaje platobnej karty — prevádzkovateľ údaje
+          karty nikdy neuvidí ani neuloží.
         </p>
       </TermsSection>
 
@@ -540,15 +564,30 @@ export function TermsContent() {
           vlastné meno. Kurz je 100 mincí = 1 €, minimálna výplata je
           5 €. Bankomat z výplaty automaticky strhne poplatok za prevod
           1,58 € a poplatok za SMS upozornenie „Ediechatt: váš prevod
-          prebehol úspešne na váš účet.“, ktoré ti príde do minúty po
-          prevode, 0,49 €, spolu 2,07 €. Oba poplatky sa hneď pripíšu
+          prebehol úspešne na váš účet.“, ktoré ti príde až po
+          dokončení prevodu, 0,49 €, spolu 2,07 €. Oba poplatky sa hneď pripíšu
           na firemný účet prevádzkovateľa (zakladateľa) — čistá suma po
           odpočítaní poplatkov je vždy zobrazená pred potvrdením.
         </p>
         <p>
+          O výplatu môžeš požiadať každý deň v rámci bezpečnostných
+          limitov podľa bodu 15, ale pripísanie peňazí na tvoj bankový
+          účet môže trvať niekoľko pracovných dní. Prevod do 5 minút
+          ani pripísanie v ten istý deň sa nesľubuje a nezaručuje:
+          presný čas závisí od licencovaného poskytovateľa platieb
+          (napríklad Stripe), od tvojej banky a od overenia totožnosti;
+          víkendy, sviatky a dodatočné kontroly ho môžu predĺžiť. To,
+          že mince kúpiš cez Google Play alebo cez Stripe, lehotu
+          výplaty neskracuje — Google Play výplaty používateľom na
+          bankový účet neposiela, výplatu vykonáva licencovaný
+          poskytovateľ platieb. SMS upozornenie príde až po dokončení
+          prevodu, nie do minúty od požiadania.
+        </p>
+        <p>
           V skúšobnej prevádzke je výplata len záznam v aplikácii podľa
-          bodu 5: stav „vyplatená“ po 5 minútach neznamená, že peniaze
-          odišli z banky, a SMS upozornenie sa zobrazí len v aplikácii.
+          bodu 5: záznam má niekoľko pracovných dní stav „spracováva
+          sa“ a stav „vyplatená“ neznamená, že peniaze odišli z banky;
+          SMS upozornenie sa zobrazí len v aplikácii.
           Prevádzkovateľ môže pred výplatou požiadať o overenie
           totožnosti a veku dokladom (bod 2).
         </p>
@@ -562,7 +601,23 @@ export function TermsContent() {
           na 48 hodín, tajný kód izby sa vygeneruje nový pre každý
           prenájom až po odpočítaní mincí z virtuálneho bankomatu, za prenajatú izbu
           zodpovedá nájomca, správy a darčeky v izbe sa po 24 hodinách
-          automaticky mažú a videohovory sa nenahrávajú.
+          automaticky mažú a videohovory sa nenahrávajú. Kód izby sa
+          nájomcovi ukazuje len prvých 10 minút po zaplatení a potom
+          z obrazovky zmizne, ale platí počas celého prenájmu, teda
+          celých 48 hodín od zaplatenia, a dá sa použiť opakovane;
+          skončením prenájmu kód zaniká. Každý prenajímateľ je na to
+          pred zaplatením aj pri vydaní kódu výslovne upozornený
+          a pred zaplatením musí upozornenie prečítať a výslovne
+          vyjadriť súhlas, že s ním súhlasí — bez tohto súhlasu sa
+          prenájom nedá zaplatiť:
+          má 10 minút na to, aby si kód zapamätal alebo si ho bezpečne
+          zapísal. Ak kód zabudne, nový kód už neobdrží — kód sa
+          z bezpečnostných dôvodov znovu nezobrazuje ani nevydáva —
+          a ak chce izbu používať ďalej, musí si izbu zaplatiť znova.
+          Zaplatené mince za prenájom, ktorého kód prenajímateľ
+          zabudol, sa nevracajú. Hosť, ktorý kód zadá, sa do
+          izby dostane až po tom, čo jeho žiadosť o vstup nájomca
+          prijme.
         </p>
         <p>
           Pri predčasnom ukončení prenájmu nájomcom sa zaplatené mince
@@ -574,16 +629,21 @@ export function TermsContent() {
       <TermsSection title="10. Odstúpenie od zmluvy, reklamácie a riešenie sporov">
         <p>
           Spotrebiteľ má pri zmluve uzavretej na diaľku právo odstúpiť
-          bez udania dôvodu do 14 dní podľa zákona č. 108/2024 Z. z.
-          o ochrane spotrebiteľa a smernice 2011/83/EÚ. Pri digitálnom
-          obsahu a službách, ktoré sa začnú plniť hneď po zaplatení
-          (pripísanie mincí, odoslanie darčeka, sprístupnenie hotelovej
-          izby), používateľ výslovne súhlasí so začatím plnenia pred
-          uplynutím lehoty a berie na vedomie, že úplným poskytnutím
-          plnenia právo na odstúpenie zaniká; pri čiastočnom plnení má
-          nárok na vrátenie pomernej časti. V skúšobnej prevádzke podľa
-          bodu 5 sa skutočné peniaze neplatia, takže nevzniká ani nárok
-          na ich vrátenie.
+          bez udania dôvodu do 14 dní podľa §§ 312g a 355 nemeckého
+          Občianskeho zákonníka (BGB) a smernice 2011/83/EÚ. Lehota
+          začína plynúť dňom uzavretia zmluvy. Odstúpenie stačí
+          oznámiť prevádzkovateľovi jednoznačným vyhlásením e-mailom
+          na ediechatt@gmail.com alebo priamo v aplikácii; na dodržanie
+          lehoty stačí odoslanie oznámenia pred jej uplynutím.
+          Pri digitálnom obsahu a službách, ktoré sa začnú plniť hneď
+          po zaplatení (pripísanie mincí, odoslanie darčeka,
+          sprístupnenie hotelovej izby), používateľ pred potvrdením
+          platby výslovne súhlasí so začatím plnenia pred uplynutím
+          lehoty a berie na vedomie, že úplným poskytnutím plnenia
+          právo na odstúpenie zaniká (§ 356 ods. 5 BGB); pri
+          čiastočnom plnení má nárok na vrátenie pomernej časti.
+          V skúšobnej prevádzke podľa bodu 5 sa skutočné peniaze
+          neplatia, takže nevzniká ani nárok na ich vrátenie.
         </p>
         <p>
           Reklamáciu alebo sťažnosť pošli prevádzkovateľovi e-mailom na{" "}
@@ -595,10 +655,12 @@ export function TermsContent() {
           </a>{" "}
           alebo priamo v aplikácii (nájdi Antona Schmida cez „Pridať
           človeka“); prevádzkovateľ ju vybaví bez zbytočného odkladu,
-          najneskôr do 30 dní. Spotrebiteľ sa môže obrátiť aj na Slovenskú obchodnú
-          inšpekciu ako orgán dozoru a využiť alternatívne riešenie
-          sporov pred subjektom alternatívneho riešenia spotrebiteľských
-          sporov. Platforma Európskej komisie na riešenie sporov online
+          najneskôr do 30 dní. Podľa § 36 nemeckého zákona
+          o riešení spotrebiteľských sporov (VSBG) prevádzkovateľ
+          oznamuje, že nie je povinný zúčastniť sa na riešení sporu
+          pred spotrebiteľskou zmierovacou komisiou a v skúšobnej
+          prevádzke sa na ňom nezúčastňuje; tým nie je dotknuté právo
+          spotrebiteľa obrátiť sa na súd. Platforma Európskej komisie na riešenie sporov online
           (ODR) bola 20. júla 2025 zrušená; aktuálny zoznam subjektov
           riešenia spotrebiteľských sporov v členských štátoch EÚ
           nájdeš na stránke Európskej komisie:{" "}
@@ -636,7 +698,23 @@ export function TermsContent() {
           odtlačok), dátum narodenia, profilovú fotku, ak si ju pridáš,
           správy a darčeky, ktoré odošleš, históriu mincí a transakcií,
           záznamy o pokusoch o prihlásenie a bezpečnostné udalosti účtu
-          (bod 15), a pri výplate meno držiteľa účtu a IBAN.
+          (bod 15), pri nastavení virtuálneho bankomatu a pri výplate
+          meno držiteľa účtu, IBAN a názov banky a pri odblokovaní
+          bankomatovej karty selfie so skutočnou bankovou kartou —
+          selfie sa použije len na toto jednorazové overenie a po ňom
+          sa neukladá (bod 18).
+        </p>
+        <p>
+          Upozornenia na hovory (push): len ak ich sám zapneš
+          a povolíš v telefóne, uložíme technický odber tvojho
+          telefónu na upozornenia (adresu push služby a šifrovacie
+          kľúče odberu), aby ti telefón zazvonil pri hovore aj vtedy,
+          keď je Ediechatt zatvorený. Upozornenie obsahuje meno
+          volajúceho a odosiela sa šifrovane cez push službu tvojho
+          telefónu (napríklad Google, Mozilla alebo Apple), ktorá ho
+          doručí na telefón. Odber sa vymaže, keď upozornenia
+          v nastaveniach vypneš, keď sa na telefóne odhlásiš, alebo
+          keď push služba odber zruší. Na nič iné sa nepoužíva.
         </p>
         <p>
           Právne základy: plnenie zmluvy (čl. 6 ods. 1 písm. b) GDPR) —
@@ -651,14 +729,19 @@ export function TermsContent() {
           Ako dlho údaje držíme (lehoty uchovania): údaje účtu (meno,
           e-mail, dátum narodenia, profilová fotka) po dobu existencie
           účtu; po zrušení účtu sa vymažú najneskôr do 30 dní od
-          zrušenia. Správy a darčeky v bežných chatoch a v miestnosti
-          sa uchovávajú po dobu existencie účtu, aby si k nim mal
-          prístup; správy a darčeky v hotelových izbách sa mažú
-          automaticky po 24 hodinách a videohovory sa nenahrávajú.
+          zrušenia. Správy, fotky a videá, ktoré si ľudia medzi sebou
+          posielajú v bežných chatoch a v miestnosti, systém
+          automaticky vymaže po 24 hodinách od odoslania; rovnako sa
+          po 24 hodinách automaticky mažú správy a darčeky
+          v hotelových izbách a videohovory sa nenahrávajú. Kartička
+          odoslanej bankovky darčeka zostáva v chate ako viditeľný
+          záznam o darčeku a záznamy o minciach a transakciách sa
+          uchovávajú podľa nasledujúcej vety.
           Záznamy o transakciách mincí, darčekoch, výplatách
           a objednávkach v Obchode, ktoré sú účtovnými záznamami, sa
-          uchovávajú 10 rokov od konca účtovného roka, ktorého sa
-          týkajú, ako vyžaduje zákon o účtovníctve. Bezpečnostné
+          uchovávajú 8 rokov od konca účtovného roka, ktorého sa
+          týkajú, ako vyžadujú § 147 nemeckého daňového poriadku (AO)
+          a § 257 nemeckého Obchodného zákonníka (HGB). Bezpečnostné
           záznamy účtu (prihlásenia, pokusy o prihlásenie, zmeny
           bankového účtu, operácie zastavené na limite — bod 15) sa
           uchovávajú 12 mesiacov. Nahlásenia a blokovania sa
@@ -666,6 +749,20 @@ export function TermsContent() {
           komunity, najdlhšie 24 mesiacov od vybavenia. Dátum
           narodenia sa používa výlučne na overenie veku. Po uplynutí
           lehoty sa údaje vymažú alebo anonymizujú.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            Upozornenie — automatické mazanie po 24 hodinách.
+          </strong>{" "}
+          Keďže si ľudia medzi sebou píšu a posielajú fotky a videá,
+          systém v Edie chatt tieto správy, fotky a videá automaticky
+          každých 24 hodín vymaže. Toto upozornenie platí preto, aby
+          si človek, ktorému niekto pošle fotku alebo video, mohol
+          fotku alebo video včas — do 24 hodín od odoslania —
+          stiahnuť do svojej galérie. Po uplynutí 24 hodín je fotka
+          alebo video z chatu odstránené a stiahnuť sa už nedá;
+          prevádzkovateľ ho nevie obnoviť. Rovnaké upozornenie je
+          zobrazené priamo v každom chate a v miestnosti.
         </p>
         <p>
           Tvoje práva: prístup k údajom, ich oprava, vymazanie,
@@ -678,8 +775,12 @@ export function TermsContent() {
           >
             ediechatt@gmail.com
           </a>{" "}
-          alebo priamo v aplikácii. Máš aj právo podať sťažnosť na Úrad
-          na ochranu osobných údajov Slovenskej republiky.
+          alebo priamo v aplikácii. Máš aj právo podať sťažnosť
+          dozornému orgánu: Der Hessische Beauftragte für Datenschutz
+          und Informationsfreiheit (hesenský poverenec pre ochranu
+          osobných údajov), Wiesbaden, Nemecko — prevádzkovateľ má
+          sídlo v spolkovej krajine Hesensko — alebo dozornému orgánu
+          v štáte tvojho obvyklého pobytu.
         </p>
       </TermsSection>
 
@@ -745,6 +846,27 @@ export function TermsContent() {
           s ľuďmi.
         </p>
         <p>
+          • Alkohol, drogy a návykové látky — alkohol je v Edie chatt
+          zakázaný: zakázané je piť alkohol, ukazovať alkohol alebo
+          jeho konzumáciu vo videohovore, v miestnosti, v hotelovej
+          izbe aj v profile a alkohol akokoľvek ponúkať, predávať
+          alebo propagovať. Zakázané sú aj drogy a všetky ostatné
+          návykové látky: ich užívanie alebo ukazovanie vo
+          videohovore, v miestnosti, v hotelovej izbe aj v profile,
+          a rovnako ich ponúkanie, predávanie, sprostredkovanie
+          a propagovanie. Zakázané je aj navádzanie iných na pitie
+          alkoholu alebo užívanie drog a návykových látok.
+        </p>
+        <p>
+          • Fajčenie — fajčiť vo videocháte (vo videohovore,
+          v miestnosti a v hotelovej izbe) smú len dospelí ľudia od
+          18 rokov; Edie chatt je celý len pre dospelých (bod 1),
+          takže fajčenie maloletej osoby je zakázané vždy. Fajčenie
+          sa nesmie propagovať ani ponúkať iným a tabakové výrobky
+          vrátane elektronických cigariet sa v aplikácii nesmú
+          predávať ani reklamovať.
+        </p>
+        <p>
           • Podvody — podvodné ponuky a súťaže, vydávanie falošných
           sľubov zárobku, phishing (vylákanie hesla, údajov karty alebo
           iných prístupových údajov), žiadanie peňazí pod falošnou
@@ -792,7 +914,11 @@ export function TermsContent() {
           Počas hovoru platia rovnaké zákazy ako v chatoch; zakázaný je
           najmä sexuálny alebo násilný obsah namierený voči účastníkom
           hovoru a akékoľvek správanie, s ktorým účastníci nesúhlasia.
-          Je zakázané nahrávať hovor, zhotovovať z neho zvukový alebo
+          Vo videohovore je zakázaný alkohol a zakázané sú drogy
+          a všetky ostatné návykové látky — nesmú sa počas hovoru
+          konzumovať, ukazovať ani ponúkať ostatným účastníkom.
+          Fajčiť vo videocháte smú len dospelí ľudia od 18 rokov
+          a fajčenie sa nesmie propagovať. Je zakázané nahrávať hovor, zhotovovať z neho zvukový alebo
           obrazový záznam, snímku obrazovky alebo fotografiu bez
           výslovného súhlasu všetkých účastníkov hovoru; taký záznam
           sa nesmie ani ďalej šíriť. Edie chatt hovory sám nenahráva.
@@ -835,20 +961,35 @@ export function TermsContent() {
         </p>
         <p>
           <strong className="text-[var(--text)]">
-            12.7 Sankcie.
+            12.7 Sankcie — varovanie, ban na dva týždne a trvalé
+          odstránenie účtu.
           </strong>{" "}
-          Pri porušení pravidiel komunity alebo týchto podmienok
-          prevádzkovateľ podľa závažnosti a opakovania porušenia
-          postupuje v tomto poradí: (1) upozornenie používateľa,
-          (2) odstránenie zakázaného obsahu, (3) dočasné obmedzenie
-          funkcií (posielanie správ, hovory alebo platené funkcie),
-          (4) trvalé obmedzenie platených funkcií, (5) zrušenie účtu.
-          Pri závažnom porušení — najmä pri obsahu ohrozujúcom deti,
-          podvode, vyhrážaní sa násilím alebo opakovanom porušovaní po
-          upozornení — môže prevádzkovateľ účet zrušiť okamžite, bez
-          predchádzajúcich krokov. Zrušením účtu zaniká aj nárok na
-          mince a nákupný zostatok na účte; v skúšobnej prevádzke
-          (bod 5) mince nemajú skutočnú peňažnú hodnotu.
+          Pri prvom porušení pravidiel komunity alebo týchto
+          podmienok bude len varovanie. Pri opakovaných
+          porušeniach bude okamžitý ban na dva týždne: účet sa na
+          14 dní zablokuje a počas banu sa používateľ nemôže
+          prihlásiť ani používať funkcie Edie chatt, okrem premeny
+          a výberu mincí cez bankomat podľa tohto bodu. Zakázaný
+          obsah
+          môže prevádzkovateľ zároveň odstrániť. Pri závažnejších
+          porušeniach bude účet zablokovaný a odstránený natrvalo —
+          najmä pri obsahu ohrozujúcom deti, podvode, vyhrážaní sa
+          násilím, závažnom porušení zákona alebo opakovanom
+          porušovaní pravidiel po predchádzajúcom bane;
+          v takýchto prípadoch môže prevádzkovateľ účet zablokovať
+          a odstrániť natrvalo aj okamžite, bez predchádzajúceho
+          varovania alebo banu na dva týždne. Edie chatt
+          neplánuje nikoho zablokovaním účtu obrať o jeho mince.
+          Preto každý, kto bude zablokovaný a bude mať v bankomate
+          mince, bude mať 14 dní odo dňa zablokovania účtu na to,
+          aby si mohol cez bankomat mince premeniť a vybrať;
+          prevádzkovateľ mu na tento účel umožní len premenu
+          a výber mincí cez bankomat, ostatné funkcie účtu
+          zostávajú zablokované. Ak si mince do 14 dní po
+          zablokovaní účtu nevyberie, mince prepadnú v prospech
+          Edie chatt a nárok na ne aj na nákupný zostatok na účte
+          zaniká. V skúšobnej prevádzke (bod 5)
+          mince nemajú skutočnú peňažnú hodnotu.
         </p>
         <p>
           <strong className="text-[var(--text)]">
@@ -870,9 +1011,13 @@ export function TermsContent() {
 
       <TermsSection title="13. Zodpovednosť a rozhodné právo">
         <p>
-          Tieto podmienky sa riadia právom Slovenskej republiky; tým nie
-          sú dotknuté kogentné práva spotrebiteľa podľa práva Európskej
-          únie a štátu jeho obvyklého pobytu. Nič v týchto podmienkach
+          Tieto podmienky a všetky zmluvy uzavreté cez Edie chatt sa
+          riadia právom Spolkovej republiky Nemecko, pretože
+          prevádzkovateľ má sídlo v Nemecku. Tým nie sú dotknuté
+          kogentné práva spotrebiteľa podľa práva Európskej únie
+          a štátu jeho obvyklého pobytu — spotrebiteľ sa na ne môže
+          odvolávať vždy a môže prevádzkovateľa žalovať aj pred súdom
+          svojho obvyklého pobytu. Nič v týchto podmienkach
           neobmedzuje zodpovednosť prevádzkovateľa, ktorú podľa zákona
           nemožno obmedziť. V skúšobnej prevádzke (bod 5) prevádzkovateľ
           nezodpovedá za peňažnú hodnotu mincí, pretože mince žiadnu
@@ -960,20 +1105,28 @@ export function TermsContent() {
           prenosnosť podľa bodu 11. Export obsahuje údaje tvojho účtu
           a tvoje transakcie mincí, darčekov a výplat v štruktúrovanom,
           bežne používanom formáte; prevádzkovateľ ho poskytne
-          najneskôr do 30 dní od žiadosti. Správy, ktoré si poslal iným
-          používateľom, zostávajú u príjemcov ako súčasť ich
-          konverzácií aj po zrušení tvojho účtu, bez tvojho mena
-          a profilu, ak si ich príjemca sám nevymaže.
+          najneskôr do 30 dní od žiadosti. Správy, fotky a videá,
+          ktoré si poslal iným používateľom, systém automaticky
+          vymaže po 24 hodinách od odoslania (bod 11), takže
+          v konverzáciách príjemcov nezostávajú; fotku alebo video,
+          ktoré si príjemca do 24 hodín stiahol do svojej galérie,
+          má uložené vo vlastnom telefóne.
         </p>
         <p>
           Po zrušení účtu sa tvoje osobné údaje vymažú podľa lehôt
           v bode 11, okrem údajov, ktoré musí prevádzkovateľ uchovať
-          zo zákona (najmä účtovné záznamy 10 rokov). Zrušením účtu
-          zanikajú mince a nákupný zostatok na účte bez náhrady;
-          v skúšobnej prevádzke (bod 5) nemajú skutočnú peňažnú
-          hodnotu. Účet môže zrušiť aj prevádzkovateľ — pri porušení
-          podmienok podľa bodu 12.7 alebo pri účte, ktorý sa dlhodobo
-          nepoužíva, po predchádzajúcom upozornení e-mailom.
+          zo zákona (najmä účtovné záznamy 8 rokov podľa bodu 11).
+          Zrušením účtu zanikajú mince a nákupný zostatok na účte
+          bez náhrady; výnimkou je zablokovanie účtu pre porušenie
+          pravidiel podľa bodu 12.7 — vtedy si každý zablokovaný
+          človek môže mince cez bankomat premeniť a vybrať do
+          14 dní po zablokovaní účtu a ak ich do 14 dní nevyberie,
+          mince prepadnú v prospech
+          Edie chatt. V skúšobnej prevádzke (bod 5) mince nemajú
+          skutočnú peňažnú hodnotu. Účet môže zrušiť aj
+          prevádzkovateľ — pri porušení podmienok podľa bodu 12.7
+          alebo pri účte, ktorý sa dlhodobo nepoužíva, po
+          predchádzajúcom upozornení e-mailom.
         </p>
       </TermsSection>
 
@@ -992,10 +1145,12 @@ export function TermsContent() {
         <p>
           Licencia zaniká vymazaním obsahu alebo zrušením účtu,
           okrem: kópií v zálohách, ktoré sa vymažú v bežnom cykle
-          zálohovania, najviac do 90 dní; obsahu, ktorý si už poslal
-          iným používateľom (zostáva súčasťou ich konverzácií podľa
-          bodu 16); a záznamov, ktoré zákon vyžaduje uchovať podľa
-          bodu 11. Nahraním potvrdzuješ, že k obsahu máš práva a že
+          zálohovania, najviac do 90 dní; a záznamov, ktoré zákon
+          vyžaduje uchovať podľa bodu 11. Správy, fotky a videá
+          odoslané iným používateľom systém automaticky vymaže po
+          24 hodinách od odoslania (bod 11); kópia, ktorú si príjemca
+          v tejto lehote stiahol do svojej galérie, zostáva
+          v jeho telefóne. Nahraním potvrdzuješ, že k obsahu máš práva a že
           osoby, ktoré obsah zobrazuje, s jeho použitím súhlasia
           (body 12.1 a 12.5).
         </p>
@@ -1088,6 +1243,39 @@ export function TermsContent() {
           používať ďalej, no platby, výbery, nákupy a premeny mincí
           bez bankomatu vykonať nemôže. Rozhodnutie môže používateľ
           kedykoľvek zmeniť otvorením bankomatu a vyjadrením súhlasu.
+        </p>
+        <p>
+          <strong className="text-[var(--text)]">
+            Plánovaná samostatná aplikácia Bankomatu.
+          </strong>{" "}
+          Prevádzkovateľ plánuje v budúcnosti virtuálny bankomat —
+          peňaženku v podobe bankomatu — oddeliť od Edie chatt
+          a umožniť ľuďom stiahnuť si ho ako samostatnú aplikáciu
+          zvlášť do telefónu. V samostatnej aplikácii Bankomatu si
+          budú môcť kedykoľvek v telefóne kontrolovať stav svojich
+          virtuálnych mincí a robiť prevody a ďalšie úkony
+          bankomatu, napríklad pozrieť si zostatok a príjem, kúpiť
+          mince alebo požiadať o výber, a to v rozsahu a za
+          podmienok podľa týchto podmienok vrátane bodu 5
+          o simulovaných platbách v skúšobnej prevádzke. Ide len
+          o plán do budúcnosti: samostatná aplikácia Bankomatu
+          zatiaľ nie je k dispozícii a jej vydanie ani dátum sa
+          týmto nesľubuje. Keď bude k dispozícii, prevádzkovateľ to
+          oznámi v Edie chatt a každý si ju bude môcť stiahnuť
+          dobrovoľne.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="19. Záverečné ustanovenia">
+        <p>
+          Ak by niektoré ustanovenie týchto podmienok bolo neplatné
+          alebo nevykonateľné, ostatné ustanovenia zostávajú platné
+          (§ 306 BGB); neplatné ustanovenie sa nahradí zákonným
+          pravidlom. Záväzné je slovenské znenie týchto podmienok;
+          preklady v aplikácii slúžia len na informáciu. Tieto
+          podmienky sú účinné od {TERMS_EFFECTIVE_LABEL} (verzia{" "}
+          {TERMS_VERSION_LABEL}) a nahrádzajú všetky predchádzajúce
+          verzie.
         </p>
       </TermsSection>
     </div>

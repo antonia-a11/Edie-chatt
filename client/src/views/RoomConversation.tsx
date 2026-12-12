@@ -1288,6 +1288,13 @@ export function RoomConversation({
         </button>
       </header>
 
+      {/* Same 24-hour warning as in the 1:1 chat: messages, photos
+          and videos are deleted by the system automatically after
+          24 hours — download what you want to keep in time. */}
+      <p className="mx-4 mt-2 rounded-2xl bg-amber-50 px-3 py-2 text-[13px] font-semibold leading-snug text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        {tu("chatAutoDeleteNote")}
+      </p>
+
       {/* No "Poslať darček" button up here: gifts in the room are
           sent only from the gift icon in the message bar below. */}
       <div className="mx-4 mt-3 flex flex-wrap items-center gap-2">

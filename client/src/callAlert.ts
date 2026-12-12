@@ -25,6 +25,12 @@
 //    with Prijať / Odmietnuť is already waiting. It closes itself the
 //    moment the app is in front again or the ring ends.
 //
+// When Ediechatt is fully CLOSED, none of this can run — that case
+// is covered by Web Push (push.ts + client/public/sw.js): the server
+// pushes the ringing call to the phone, whose service worker shows
+// the system notification. The permission asked for here is the same
+// one push needs; granting it also subscribes the phone (onGranted).
+//
 // Honest limits of a web app (the owner's request says "pokiaľ to
 // telefón dovolí" — as far as the phone allows): there is no web API
 // that rings over a locked phone the way a native app does, and
@@ -55,22 +61,37 @@ interface NavigatorWithWakeLock {
 
 let permissionHookInstalled = false;
 
-export function armCallNotificationPermission(): void {
-  if (permissionHookInstalled) return;
+export function armCallNotificationPermission(
+  onGranted?: () => void,
+): void {
   if (typeof window === "undefined") return;
   if (!("Notification" in window)) return;
   try {
+    if (Notification.permission === "granted") {
+      // Already allowed on this phone: make sure the push
+      // subscription is saved for whoever just signed in.
+      onGranted?.();
+      return;
+    }
     if (Notification.permission !== "default") return;
   } catch {
     return;
   }
+  if (permissionHookInstalled) return;
   permissionHookInstalled = true;
   const ask = () => {
     window.removeEventListener("pointerdown", ask);
+    permissionHookInstalled = false;
     try {
       const result = Notification.requestPermission();
-      if (result && typeof result.catch === "function") {
-        void result.catch(() => {});
+      if (result && typeof result.then === "function") {
+        void result
+          .then((permission) => {
+            // Permission granted: subscribe this phone for push, so
+            // calls ring even with Ediechatt closed.
+            if (permission === "granted") onGranted?.();
+          })
+          .catch(() => {});
       }
     } catch {
       // the browser refused the request — alerting stays in-app only

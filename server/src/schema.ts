@@ -860,3 +860,37 @@ export const userReports = pgTable("user_reports", {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+// Push upozornenia (Web Push): one row per phone/browser that allowed
+// notifications — push endpoint + subscription encryption keys. The
+// server sends an encrypted push the moment a call starts ringing;
+// the phone's service worker (client/public/sw.js) shows it.
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").notNull(),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: timestamp("updated_at", { mode: "date", precision: 3 })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index("push_subscriptions_user").on(t.userId)],
+);
+
+// Server-side key/value settings that must survive restarts but never
+// leave the server. Holds the Web Push VAPID key pair (generated once
+// on first use, private half included) under "pushVapidKeys" — in the
+// database, not in source, so the private key is never published.
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});

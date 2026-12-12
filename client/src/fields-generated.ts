@@ -668,6 +668,62 @@ export const GENERATED_FIELDS = {
       "max": 86400
     }
   },
+  "getPushConfig": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    }
+  },
+  "savePushSubscription": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "endpoint": {
+      "name": "endpoint",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 2000
+    },
+    "p256dh": {
+      "name": "p256dh",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "auth": {
+      "name": "auth",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 100
+    }
+  },
+  "removePushSubscription": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "endpoint": {
+      "name": "endpoint",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 2000
+    }
+  },
+  "sendTestPush": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    }
+  },
   "startCall": {
     "token": {
       "name": "token",

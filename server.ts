@@ -71,8 +71,12 @@ const server = serve({
     }
     const rel = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
     if (rel.includes("..")) return new Response("bad path", { status: 400 });
+    // Service worker + manifest must never be cached stale, or phones
+    // keep an old push worker / icon after a deploy.
+    const staticHeaders = (rel === "sw.js" || rel === "manifest.webmanifest")
+      ? { "Cache-Control": "no-cache, no-store, must-revalidate" } : undefined;
     const f = file(join(DIST, rel));
-    if (await f.exists()) return new Response(f);
+    if (await f.exists()) return new Response(f, staticHeaders ? { headers: staticHeaders } : undefined);
     // Banknote-image fix (11 Dec 2026): older builds wrote hashed assets
     // under dist/assets/ while the JS bundle referenced them as
     // "./<name>-<hash>.<ext>" (no assets/ prefix); newer builds emit them

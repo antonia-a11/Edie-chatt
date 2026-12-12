@@ -3,6 +3,8 @@
 // device only (localStorage is too small for photos) and are shown
 // through an object URL; nothing is uploaded anywhere.
 
+import { materializePickedFile } from "./pickedFile";
+
 const DB_NAME = "ediechatt-custom-bg";
 const STORE = "bg";
 const BLOB_KEY = "photo";
@@ -46,12 +48,21 @@ export async function saveCustomBgPhoto(file: File): Promise<boolean> {
   if (!file.type.startsWith("image/") || file.size > CUSTOM_BG_MAX_BYTES) {
     return false;
   }
+  // Copy the gallery pick into memory first (see pickedFile.ts):
+  // storing the raw pick would read it later, after its Android
+  // permission grant may already be gone.
+  let safeFile: File;
+  try {
+    safeFile = await materializePickedFile(file);
+  } catch {
+    return false;
+  }
   const db = await openDb();
   if (!db) return false;
   const ok = await new Promise<boolean>((resolve) => {
     try {
       const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).put(file, BLOB_KEY);
+      tx.objectStore(STORE).put(safeFile, BLOB_KEY);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);

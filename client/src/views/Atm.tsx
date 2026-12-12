@@ -32,6 +32,7 @@ X,
 import { actionFields } from "../fields";
 import type { Actions } from "../../../server/src/actions";
 import { api } from "../api";
+import { materializePickedFile } from "../pickedFile";
 import logoUrl from "../assets/ediechatt-logo.webp";
 import banknoteUrl from "../assets/edie-bankovka-50.png";
 import {
@@ -1945,17 +1946,29 @@ function AtmUnblockCard({
 
   const onFile = (file: File | undefined) => {
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      toSelfie(img);
-      URL.revokeObjectURL(url);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      setError(tu("atmUnblockCameraError"));
-    };
-    img.src = url;
+    // Copy the gallery pick into memory first (see pickedFile.ts):
+    // on Android its permission grant can be revoked before the
+    // image loads, and the selfie would never appear.
+    void (async () => {
+      let safeFile: File;
+      try {
+        safeFile = await materializePickedFile(file);
+      } catch {
+        setError(tu("atmUnblockCameraError"));
+        return;
+      }
+      const url = URL.createObjectURL(safeFile);
+      const img = new Image();
+      img.onload = () => {
+        toSelfie(img);
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        setError(tu("atmUnblockCameraError"));
+      };
+      img.src = url;
+    })();
   };
 
   const unblock = useMutation({

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Play, RotateCcw } from "lucide-react";
 import { fileToBase64 } from "../sdk-client";
 import { useSettings } from "../settings";
+import { materializePickedFile } from "../pickedFile";
 
 // Own-media gifts: a video gift NEVER plays longer than 5 seconds —
 // however long the original video is, playback stops at 5 s. The same
@@ -62,8 +63,11 @@ export async function prepareMediaGift(
   file: File,
   kind: MediaGiftKind,
 ): Promise<PreparedMedia> {
-  if (kind === "photo") return preparePhotoGift(file);
-  return await fileToBase64(file);
+  // Copy the gallery pick into memory first (see pickedFile.ts):
+  // on Android its permission grant can be revoked before the read.
+  const safeFile = await materializePickedFile(file);
+  if (kind === "photo") return preparePhotoGift(safeFile);
+  return await fileToBase64(safeFile);
 }
 
 /**

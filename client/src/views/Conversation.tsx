@@ -17,9 +17,13 @@ Video,
 X,
 } from "lucide-react";
 import { actionFields } from "../fields";
-import { fileToBase64 } from "../sdk-client";
 import type { Actions } from "../../../server/src/actions";
 import { api } from "../api";
+import {
+blobToBase64,
+isUnreadableFileError,
+materializePickedFile,
+} from "../pickedFile";
 import {
 GIFT_ICONS,
 GiftTileVisual,
@@ -745,7 +749,10 @@ export function Conversation({
   const mediaFileRef = useRef<HTMLInputElement>(null);
   const [mediaSending, setMediaSending] = useState(false);
   const onMediaFile = async (file: File | undefined) => {
-    if (!file || mediaSending) return;
+    if (!file || mediaSending) {
+      if (mediaFileRef.current) mediaFileRef.current.value = "";
+      return;
+    }
     // Some galleries hand over a file with no type at all; the
     // extension then says what it is. The accepted types are checked
     // HERE, before the file is read: reading and encoding a big
@@ -769,25 +776,38 @@ export function Conversation({
     );
     if (!isPhoto && !isVideo) {
       setDraftError(tu("mediaBadType"));
+      if (mediaFileRef.current) mediaFileRef.current.value = "";
       return;
     }
     if (isPhoto && file.size > 4_000_000) {
       setDraftError(tu("mediaTooBigPhoto"));
+      if (mediaFileRef.current) mediaFileRef.current.value = "";
       return;
     }
     if (isVideo && file.size > 15_000_000) {
       setDraftError(tu("mediaTooBigVideo"));
+      if (mediaFileRef.current) mediaFileRef.current.value = "";
       return;
     }
+    // Validation passed (synchronous metadata checks only, no await
+    // so far). Start reading the file into memory NOW, still inside
+    // the change handler and before any state update: on Android a
+    // gallery pick is only a temporary permission grant, and waiting
+    // or clearing the input first revokes it — the "file could not
+    // be read, typically due to permission problems" error. The
+    // input is cleared only once the in-memory copy exists.
+    const materialized = materializePickedFile(file);
     setDraftError("");
     setMediaSending(true);
     try {
+      const safeFile = await materialized;
+      if (mediaFileRef.current) mediaFileRef.current.value = "";
       // Let the "Odosielam fotku/video…" note paint BEFORE the file
-      // is read and encoded — that work blocks the screen for a
-      // moment on a big video, and without the note first it looked
-      // like the whole app had frozen and no button worked.
+      // is encoded — that work blocks the screen for a moment on a
+      // big video, and without the note first it looked like the
+      // whole app had frozen and no button worked.
       await new Promise((resolve) => setTimeout(resolve, 60));
-      const { dataBase64 } = await fileToBase64(file);
+      const dataBase64 = await blobToBase64(safeFile);
       await api.sendChatMedia({
         token,
         contactId: contact.id,
@@ -798,8 +818,17 @@ export function Conversation({
       queryClient.invalidateQueries({ queryKey: ["messages"] });
       queryClient.invalidateQueries({ queryKey: ["contacts"] });
     } catch (e) {
-      setDraftError(e instanceof Error ? e.message : tu("mediaBadType"));
+      // Never show the browser's raw permission error — tell the
+      // person in their language to pick the file again.
+      setDraftError(
+        isUnreadableFileError(e)
+          ? tu("mediaReadError")
+          : e instanceof Error
+            ? e.message
+            : tu("mediaBadType"),
+      );
     } finally {
+      if (mediaFileRef.current) mediaFileRef.current.value = "";
       setMediaSending(false);
     }
   };
@@ -917,6 +946,14 @@ export function Conversation({
           )}
         </div>
       </header>
+      {/* Owner's warning (11 Dec 2026): everything people write and
+          send each other — messages, photos and videos — is deleted
+          by the system automatically after 24 hours, so a photo or
+          video worth keeping must be downloaded into one's own
+          gallery in time. */}
+      <p className="mx-4 mt-2 rounded-2xl bg-amber-50 px-3 py-2 text-[13px] font-semibold leading-snug text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        {tu("chatAutoDeleteNote")}
+      </p>
       {safetyError && (
         <p className="mx-4 mt-2 rounded-2xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
           {safetyError}
@@ -1148,8 +1185,11 @@ export function Conversation({
             aria-label={tu("sendMediaBtn")}
             className="hidden"
             onChange={(e) => {
+              // Do NOT clear the input here: on Android that revokes
+              // the gallery permission before the file is read.
+              // onMediaFile reads it into memory first and clears
+              // the input afterwards.
               const file = e.target.files?.[0];
-              e.target.value = "";
               void onMediaFile(file);
             }}
           />

@@ -105,7 +105,8 @@ export function HotelView({
   );
   // The owner's safety rule: the freshly paid room's code stays on
   // screen for 10 minutes only, then it disappears and the tenant
-  // uses the code they remembered (it stays valid for 24 hours).
+  // uses the code they remembered (valid for the whole 48-hour
+  // rental; a forgotten code is never re-issued).
   const [rentedCodeHidden, setRentedCodeHidden] = useState(false);
   useEffect(() => {
     if (!rented) {
@@ -119,6 +120,11 @@ export function HotelView({
   // The tenant must agree to the rental terms and hotel rules (shown
   // in the card under the room grid) before the pay button unlocks.
   const [termsAccepted, setTermsAccepted] = useState(false);
+  // And separately, every tenant must read the room-code warning
+  // (code shown for 10 minutes only; a forgotten code is never
+  // re-issued and the room must be paid again) and expressly agree
+  // to it before paying.
+  const [codeWarningAccepted, setCodeWarningAccepted] = useState(false);
 
   const hotel = useQuery({
     queryKey: ["hotel", token],
@@ -150,6 +156,7 @@ export function HotelView({
     setRentError("");
     setRented(null);
     setTermsAccepted(false);
+    setCodeWarningAccepted(false);
   };
 
   const tileTap = (room: HotelRoomTile) => {
@@ -456,11 +463,36 @@ export function HotelView({
                     {tu("hAgreeB")}
                   </span>
                 </label>
+                <div className="mt-4 rounded-3xl border-2 border-amber-500 bg-amber-50 px-4 py-3 dark:bg-amber-950/40">
+                  <p className="flex items-center gap-1.5 font-black text-amber-800 dark:text-amber-200">
+                    <Clock size={16} className="shrink-0" />
+                    {tu("hCodeWarnTitle")}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold leading-snug text-amber-900 dark:text-amber-100">
+                    {tu("hCodeWarnText")}
+                  </p>
+                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm font-bold leading-snug text-[var(--text)]">
+                    <input
+                      type="checkbox"
+                      checked={codeWarningAccepted}
+                      onChange={(e) =>
+                        setCodeWarningAccepted(e.target.checked)
+                      }
+                      aria-label={tu("hCodeAgreeAria")}
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-amber-600"
+                    />
+                    <span>{tu("hCodeAgree")}</span>
+                  </label>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
                     if (!termsAccepted) {
                       setRentError(tu("hAgreeFirst"));
+                      return;
+                    }
+                    if (!codeWarningAccepted) {
+                      setRentError(tu("hCodeAgreeFirst"));
                       return;
                     }
                     setRentError("");
@@ -480,11 +512,15 @@ export function HotelView({
                 >
                   <Landmark size={20} /> {tu("hPayBtn")}
                 </button>
-                {!termsAccepted && (
+                {!termsAccepted ? (
                   <p className="mt-2 text-center text-xs font-semibold text-[var(--dim)]">
                     {tu("hAgreeFirst")}
                   </p>
-                )}
+                ) : !codeWarningAccepted ? (
+                  <p className="mt-2 text-center text-xs font-semibold text-[var(--dim)]">
+                    {tu("hCodeAgreeFirst")}
+                  </p>
+                ) : null}
               </>
             )}
           </div>

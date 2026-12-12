@@ -91,7 +91,10 @@ export type TKey =
   | "autoOff" | "autoApplyDetected" | "autoManualNote"
   | "ringtone" | "ringtoneHint" | "ringtonePreview" | "ringtoneStopPreview"
   | "ringtoneCustom" | "ringtoneCustomHint" | "ringtoneUpload"
-  | "ringtoneRemove" | "ringtoneTooBig" | "ringtoneSaveError";
+  | "ringtoneRemove" | "ringtoneTooBig" | "ringtoneSaveError"
+  | "pushTitle" | "pushHint" | "pushEnable" | "pushDisable" | "pushTest"
+  | "pushOnNote" | "pushDenied" | "pushUnsupported" | "pushTestOk"
+  | "pushTestFail" | "pushError";
 
 type Dict = Record<TKey, string>;
 type PartialDict = Partial<Dict>;
@@ -212,6 +215,17 @@ const sk: Dict = {
   ringtoneRemove: "Odstrániť vlastné zvonenie",
   ringtoneTooBig: "Súbor je príliš veľký — najviac 8 MB.",
   ringtoneSaveError: "Zvonenie sa nepodarilo uložiť. Skús to prosím znova.",
+  pushTitle: "Upozornenia na hovory",
+  pushHint: "Keď sú zapnuté, telefón zazvoní pri hovore aj vtedy, keď je Ediechatt zatvorený alebo telefón zamknutý. Ťuknutím na upozornenie sa Ediechatt otvorí a hovor prijmeš.",
+  pushEnable: "Zapnúť upozornenia na hovory",
+  pushDisable: "Vypnúť upozornenia na tomto telefóne",
+  pushTest: "Vyskúšať upozornenie",
+  pushOnNote: "Upozornenia sú na tomto telefóne zapnuté ✓",
+  pushDenied: "Upozornenia sú pre Ediechatt zakázané v nastaveniach telefónu. Povoľ ich tam (Nastavenia → Aplikácie → Ediechatt / prehliadač → Upozornenia) a potom ich tu zapni.",
+  pushUnsupported: "Tento telefón alebo prehliadač push upozornenia nepodporuje. Na iPhone si najprv pridaj Ediechatt na plochu a otvor ho z ikony; na Androide otvor Ediechatt v Chrome alebo z ikony na ploche.",
+  pushTestOk: "Skúšobné upozornenie bolo odoslané ✓ Pozri si ho na telefóne.",
+  pushTestFail: "Skúšobné upozornenie sa nepodarilo doručiť. Najprv zapni upozornenia tlačidlom vyššie.",
+  pushError: "Upozornenia sa nepodarilo zapnúť. Skús to prosím znova.",
 };
 
 const en: Dict = {
@@ -330,6 +344,17 @@ const en: Dict = {
   ringtoneRemove: "Remove custom ringtone",
   ringtoneTooBig: "The file is too big — 8 MB at most.",
   ringtoneSaveError: "The ringtone could not be saved. Please try again.",
+  pushTitle: "Call notifications",
+  pushHint: "When these are on, your phone rings for a call even when Ediechatt is closed or the phone is locked. Tap the notification to open Ediechatt and answer.",
+  pushEnable: "Turn on call notifications",
+  pushDisable: "Turn off notifications on this phone",
+  pushTest: "Try a notification",
+  pushOnNote: "Notifications are on for this phone ✓",
+  pushDenied: "Notifications for Ediechatt are blocked in the phone settings. Allow them there (Settings → Apps → Ediechatt / browser → Notifications), then turn them on here.",
+  pushUnsupported: "This phone or browser does not support push notifications. On iPhone, first add Ediechatt to the home screen and open it from the icon; on Android, open Ediechatt in Chrome or from the home-screen icon.",
+  pushTestOk: "Test notification sent ✓ Check your phone.",
+  pushTestFail: "The test notification could not be delivered. Turn notifications on with the button above first.",
+  pushError: "Notifications could not be turned on. Please try again.",
 };
 
 // Full dictionaries for the most used languages; every other European
@@ -454,6 +479,17 @@ const TRANSLATIONS: Record<string, PartialDict> = {
     ringtoneRemove: "Odstranit vlastní vyzvánění",
     ringtoneTooBig: "Soubor je příliš velký — nejvíce 8 MB.",
     ringtoneSaveError: "Vyzvánění se nepodařilo uložit. Zkus to prosím znovu.",
+    pushTitle: "Upozornění na hovory",
+    pushHint: "Když jsou zapnutá, telefon zazvoní při hovoru i tehdy, když je Ediechatt zavřený nebo telefon zamknutý. Klepnutím na upozornění se Ediechatt otevře a hovor přijmeš.",
+    pushEnable: "Zapnout upozornění na hovory",
+    pushDisable: "Vypnout upozornění na tomto telefonu",
+    pushTest: "Vyzkoušet upozornění",
+    pushOnNote: "Upozornění jsou na tomto telefonu zapnutá ✓",
+    pushDenied: "Upozornění pro Ediechatt jsou zakázaná v nastavení telefonu. Povol je tam (Nastavení → Aplikace → Ediechatt / prohlížeč → Upozornění) a potom je zapni tady.",
+    pushUnsupported: "Tento telefon nebo prohlížeč push upozornění nepodporuje. Na iPhonu si nejprve přidej Ediechatt na plochu a otevři ho z ikony; na Androidu otevři Ediechatt v Chrome nebo z ikony na ploše.",
+    pushTestOk: "Zkušební upozornění bylo odesláno ✓ Podívej se na telefon.",
+    pushTestFail: "Zkušební upozornění se nepodařilo doručit. Nejprve zapni upozornění tlačítkem výše.",
+    pushError: "Upozornění se nepodařilo zapnout. Zkus to prosím znovu.",
   },
   de: {
     home: "Start", homeHello: "Hallo", homeSub: "Alles an einem Ort — Chats, Anrufe, Geschenke und das Hotel.",
@@ -571,6 +607,17 @@ const TRANSLATIONS: Record<string, PartialDict> = {
     ringtoneRemove: "Eigenen Klingelton entfernen",
     ringtoneTooBig: "Die Datei ist zu groß — höchstens 8 MB.",
     ringtoneSaveError: "Der Klingelton konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    pushTitle: "Anruf-Benachrichtigungen",
+    pushHint: "Wenn sie eingeschaltet sind, klingelt das Telefon bei einem Anruf auch dann, wenn Ediechatt geschlossen oder das Telefon gesperrt ist. Tippe auf die Benachrichtigung, um Ediechatt zu öffnen und anzunehmen.",
+    pushEnable: "Anruf-Benachrichtigungen einschalten",
+    pushDisable: "Benachrichtigungen auf diesem Telefon ausschalten",
+    pushTest: "Benachrichtigung testen",
+    pushOnNote: "Benachrichtigungen sind auf diesem Telefon eingeschaltet ✓",
+    pushDenied: "Benachrichtigungen für Ediechatt sind in den Telefoneinstellungen blockiert. Erlaube sie dort (Einstellungen → Apps → Ediechatt / Browser → Benachrichtigungen) und schalte sie dann hier ein.",
+    pushUnsupported: "Dieses Telefon oder dieser Browser unterstützt keine Push-Benachrichtigungen. Füge Ediechatt auf dem iPhone zuerst zum Home-Bildschirm hinzu und öffne es über das Symbol; öffne Ediechatt auf Android in Chrome oder über das Symbol auf dem Startbildschirm.",
+    pushTestOk: "Test-Benachrichtigung gesendet ✓ Schau auf dein Telefon.",
+    pushTestFail: "Die Test-Benachrichtigung konnte nicht zugestellt werden. Schalte die Benachrichtigungen zuerst mit der Taste oben ein.",
+    pushError: "Benachrichtigungen konnten nicht eingeschaltet werden. Bitte versuche es erneut.",
   },
   fr: {
     chats: "Discussions", calls: "Appels", rooms: "Salons", gifts: "Cadeaux",

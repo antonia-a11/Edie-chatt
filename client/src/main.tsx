@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { setupInstallableApp } from "./install";
+import { registerPushServiceWorker } from "./push";
 import "./theme.css";
 
 const queryClient = new QueryClient({
@@ -15,11 +16,12 @@ const queryClient = new QueryClient({
 // a standard-size icon and open full-screen like a store app.
 setupInstallableApp();
 
-// Service worker (no caching) so Chrome offers installing Ediechatt
-// to the home screen with its pink icon.
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
-}
+// Push upozornenia + installability: register the service worker
+// (client/public/sw.js, served at /sw.js) that shows the incoming-
+// call notification when Ediechatt is closed. Subscribing the phone
+// happens after sign-in + notification permission (push.ts/App.tsx);
+// registering alone asks for nothing.
+void registerPushServiceWorker();
 
 const rootEl = document.getElementById("root");
 if (!rootEl) {

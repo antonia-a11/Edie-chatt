@@ -23,6 +23,7 @@ X,
 import { actionFields } from "../fields";
 import type { Actions } from "../../../server/src/actions";
 import { api } from "../api";
+import { materializePickedFile } from "../pickedFile";
 import { COUNTRIES } from "../i18n";
 import {
 formatClock,
@@ -108,7 +109,10 @@ function priceInCurrency(priceEurCents: number, def: ShopCurrency): number {
 async function prepareProductImage(
   file: File,
 ): Promise<{ dataBase64: string; mimeType: "image/jpeg" }> {
-  const url = URL.createObjectURL(file);
+  // Copy the gallery pick into memory before anything else: on
+  // Android its permission grant can be revoked (see pickedFile.ts).
+  const safeFile = await materializePickedFile(file);
+  const url = URL.createObjectURL(safeFile);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
@@ -968,14 +972,18 @@ function FounderAdmin({
   };
 
   const onPickImage = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     try {
+      // Clear the input only after the photo is read into memory:
+      // clearing it first revokes the gallery permission on Android.
       setProductImage(await prepareProductImage(file));
       setImageError("");
     } catch {
       setImageError(tu("sPhotoError"));
+    } finally {
+      input.value = "";
     }
   };
 

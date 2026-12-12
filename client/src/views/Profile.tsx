@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Camera, Globe, Lock, Trash2, X } from "lucide-react";
 import { fileToBase64 } from "../sdk-client";
 import { api } from "../api";
+import { materializePickedFile } from "../pickedFile";
 import type { CurrentUser } from "../lib";
 import { useSettings } from "../settings";
 import { Avatar, PresenceBadge } from "./ChatList";
@@ -14,7 +15,10 @@ import { AgeBadge } from "./Terms";
 async function preparePhoto(
   file: File,
 ): Promise<{ dataBase64: string; mimeType: string }> {
-  const url = URL.createObjectURL(file);
+  // Copy the gallery pick into memory before anything else: on
+  // Android its permission grant can be revoked (see pickedFile.ts).
+  const safeFile = await materializePickedFile(file);
+  const url = URL.createObjectURL(safeFile);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
@@ -116,20 +120,26 @@ export function ProfilePanel({
   const busy = savePhoto.isPending || removePhoto.isPending;
 
   const onPick = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     setError("");
     setNotice("");
     if (!file.type.startsWith("image/")) {
+      input.value = "";
       setError(t("photoPickError"));
       return;
     }
     try {
+      // The input is cleared only after the photo has been read
+      // into memory — clearing it first revokes the gallery
+      // permission on Android and the read fails.
       const prepared = await preparePhoto(file);
       savePhoto.mutate(prepared);
     } catch {
       setError(t("photoPickError"));
+    } finally {
+      input.value = "";
     }
   };
 
