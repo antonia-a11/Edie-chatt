@@ -63,7 +63,7 @@ step "login wrong password refused" 'Nespr' "$(act login "{\"email\":\"ediechatt
 step "me" '"ok":true' "$(act me "{\"token\":\"$A_TOK\"}")" >/dev/null
 
 # --- shop / coins ---
-SHOP=$(step "getShop 17 banknotes ownerShare 350" '"ownerShareEurCents":350' "$(act getShop "{\"token\":\"$A_TOK\"}")")
+SHOP=$(step "getShop lion+17 banknotes ownerShare 350" '"ownerShareEurCents":350' "$(act getShop "{\"token\":\"$A_TOK\"}")")
 echo "gifts count: $(printf '%s' "$SHOP" | jq -r '.result.gifts | length')"
 # Coin purchases go through the virtual Bankomat (ATM) since 11 Dec 2026:
 # consent + PIN first; every ATM transaction deducts the 10-coin receipt

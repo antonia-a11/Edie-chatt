@@ -51,7 +51,11 @@ import { Avatar } from "./ChatList";
 import { LiveDuelStrip } from "./Live";
 import { LivePeerManager } from "../livePeer";
 import { GiftActionRow, GiftPayStep } from "./Gifts";
-import { GiftEffect } from "./GiftEffect";
+import {
+GiftEffect,
+LiveGiftEffect,
+useLiveGiftQueue,
+} from "./GiftEffect";
 import { startRingtone } from "../sound";
 import { startRingingAlert } from "../callAlert";
 
@@ -131,11 +135,18 @@ function GroupPeerVideo({
 function CallGiftCatalog({
   token,
   contact,
+  live,
   onSent,
 }: {
   token: string;
   contact: Contact;
-  onSent?: (gift: GiftDef) => void;
+  // While the call is live, the gift goes through sendLiveGift to
+  // the other broadcaster instead of into the chat: everyone in
+  // the live sees the full-screen gift effect, the recipient gets
+  // brilianty and a running duel counts it into the score, exactly
+  // like a viewer's gift. Null in a private call.
+  live: { liveId: number; recipientUserId: number } | null;
+  onSent?: (gift: GiftDef, liveEvent?: LiveGiftEvent) => void;
 }) {
   const { tu, lang } = useSettings();
   const queryClient = useQueryClient();
@@ -147,16 +158,31 @@ function CallGiftCatalog({
   });
 
   const sendGift = useMutation({
-    mutationFn: async (gift: GiftDef) =>
-      await api.sendGift({ token, contactId: contact.id, giftId: gift.id }),
-    onSuccess: (_data, gift) => {
-      queryClient.invalidateQueries({ queryKey: ["messages"] });
-      queryClient.invalidateQueries({ queryKey: ["contacts"] });
+    mutationFn: async (
+      gift: GiftDef,
+    ): Promise<{ liveEvent?: LiveGiftEvent }> => {
+      if (live) {
+        const res = await api.sendLiveGift({
+          token,
+          liveId: live.liveId,
+          recipientUserId: live.recipientUserId,
+          giftId: gift.id,
+        });
+        return { liveEvent: res.gift };
+      }
+      await api.sendGift({ token, contactId: contact.id, giftId: gift.id });
+      return {};
+    },
+    onSuccess: (data, gift) => {
+      if (!data.liveEvent) {
+        queryClient.invalidateQueries({ queryKey: ["messages"] });
+        queryClient.invalidateQueries({ queryKey: ["contacts"] });
+      }
       queryClient.invalidateQueries({ queryKey: ["shop"] });
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       setError("");
       setChosenGift(null);
-      onSent?.(gift);
+      onSent?.(gift, data.liveEvent);
     },
     onError: (e) => setError(e.message),
   });
@@ -758,16 +784,17 @@ export function CallScreen({
     [],
   );
   const [liveComments, setLiveComments] = useState<LiveComment[]>([]);
-  const [liveGiftBanner, setLiveGiftBanner] = useState<LiveGiftEvent | null>(
-    null,
-  );
+  // Live gifts waiting for their full-screen moment (see
+  // LiveGiftEffect): every gift sent in this broadcast plays over
+  // the whole screen for both broadcasters, one after another,
+  // like the lion in a TikTok live.
+  const liveGifts = useLiveGiftQueue();
   const [, setLiveStreamTick] = useState(0);
   const liveIdRef = useRef<number | null>(null);
   const liveStreamsRef = useRef(new Map<number, MediaStream>());
   const liveAfterSignalIdRef = useRef(0);
   const liveAfterCommentIdRef = useRef(0);
   const liveAfterGiftIdRef = useRef(0);
-  const liveGiftTimerRef = useRef<number | null>(null);
   const prevLiveIdRef = useRef<number | null>(null);
   const prevDuelActiveIdRef = useRef<number | null>(null);
   const livePeersRef = useRef<LivePeerManager | null>(null);
@@ -1259,17 +1286,9 @@ export function CallScreen({
             liveAfterGiftIdRef.current,
             ...res.gifts.map((g) => g.id),
           );
-          const last = res.gifts[res.gifts.length - 1];
-          if (last) {
-            setLiveGiftBanner(last);
-            if (liveGiftTimerRef.current) {
-              window.clearTimeout(liveGiftTimerRef.current);
-            }
-            liveGiftTimerRef.current = window.setTimeout(
-              () => setLiveGiftBanner(null),
-              4500,
-            );
-          }
+          // Every gift gets its full-screen effect, in order —
+          // none is dropped because another arrived with it.
+          liveGifts.enqueue(res.gifts);
         }
         const peers = getLivePeers();
         const roleOf = new Map(res.participants.map((p) => [p.userId, p.role]));
@@ -2119,8 +2138,9 @@ export function CallScreen({
   useEffect(() => {
     if (duelChallengedMe) setLiveMenuOpen(false);
   }, [duelChallengedMe]);
-  // A gift that arrives on the clean screen does not cover it; the
-  // coins and the chat record still land as always.
+  // A chat gift that arrives during the live does not cover the
+  // clean screen with the chat effect; gifts sent in the live
+  // itself play their own full-screen LiveGiftEffect instead.
   useEffect(() => {
     if (liveClean && fxGift) setFxGift(null);
   }, [liveClean, fxGift]);
@@ -2598,42 +2618,6 @@ export function CallScreen({
               })}
           </div>
         )}
-
-      {/* A banknote gift sent during the live broadcast shows as
-          one small banner at the top-left for a few seconds, for
-          both people in the call — it never covers the picture. */}
-      {liveClean && liveGiftBanner && (
-        <div
-          className={`pointer-events-none absolute inset-x-0 z-20 flex justify-start px-3 ${
-            duelActive || duel?.status === "finished"
-              ? "top-[calc(env(safe-area-inset-top,0px)+5.75rem)]"
-              : "top-[calc(env(safe-area-inset-top,0px)+0.75rem)]"
-          }`}
-        >
-          <div className="flex max-w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-3xl bg-black/65 py-2 pl-2 pr-4 shadow-xl">
-            {banknoteImage(liveGiftBanner.giftId) && (
-              <img
-                src={banknoteImage(liveGiftBanner.giftId) ?? ""}
-                alt=""
-                className="h-10 w-auto rounded-lg"
-              />
-            )}
-            <span className="min-w-0 text-sm font-extrabold leading-tight text-white">
-              {tu("liveGiftSent", {
-                sender: liveGiftBanner.senderName,
-                gift: liveGiftBanner.giftName,
-                recipient: liveGiftBanner.recipientName,
-              })}
-              <span className="flex items-center gap-1 text-cyan-300">
-                <Diamond size={14} className="shrink-0" />
-                {tu("liveGiftBrilianty", {
-                  count: formatBrilianty(liveGiftBanner.brilianty),
-                })}
-              </span>
-            </span>
-          </div>
-        </div>
-      )}
 
       {/* Chat comments on the live screen, TikTok-style: the last
           few float at the bottom-left, just above the
@@ -3473,9 +3457,30 @@ export function CallScreen({
             <CallGiftCatalog
               token={token}
               contact={contact}
-              onSent={(gift) => {
+              live={
+                liveBroadcast
+                  ? {
+                      liveId: liveBroadcast.id,
+                      recipientUserId: iAmHost
+                        ? liveBroadcast.partnerUserId
+                        : liveBroadcast.hostUserId,
+                    }
+                  : null
+              }
+              onSent={(gift, liveEvent) => {
                 setGiftOpen(false);
-                setSentName(giftNameFor(lang, gift.id, gift.name));
+                if (liveEvent) {
+                  // My own live gift plays the same full-screen
+                  // effect on my screen as on everyone else's; the
+                  // queue drops the copy the poll brings back.
+                  liveAfterGiftIdRef.current = Math.max(
+                    liveAfterGiftIdRef.current,
+                    liveEvent.id,
+                  );
+                  liveGifts.enqueue([liveEvent]);
+                } else {
+                  setSentName(giftNameFor(lang, gift.id, gift.name));
+                }
               }}
             />
           </div>
@@ -3484,6 +3489,18 @@ export function CallScreen({
 
       {fxGift && !liveClean && (
         <GiftEffect gift={fxGift} onDone={() => setFxGift(null)} />
+      )}
+
+      {/* A gift sent in this live broadcast fills the whole
+          screen for a few seconds — for me, the other broadcaster
+          and every viewer alike — then the clean live screen is
+          back. It never blocks taps underneath. */}
+      {liveClean && liveGifts.current && (
+        <LiveGiftEffect
+          key={liveGifts.current.id}
+          event={liveGifts.current}
+          onDone={liveGifts.done}
+        />
       )}
     </div>
   );

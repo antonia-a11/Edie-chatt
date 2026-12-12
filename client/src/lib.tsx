@@ -55,6 +55,7 @@ import eur350 from "./assets/edie-bankovka-350.jpg";
 import eur400 from "./assets/edie-bankovka-400.jpg";
 import eur450 from "./assets/edie-bankovka-450.jpg";
 import eur500 from "./assets/edie-bankovka-500.png";
+import levDarcek from "./assets/edie-lev-darcek.webp";
 
 // The currently selected UI language, mirrored here by the settings
 // provider so the plain formatting helpers below (used all over the
@@ -206,6 +207,9 @@ export const GIFT_ICONS: Record<string, LucideIcon> = {
 // coins, and the recipient is credited that value minus the
 // founder's flat 3.50 EUR share (taken from every gift).
 export const BANKNOTE_IMAGES: Record<string, string> = {
+  // Our own Ediechatt lion (crown + golden cape), first in the
+  // gallery: his roaring portrait, cropped to the tile's shape.
+  "lev-ediechatt": levDarcek,
   "banka-10": eur10,
   "banka-20": eur20,
   "banka-30": eur30,
@@ -239,6 +243,7 @@ export function banknoteImage(giftId: string | null | undefined): string | null 
 // while scrolling and the whole gallery jumped under the reader's
 // finger.
 export const BANKNOTE_DIMS: Record<string, { w: number; h: number }> = {
+  "lev-ediechatt": { w: 1200, h: 750 },
   "banka-10": { w: 1200, h: 750 },
   "banka-20": { w: 1200, h: 750 },
   "banka-30": { w: 1200, h: 800 },

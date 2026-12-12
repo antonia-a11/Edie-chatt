@@ -30,7 +30,6 @@ type CurrentUser,
 type LiveBroadcast,
 type LiveComment,
 type LiveDuel,
-type LiveGiftEvent,
 type LiveParticipant,
 } from "../lib";
 import { LivePeerManager } from "../livePeer";
@@ -38,6 +37,7 @@ import { playGiftSound } from "../sound";
 import { profileSummary } from "../profileInfo";
 import { useSettings } from "../settings";
 import { Avatar } from "./ChatList";
+import { LiveGiftEffect, useLiveGiftQueue } from "./GiftEffect";
 
 const FIELDS = actionFields<typeof Actions>();
 
@@ -487,7 +487,11 @@ function LiveViewer({
   const [duel, setDuel] = useState<LiveDuel | null>(broadcast.duel);
   const [comments, setComments] = useState<LiveComment[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
-  const [giftBanner, setGiftBanner] = useState<LiveGiftEvent | null>(null);
+  // Live gifts waiting for their full-screen moment (see
+  // LiveGiftEffect): every gift sent in this broadcast fills the
+  // whole screen for a few seconds, one after another, like the
+  // lion in a TikTok live — for viewers and guests alike.
+  const liveGifts = useLiveGiftQueue();
   const [giftPickerOpen, setGiftPickerOpen] = useState(false);
   const [liveMenuOpen, setLiveMenuOpen] = useState(false);
   const [giftRecipientId, setGiftRecipientId] = useState(broadcast.hostUserId);
@@ -506,7 +510,6 @@ function LiveViewer({
   const afterSignalIdRef = useRef(0);
   const afterCommentIdRef = useRef(0);
   const afterGiftIdRef = useRef(0);
-  const giftBannerTimerRef = useRef<number | null>(null);
 
   const peersRef = useRef<LivePeerManager | null>(null);
   if (!peersRef.current) {
@@ -525,17 +528,6 @@ function LiveViewer({
       shouldPublish: () => isGuestRef.current,
     });
   }
-
-  const showGiftBanner = (gift: LiveGiftEvent) => {
-    setGiftBanner(gift);
-    if (giftBannerTimerRef.current) {
-      window.clearTimeout(giftBannerTimerRef.current);
-    }
-    giftBannerTimerRef.current = window.setTimeout(
-      () => setGiftBanner(null),
-      4500,
-    );
-  };
 
   // Join, then poll the broadcast feed: participants, signals,
   // comments and gifts. Polling is the viewer heartbeat.
@@ -577,8 +569,8 @@ function LiveViewer({
             afterGiftIdRef.current,
             ...res.gifts.map((g) => g.id),
           );
-          const last = res.gifts[res.gifts.length - 1];
-          if (last) showGiftBanner(last);
+          // Every gift gets its full-screen effect, in order.
+          liveGifts.enqueue(res.gifts);
         }
         const roleOf = new Map(res.participants.map((p) => [p.userId, p.role]));
         for (const sig of res.signals) {
@@ -673,7 +665,10 @@ function LiveViewer({
       setError("");
       setGiftPickerOpen(false);
       afterGiftIdRef.current = Math.max(afterGiftIdRef.current, res.gift.id);
-      showGiftBanner(res.gift);
+      // My own gift plays the same full-screen effect on my
+      // screen as on everyone else's; the queue drops the copy
+      // the poll brings back.
+      liveGifts.enqueue([res.gift]);
       queryClient.invalidateQueries({ queryKey: ["shop"] });
     },
     onError: (e) => setError(e.message),
@@ -851,37 +846,15 @@ function LiveViewer({
             />
           )}
 
-          {giftBanner && (
-            <div
-              className={`pointer-events-none absolute inset-x-0 z-20 flex justify-start px-3 ${
-                duel?.status === "active" || duel?.status === "finished"
-                  ? "top-[calc(env(safe-area-inset-top,0px)+8.75rem)]"
-                  : "top-[calc(env(safe-area-inset-top,0px)+3.5rem)]"
-              }`}
-            >
-              <div className="flex max-w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-3xl bg-black/65 py-2 pl-2 pr-4 shadow-xl">
-                {banknoteImage(giftBanner.giftId) && (
-                  <img
-                    src={banknoteImage(giftBanner.giftId) ?? ""}
-                    alt=""
-                    className="h-10 w-auto rounded-lg"
-                  />
-                )}
-                <span className="min-w-0 text-sm font-extrabold leading-tight">
-                  {tu("liveGiftSent", {
-                    sender: giftBanner.senderName,
-                    gift: giftBanner.giftName,
-                    recipient: giftBanner.recipientName,
-                  })}
-                  <span className="flex items-center gap-1 text-cyan-300">
-                    <Diamond size={14} className="shrink-0" />
-                    {tu("liveGiftBrilianty", {
-                      count: formatBrilianty(giftBanner.brilianty),
-                    })}
-                  </span>
-                </span>
-              </div>
-            </div>
+          {/* A gift sent in this live fills the whole screen for
+              a few seconds, then the clean live screen is back.
+              It never blocks taps underneath. */}
+          {liveGifts.current && (
+            <LiveGiftEffect
+              key={liveGifts.current.id}
+              event={liveGifts.current}
+              onDone={liveGifts.done}
+            />
           )}
 
           {/* Chat comments float at the bottom-left, TikTok-style,

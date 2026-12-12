@@ -630,9 +630,10 @@ const SK_C = {
   buyPackAria: "Kúpiť {coins} mincí za {price}",
   loadingShop: "Načítavam obchod…",
   shopLoadError: "Obchod sa nepodarilo načítať.",
-  banknotesTitle: "Bankovky — jediné darčeky",
+  banknotesTitle: "Lev a bankovky Ediechatt",
+  gnLev: "Lev Ediechatt",
   banknotesText:
-    "Vlastné hracie bankovky Ediechatt ako darček — v hodnotách 10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 a 500 €, aké na svete neexistujú. Každá bankovka je náš vlastný zvlnený, skreslený obrázok s mačičkou a nápisom HRACIA BANKOVKA — nevyzerá ako skutočné peniaze a nie je to platidlo. Pri odoslaní sa bankovka zobrazí na celú obrazovku aj so zvukovým efektom. Kupujúci platí presne sumu na bankovke a príjemcovi sa hneď pripíše jej hodnota v minciach po odpočítaní 3,50 € pre zakladateľa; príjemca nič neplatí.",
+    "Náš vlastný lev Ediechatt s korunkou a zlatým plášťom za 300 € a vlastné hracie bankovky Ediechatt ako darček — v hodnotách 10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 a 500 €, aké na svete neexistujú. Každá bankovka je náš vlastný zvlnený, skreslený obrázok s mačičkou a nápisom HRACIA BANKOVKA — nevyzerá ako skutočné peniaze a nie je to platidlo. Pri odoslaní sa bankovka zobrazí na celú obrazovku aj so zvukovým efektom. Kupujúci platí presne sumu na bankovke a príjemcovi sa hneď pripíše jej hodnota v minciach po odpočítaní 3,50 € pre zakladateľa; príjemca nič neplatí.",
   banknoteCardAria:
     "Darček {name}: cena podľa nominálnej hodnoty {price}, {coins} mincí",
   uniformPriceLine:
@@ -2061,9 +2062,10 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   buyPackAria: "Buy {coins} coins for {price}",
   loadingShop: "Loading the shop…",
   shopLoadError: "The shop could not be loaded.",
-  banknotesTitle: "Banknotes — the only gifts",
+  banknotesTitle: "The lion and the Ediechatt banknotes",
+  gnLev: "Ediechatt Lion",
   banknotesText:
-    "Ediechatt's own play banknotes as a gift — in denominations of €10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 and 500 that do not exist in the real world. Every note is our own wavy, distorted picture with the kitten and the words PLAY BANKNOTE — it does not look like real money and it is not legal tender. When sent, the banknote appears full-screen with a sound effect. The buyer pays exactly the amount printed on the note, and the recipient is credited its value in coins right away, minus the founder's €3.50; the recipient pays nothing.",
+    "Our own Ediechatt lion with a crown and a golden cape for €300, and Ediechatt's own play banknotes as a gift — in denominations of €10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 and 500 that do not exist in the real world. Every note is our own wavy, distorted picture with the kitten and the words PLAY BANKNOTE — it does not look like real money and it is not legal tender. When sent, the banknote appears full-screen with a sound effect. The buyer pays exactly the amount printed on the note, and the recipient is credited its value in coins right away, minus the founder's €3.50; the recipient pays nothing.",
   banknoteCardAria:
     "Gift {name}: price at face value {price}, {coins} coins",
   uniformPriceLine: "Uniform price {price}",
@@ -3471,9 +3473,10 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   buyPackAria: "Koupit {coins} mincí za {price}",
   loadingShop: "Načítám obchod…",
   shopLoadError: "Obchod se nepodařilo načíst.",
-  banknotesTitle: "Bankovky — jediné dárky",
+  banknotesTitle: "Lev a bankovky Ediechatt",
+  gnLev: "Lev Ediechatt",
   banknotesText:
-    "Vlastní hrací bankovky Ediechatt jako dárek — v hodnotách 10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 a 500 €, jaké na světě neexistují. Každá bankovka je náš vlastní zvlněný, zkreslený obrázek s kočičkou a nápisem HRACÍ BANKOVKA — nevypadá jako skutečné peníze a není to platidlo. Při odeslání se bankovka zobrazí na celou obrazovku i se zvukovým efektem. Kupující platí přesně částku na bankovce a příjemci se hned připíše její hodnota v mincích po odečtení 3,50 € pro zakladatele; příjemce nic neplatí.",
+    "Náš vlastní lev Ediechatt s korunkou a zlatým pláštěm za 300 € a vlastní hrací bankovky Ediechatt jako dárek — v hodnotách 10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 a 500 €, jaké na světě neexistují. Každá bankovka je náš vlastní zvlněný, zkreslený obrázek s kočičkou a nápisem HRACÍ BANKOVKA — nevypadá jako skutečné peníze a není to platidlo. Při odeslání se bankovka zobrazí na celou obrazovku i se zvukovým efektem. Kupující platí přesně částku na bankovce a příjemci se hned připíše její hodnota v mincích po odečtení 3,50 € pro zakladatele; příjemce nic neplatí.",
   banknoteCardAria:
     "Dárek {name}: cena podle nominální hodnoty {price}, {coins} mincí",
   uniformPriceLine:
@@ -4882,9 +4885,10 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   buyPackAria: "{coins} Münzen für {price} kaufen",
   loadingShop: "Shop wird geladen…",
   shopLoadError: "Der Shop konnte nicht geladen werden.",
-  banknotesTitle: "Banknoten — die einzigen Geschenke",
+  banknotesTitle: "Der Löwe und die Ediechatt-Banknoten",
+  gnLev: "Ediechatt-Löwe",
   banknotesText:
-    "Ediechatts eigene Spielbanknoten als Geschenk — in Werten von 10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 und 500 €, die es auf der Welt nicht gibt. Jede Banknote ist unser eigenes welliges, verzerrtes Bild mit dem Kätzchen und der Aufschrift SPIELBANKNOTE — sie sieht nicht wie echtes Geld aus und ist kein Zahlungsmittel. Beim Senden erscheint die Banknote bildschirmfüllend mit Soundeffekt. Der Käufer zahlt genau den aufgedruckten Betrag, und dem Empfänger wird ihr Wert in Münzen sofort gutgeschrieben, abzüglich der 3,50 € für den Gründer; der Empfänger zahlt nichts.",
+    "Unser eigener Ediechatt-Löwe mit Krone und goldenem Umhang für 300 € und Ediechatts eigene Spielbanknoten als Geschenk — in Werten von 10, 20, 30, 40, 50, 60, 70, 80, 100, 150, 200, 250, 300, 350, 400, 450 und 500 €, die es auf der Welt nicht gibt. Jede Banknote ist unser eigenes welliges, verzerrtes Bild mit dem Kätzchen und der Aufschrift SPIELBANKNOTE — sie sieht nicht wie echtes Geld aus und ist kein Zahlungsmittel. Beim Senden erscheint die Banknote bildschirmfüllend mit Soundeffekt. Der Käufer zahlt genau den aufgedruckten Betrag, und dem Empfänger wird ihr Wert in Münzen sofort gutgeschrieben, abzüglich der 3,50 € für den Gründer; der Empfänger zahlt nichts.",
   banknoteCardAria:
     "Geschenk {name}: Preis zum Nennwert {price}, {coins} Münzen",
   uniformPriceLine: "Einheitlicher Preis {price}",
@@ -5779,6 +5783,7 @@ export function yesterdayWord(lang: string): string {
 // the selected language everywhere (the server only stores Slovak
 // display names; the id is the stable key).
 const GIFT_NAME_KEYS: Record<string, UKey> = {
+  "lev-ediechatt": "gnLev",
   "tancujuce-mysky": "gnMysky",
   "zlaty-klavir": "gnKlavir",
   srdce: "gnSrdce",

@@ -957,3 +957,172 @@ body::after {
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
     0 4px 12px rgba(74, 50, 0, 0.12);
 }
+
+/* ---- Live gift effect: our own Ediechatt lion in 3D --------------------- */
+/* A banknote gift sent during a live broadcast plays like the
+   lion in a TikTok live, but with our own lion — crown on his
+   head, golden cape on his back — in a 3D scene: first he runs
+   across the screen while the jungle animals approach behind him
+   (the camera sweeps from the lion to the animals and pushes in),
+   then he is alone filling the whole screen and roars, sound
+   rings bursting from his mouth, banknotes raining in the front
+   layer. Layers sit at different depths (translateZ) inside a
+   perspective stage, so the scene has real 3D depth. The duration
+   is set inline from the gift's value (see liveGiftDurationMs in
+   GiftEffect.tsx); keyframes are percentages of that duration. */
+.live-gift-overlay {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.08) 0%,
+    rgba(0, 0, 0, 0.42) 78%,
+    rgba(0, 0, 0, 0.62) 100%
+  );
+  animation: live-gift-overlay ease-in-out both;
+}
+@keyframes live-gift-overlay {
+  0% { opacity: 0; }
+  6% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.live-gift-3d {
+  perspective: 900px;
+  transform-style: preserve-3d;
+}
+/* The run: in from the left in 3D, camera sweeping from the lion
+   to the approaching animals while pushing closer, then the
+   whole jungle scene fades as the lion appears alone. */
+.live-gift-lion-run {
+  opacity: 0;
+  animation: live-gift-lion-run cubic-bezier(0.22, 0.9, 0.28, 1) both;
+  will-change: transform, opacity, object-position;
+}
+@keyframes live-gift-lion-run {
+  0% {
+    opacity: 0;
+    object-position: 8% 50%;
+    transform: translateX(-7%) translateZ(-160px) rotateY(-9deg) scale(1.12);
+  }
+  8% { opacity: 1; }
+  30% {
+    object-position: 46% 50%;
+    transform: translateX(0) translateZ(-40px) rotateY(-3deg) scale(1.18);
+  }
+  46% {
+    opacity: 1;
+    object-position: 84% 50%;
+    transform: translateX(2%) translateZ(30px) rotateY(3deg) scale(1.26);
+  }
+  54% {
+    opacity: 0;
+    object-position: 92% 50%;
+    transform: translateX(3%) translateZ(90px) rotateY(5deg) scale(1.32);
+  }
+  100% { opacity: 0; }
+}
+/* The roar: the lion alone, huge, turning to face us in 3D,
+   shaking with the roar, then settling before he leaves. */
+.live-gift-lion-roar {
+  opacity: 0;
+  object-position: 50% 38%;
+  animation: live-gift-lion-roar cubic-bezier(0.22, 0.9, 0.28, 1) both;
+  will-change: transform, opacity;
+}
+@keyframes live-gift-lion-roar {
+  0%, 44% {
+    opacity: 0;
+    transform: translateZ(-220px) rotateY(11deg) rotateX(3deg) scale(0.92);
+  }
+  54% {
+    opacity: 1;
+    transform: translateZ(40px) rotateY(0deg) rotateX(0deg) scale(1.04);
+  }
+  58% { transform: translate(0.6%, -0.4%) translateZ(55px) rotate(-0.7deg) scale(1.06); }
+  62% { transform: translate(-0.6%, 0.4%) translateZ(55px) rotate(0.7deg) scale(1.06); }
+  66% { transform: translate(0.5%, 0.3%) translateZ(50px) rotate(-0.5deg) scale(1.07); }
+  70% { transform: translate(-0.4%, -0.3%) translateZ(50px) rotate(0.4deg) scale(1.07); }
+  78% { transform: translateZ(45px) rotateY(-2deg) scale(1.09); opacity: 1; }
+  92% { transform: translateZ(70px) rotateY(-3deg) scale(1.13); opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translateZ(160px) rotateY(-5deg) scale(1.2);
+  }
+}
+.live-gift-glow {
+  background: radial-gradient(
+    circle,
+    rgba(255, 210, 63, 0.42) 0%,
+    rgba(255, 180, 0, 0.22) 42%,
+    rgba(255, 180, 0, 0) 68%
+  );
+  animation: live-gift-glow ease-in-out both;
+}
+@keyframes live-gift-glow {
+  0%, 44% { opacity: 0; transform: translate(-50%, -50%) scale(0.55); }
+  56% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  76% { opacity: 0.85; transform: translate(-50%, -50%) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.18); }
+}
+/* Sound rings bursting from the roaring mouth, in the front
+   layer of the 3D scene. Delay is set inline to the roar moment. */
+.live-gift-roar-ring {
+  opacity: 0;
+  transform: translate(-50%, -50%) translateZ(130px) scale(0.25);
+  box-shadow:
+    0 0 22px rgba(255, 200, 40, 0.65),
+    inset 0 0 22px rgba(255, 200, 40, 0.4);
+  animation: live-gift-roar-ring 1.5s ease-out both;
+  will-change: transform, opacity;
+}
+@keyframes live-gift-roar-ring {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateZ(130px) scale(0.25);
+  }
+  18% { opacity: 0.95; }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateZ(190px) scale(2.6);
+  }
+}
+.live-gift-rain {
+  opacity: 0;
+  animation: live-gift-rain linear both;
+  will-change: transform, opacity;
+}
+@keyframes live-gift-rain {
+  0% { transform: translateY(-22vh) translateZ(150px) rotate(-24deg); opacity: 0; }
+  10% { opacity: 0.95; }
+  82% { opacity: 0.95; }
+  100% { transform: translateY(112vh) translateZ(150px) rotate(320deg); opacity: 0; }
+}
+.live-gift-caption {
+  transform: translateZ(80px);
+  animation: live-gift-caption ease-in-out both;
+}
+@keyframes live-gift-caption {
+  0%, 10% { opacity: 0; transform: translateY(18px); }
+  18% { opacity: 1; transform: translateY(0); }
+  88% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-gift-overlay,
+  .live-gift-glow,
+  .live-gift-caption {
+    animation: none;
+    opacity: 1;
+  }
+  .live-gift-lion-run,
+  .live-gift-roar-ring,
+  .live-gift-rain {
+    animation: none;
+    opacity: 0;
+  }
+  .live-gift-lion-roar {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

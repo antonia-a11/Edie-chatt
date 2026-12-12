@@ -89,11 +89,29 @@ const BANKNOTES: GiftDef[] = [
   { id: "banka-500", name: "Bankovka Ediechatt 500 €", icon: "banknote", coins: 50000, eurCents: 50000, color: "#862E9C", bg: "#F3E5F9" },
 ];
 
-// The gift catalog is exactly the banknotes above — nothing else.
-// Every other gift (the classic gifts, the luxury series, the video
-// gift, the picture gift and the sender's own photo/video gifts) was
-// removed at the owner's request.
-const GIFTS: GiftDef[] = [...BANKNOTES];
+// Our own Ediechatt lion, added to the gallery at the owner's
+// request ("A hned ho pridáš do našej galérie"): the lion with a
+// crown on his head and a golden cape, the grand gift of the live
+// broadcast — he runs in with the jungle animals and then roars
+// alone full-screen. He stands first in the gallery and costs
+// 300 EUR = 30 000 coins, at exactly the banknote terms: the
+// recipient is credited the value minus the founder's flat
+// 3.50 EUR share (in a live broadcast as brilianty).
+const LION_GIFT: GiftDef = {
+  id: "lev-ediechatt",
+  name: "Lev Ediechatt",
+  icon: "crown",
+  coins: 30000,
+  eurCents: 30000,
+  color: "#96700A",
+  bg: "#FBF3D3",
+};
+
+// The gift catalog is the lion above and the banknotes — nothing
+// else. Every other gift (the classic gifts, the luxury series,
+// the video gift, the picture gift and the sender's own
+// photo/video gifts) was removed at the owner's request.
+const GIFTS: GiftDef[] = [LION_GIFT, ...BANKNOTES];
 
 const PACKS: PackDef[] = [
   { id: "pack-100", coins: 100, eurCents: 99, label: "Na skúšku" },
@@ -355,7 +373,7 @@ const SESSION_DAYS = 30;
 // Art. 6(1)(b) and (c)). The current terms
 // version; when it changes, everyone must accept the new version
 // through the age gate again.
-const TERMS_VERSION = "18plus-v22-2026-12-12";
+const TERMS_VERSION = "18plus-v23-2026-12-12";
 const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 void TERMS_EFFECTIVE_LABEL;
 
@@ -8488,7 +8506,7 @@ export const Actions = {
 
   sendLiveGift: defineAction({
     description:
-      "Sends an Ediechatt banknote gift during a live broadcast to either of the two people in the call, at exactly the chat-gift terms: the sender pays the banknote's face value in coins from their Bankomat, the recipient is credited the value minus the founder's flat 3.50 EUR share into their own Bankomat as brilianty (1 briliant = 1 credited coin), recorded in both histories and the owner revenue ledger, and everyone watching sees the gift pop up on the picture. While a duel runs, a viewer's gift also counts its brilianty into the recipient's duel score. Fails when the balance is too low.",
+      "Sends an Ediechatt banknote gift during a live broadcast to either of the two people in the call, at exactly the chat-gift terms: the sender pays the banknote's face value in coins from their Bankomat, the recipient is credited the value minus the founder's flat 3.50 EUR share into their own Bankomat as brilianty (1 briliant = 1 credited coin), recorded in both histories and the owner revenue ledger, and the gift fills the whole screen for a few seconds for everyone in the broadcast — the sender, both people in the call and every viewer — like the big gifts in a TikTok live, longer for a bigger banknote. While a duel runs, the gift also counts its brilianty into the recipient's duel score. Fails when the balance is too low.",
     request: z.object({
       token: tokenField,
       liveId: z.number().int().positive(),

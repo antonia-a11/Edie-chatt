@@ -11,7 +11,7 @@ import { useSettings } from "../settings";
 // operator is established in Germany. The legally binding text is
 // Slovak; the version string and the effective date below must match
 // TERMS_VERSION in server actions.
-export const TERMS_VERSION_LABEL = "18plus-v22-2026-12-12";
+export const TERMS_VERSION_LABEL = "18plus-v23-2026-12-12";
 export const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 
 /** The red 18+ pill shown in the header, on the auth screen and in the
@@ -451,7 +451,13 @@ export function TermsContent() {
         </p>
         <p>
           Darčeky: v galérii darčekov sú len vlastné hracie bankovky
-          Edie chatt — žiadne iné darčeky sa neponúkajú. Z ceny
+          Edie chatt a náš vlastný lev Ediechatt s korunkou na hlave
+          a zlatým plášťom za 300 € (30 000 mincí) — žiadne iné
+          darčeky sa neponúkajú. Lev sa pri odoslaní v live
+          vysielaní ukáže cez celú obrazovku všetkým v live —
+          najprv beží a za ním sa približujú zvieratá z džungle,
+          potom je sám na celú obrazovku a reve; rovnaký efekt má
+          v live každý poslaný darček. Z ceny
           KAŽDÉHO darčeka — bez výnimky a bez percent — dostane
           zakladateľ Edie chatt pevný podiel 3,50 € a príjemcovi sa
           pripíše zvyšok hodnoty darčeka v minciach (podrobnosti
@@ -965,8 +971,8 @@ export function TermsContent() {
             12.5 Darčeky.
           </strong>{" "}
           V galérii darčekov sú len vlastné hracie bankovky Edie
-          chatt; iné darčeky — vrátane vlastných foto a video
-          darčekov — sa neponúkajú a nedajú sa poslať.
+          chatt a lev Ediechatt; iné darčeky — vrátane vlastných
+          foto a video darčekov — sa neponúkajú a nedajú sa poslať.
         </p>
         <p>
           <strong className="text-[var(--text)]">
@@ -1384,7 +1390,7 @@ export function TermsContent() {
         </p>
         <p>
           Darčeky v live vysielaní sú len vlastné hracie bankovky
-          Edie chatt a platia pre ne rovnaké ceny a poplatky ako
+          Edie chatt a lev Ediechatt a platia pre ne rovnaké ceny a poplatky ako
           v galérii darčekov podľa bodov 6 a 7: bankovka stojí presne
           svoju nominálnu hodnotu v minciach, z každého darčeka
           dostane zakladateľ pevný podiel 3,50 € a zvyšok hodnoty

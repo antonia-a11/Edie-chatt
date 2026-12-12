@@ -615,3 +615,102 @@ export function playGiftSound(kind: "banknote" | "classic"): () => void {
   window.setTimeout(stop, 2600);
   return stop;
 }
+
+// ---- The Ediechatt lion roar -------------------------------------------
+//
+// Our own lion gift in a live broadcast ends with the lion alone
+// full-screen, roaring — so he needs a roar. Synthesized live with
+// WebAudio, no audio file: a deep sawtooth growl whose pitch rises
+// and falls like a real roar, a sub-bass sine under it, a breath of
+// filtered noise for the throat, and a slow amplitude tremor (the
+// "rrr" of the roar) from a low-frequency oscillator on the gain.
+// Best-effort like every sound here; returns a stop function.
+
+export function playLionRoar(): () => void {
+  const ac = audioContext();
+  if (!ac) return () => {};
+  const master = ac.createGain();
+  master.gain.value = 1;
+  master.connect(ac.destination);
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    try {
+      master.gain.cancelScheduledValues(ac.currentTime);
+      master.gain.setValueAtTime(0, ac.currentTime);
+      master.disconnect();
+    } catch {
+      // already silent
+    }
+  };
+  try {
+    const t0 = ac.currentTime;
+    const dur = 1.9;
+    // The roar envelope: fast attack, long powerful hold, slow fall.
+    const env = ac.createGain();
+    env.gain.setValueAtTime(0, t0);
+    env.gain.linearRampToValueAtTime(0.5, t0 + 0.14);
+    env.gain.setValueAtTime(0.5, t0 + dur * 0.55);
+    env.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    // Tremor: the growling "rrr" riding on the whole roar.
+    const tremor = ac.createOscillator();
+    tremor.type = "sine";
+    tremor.frequency.setValueAtTime(23, t0);
+    tremor.frequency.linearRampToValueAtTime(17, t0 + dur);
+    const tremorGain = ac.createGain();
+    tremorGain.gain.value = 0.16;
+    tremor.connect(tremorGain).connect(env.gain);
+    tremor.start(t0);
+    tremor.stop(t0 + dur + 0.05);
+    // Throat filter: dark and chesty, opening as the roar rises.
+    const throat = ac.createBiquadFilter();
+    throat.type = "lowpass";
+    throat.frequency.setValueAtTime(420, t0);
+    throat.frequency.linearRampToValueAtTime(950, t0 + 0.35);
+    throat.frequency.linearRampToValueAtTime(380, t0 + dur);
+    throat.Q.value = 2.2;
+    throat.connect(env).connect(master);
+    // The voice: two detuned saws sweeping up then down, plus sub.
+    const voice = (type: OscillatorType, from: number, peak: number, detune: number) => {
+      const osc = ac.createOscillator();
+      osc.type = type;
+      osc.detune.value = detune;
+      osc.frequency.setValueAtTime(from, t0);
+      osc.frequency.exponentialRampToValueAtTime(from * 1.55, t0 + 0.32);
+      osc.frequency.setValueAtTime(from * 1.55, t0 + dur * 0.5);
+      osc.frequency.exponentialRampToValueAtTime(from * 0.82, t0 + dur);
+      const g = ac.createGain();
+      g.gain.value = peak;
+      osc.connect(g).connect(throat);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.05);
+    };
+    voice("sawtooth", 82, 0.55, 0);
+    voice("sawtooth", 82, 0.4, 9);
+    voice("square", 55, 0.35, -6);
+    voice("sine", 41, 0.8, 0);
+    // Breath noise through a bandpass, following the same envelope.
+    const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+    const buffer = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const breath = ac.createBufferSource();
+    breath.buffer = buffer;
+    const breathFilter = ac.createBiquadFilter();
+    breathFilter.type = "bandpass";
+    breathFilter.frequency.setValueAtTime(520, t0);
+    breathFilter.frequency.linearRampToValueAtTime(880, t0 + 0.35);
+    breathFilter.frequency.linearRampToValueAtTime(420, t0 + dur);
+    breathFilter.Q.value = 0.9;
+    const breathGain = ac.createGain();
+    breathGain.gain.value = 0.22;
+    breath.connect(breathFilter).connect(breathGain).connect(env);
+    breath.start(t0);
+    breath.stop(t0 + dur + 0.05);
+  } catch {
+    // Audio is decorative; never let it break the effect.
+  }
+  window.setTimeout(stop, 2200);
+  return stop;
+}
