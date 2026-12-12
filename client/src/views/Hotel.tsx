@@ -1476,10 +1476,9 @@ export function HotelRoomView({
 
       <HotelGiftSection token={token} roomNumber={roomNumber} />
 
-      <p className="mx-4 mt-3 flex items-center gap-1.5 text-xs font-semibold text-[var(--dim)]">
-        <Clock size={13} />
-        {tu("hDelete24Note")}
-      </p>
+      {/* No permanent 24-hour-deletion note in the room either: that
+          notice appears only once, with a read-confirmation button,
+          and disappears for good once confirmed (see App.tsx). */}
 
       <div className="px-4 py-3">
         {messagesQuery.isPending && (

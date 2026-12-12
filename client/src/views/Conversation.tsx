@@ -946,14 +946,12 @@ export function Conversation({
           )}
         </div>
       </header>
-      {/* Owner's warning (11 Dec 2026): everything people write and
-          send each other — messages, photos and videos — is deleted
-          by the system automatically after 24 hours, so a photo or
-          video worth keeping must be downloaded into one's own
-          gallery in time. */}
-      <p className="mx-4 mt-2 rounded-2xl bg-amber-50 px-3 py-2 text-[13px] font-semibold leading-snug text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-        {tu("chatAutoDeleteNote")}
-      </p>
+      {/* The warning that messages, photos and videos are deleted
+          automatically after 24 hours is NOT a permanent banner in
+          every chat any more (owner's instruction, 12 Dec 2026): it
+          appears only once, as a notice with a read-confirmation
+          button (see App.tsx), and as soon as the person confirms
+          it, it disappears from the display for good. */}
       {safetyError && (
         <p className="mx-4 mt-2 rounded-2xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
           {safetyError}

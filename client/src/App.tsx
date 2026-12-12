@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 Building2,
+Clock,
 Gift,
 HeartHandshake,
 Landmark,
@@ -109,6 +110,15 @@ function AppInner() {
   const [videoPickerOpen, setVideoPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  // The one-time notice that messages, photos and videos are deleted
+  // automatically after 24 hours (owner's instruction, 12 Dec 2026):
+  // it appears only once, with a read-confirmation button, and as
+  // soon as the person confirms it, it disappears from the display
+  // and never appears again for their account (the confirmation is
+  // saved on the server). deleteNoticeHidden hides it the instant
+  // the button is tapped, before the save even returns.
+  const [deleteNoticeHidden, setDeleteNoticeHidden] = useState(false);
+  const [deleteNoticeError, setDeleteNoticeError] = useState("");
   // The virtual ATM, opened from the Menu and the Bankomat buttons.
   // Its setup (consent, bank account, PIN) runs inside the machine
   // the first time it is opened — right after registering, the
@@ -267,8 +277,28 @@ function AppInner() {
       setAtmOpen(false);
       setAtmHotelIntent(null);
       setPaidHotelRoom(null);
+      setDeleteNoticeHidden(false);
+      setDeleteNoticeError("");
       setTab("friends");
       queryClient.clear();
+    },
+  });
+
+  // Confirming the one-time 24-hour-deletion notice: the notice is
+  // hidden from the display immediately on the tap (see the button
+  // below); this saves the read-confirmation on the account so the
+  // notice never appears again. If saving fails, the notice comes
+  // back with the error, so the confirmation is never silently lost.
+  const confirmDeleteNotice = useMutation({
+    mutationFn: () => api.confirmDeleteNotice({ token }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["me", token], { user: data.user });
+    },
+    onError: (error) => {
+      setDeleteNoticeHidden(false);
+      setDeleteNoticeError(
+        error instanceof Error ? error.message : String(error),
+      );
     },
   });
 
@@ -288,6 +318,8 @@ function AppInner() {
     setOpenContact(null);
     setReceiptChatOpen(false);
     setOpenHotelRoom(null);
+    setDeleteNoticeHidden(false);
+    setDeleteNoticeError("");
   };
 
   const openChatById = (contactId: number) => {
@@ -986,6 +1018,82 @@ function AppInner() {
           }}
         />
       )}
+
+      {/* One-time notice (owner's instruction, 12 Dec 2026): messages,
+          photos and videos in Ediechatt are deleted automatically
+          after 24 hours. It appears only once — there is no close
+          cross and tapping outside does nothing; the only way past
+          it is the read-confirmation button, and the moment the
+          person taps it the notice disappears from the display and
+          never appears again for their account. A ringing or running
+          call steps in front of it, so a call is never missed
+          because of the notice. */}
+      {!user.deleteNoticeConfirmed &&
+        !deleteNoticeHidden &&
+        !activeCall &&
+        !incomingCall &&
+        !callInvite && (
+          <div
+            className="fixed inset-0 z-[65] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={tu("deleteNoticeTitle")}
+          >
+            <div
+              className="w-full max-w-md rounded-[28px] p-5 pb-safe shadow-2xl"
+              style={{
+                background:
+                  "linear-gradient(160deg,#16386b 0%,#0f2a52 55%,#0a1c3a 100%)",
+                border: "1px solid rgba(255,210,63,0.65)",
+                boxShadow:
+                  "inset 0 1px 0 rgba(255,255,255,0.35), 0 24px 60px rgba(0,0,0,0.55), 0 0 32px rgba(255,190,0,0.28)",
+              }}
+            >
+              <div className="mb-3 flex items-center gap-3">
+                <span
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[#4a3200]"
+                  style={{
+                    background:
+                      "linear-gradient(135deg,#ffe066,#ffd23f 45%,#f5a623)",
+                  }}
+                >
+                  <Clock size={26} />
+                </span>
+                <h2 className="min-w-0 flex-1 text-xl font-black leading-tight text-white">
+                  {tu("deleteNoticeTitle")}
+                </h2>
+              </div>
+              <p className="text-base font-semibold leading-relaxed text-white/90">
+                {tu("chatAutoDeleteNote")}
+              </p>
+              {deleteNoticeError && (
+                <p className="mt-3 rounded-2xl bg-red-500/20 px-3 py-2 text-sm font-bold text-red-100">
+                  {deleteNoticeError}
+                </p>
+              )}
+              <button
+                type="button"
+                aria-label={tu("deleteNoticeConfirmBtn")}
+                onClick={() => {
+                  // Gone from the display the instant it is confirmed;
+                  // the mutation only records the confirmation.
+                  setDeleteNoticeError("");
+                  setDeleteNoticeHidden(true);
+                  confirmDeleteNotice.mutate();
+                }}
+                className="mt-5 flex min-h-[56px] w-full items-center justify-center rounded-full px-5 py-3 text-center text-base font-black leading-tight text-[#4a3200]"
+                style={{
+                  background:
+                    "linear-gradient(135deg,#ffe066,#ffd23f 45%,#f5a623)",
+                  boxShadow:
+                    "inset 0 1px 0 rgba(255,255,255,0.65), 0 10px 24px rgba(120,80,0,0.45), 0 0 18px rgba(255,190,0,0.55)",
+                }}
+              >
+                {tu("deleteNoticeConfirmBtn")}
+              </button>
+            </div>
+          </div>
+        )}
 
       {activeCall && (
         <CallScreen

@@ -771,8 +771,10 @@ export function TermsContent() {
           fotku alebo video včas — do 24 hodín od odoslania —
           stiahnuť do svojej galérie. Po uplynutí 24 hodín je fotka
           alebo video z chatu odstránené a stiahnuť sa už nedá;
-          prevádzkovateľ ho nevie obnoviť. Rovnaké upozornenie je
-          zobrazené priamo v každom chate a v miestnosti.
+          prevádzkovateľ ho nevie obnoviť. Toto upozornenie sa
+          človeku v aplikácii zobrazí len raz; potvrdí, že si ho
+          prečítal, a hneď po potvrdení z displeja zmizne a už sa
+          mu nezobrazí.
         </p>
         <p>
           Tvoje práva: prístup k údajom, ich oprava, vymazanie,

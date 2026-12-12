@@ -71,6 +71,12 @@ export const users = pgTable("users", {
     mode: "date",
     precision: 3,
   }),
+  // One-time 24-hour-deletion notice read-confirmation (synced
+  // 12 Dec 2026): null = not confirmed yet, show the notice once.
+  deleteNoticeConfirmedAt: timestamp("delete_notice_confirmed_at", {
+    mode: "date",
+    precision: 3,
+  }),
   createdAt: timestamp("created_at", { mode: "date", precision: 3 })
     .notNull()
     .$defaultFn(() => new Date()),

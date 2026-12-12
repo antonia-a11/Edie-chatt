@@ -170,6 +170,14 @@ export const GENERATED_FIELDS = {
       "maxLength": 60
     }
   },
+  "confirmDeleteNotice": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    }
+  },
   "listContacts": {
     "token": {
       "name": "token",

@@ -784,6 +784,10 @@ async function publicUser(ctx: Ctx, u: UserRow) {
     // accounts on their next sign-in) and only then lets the person
     // into the friends room.
     profileCompleted: u.profileCompletedAt != null,
+    // True once the person confirmed they read the one-time notice
+    // about the automatic 24-hour deletion — the app then never
+    // shows that notice to them again.
+    deleteNoticeConfirmed: u.deleteNoticeConfirmedAt != null,
   };
 }
 
@@ -3671,6 +3675,11 @@ const userShape = z.object({
   // country) and whether it has been filled in completely once.
   ...profileShapeFields,
   profileCompleted: z.boolean(),
+  // Whether the person already confirmed reading the one-time notice
+  // that messages, photos and videos are deleted automatically after
+  // 24 hours. While false, the app shows the notice once, with a
+  // read-confirmation button; after confirming it never shows again.
+  deleteNoticeConfirmed: z.boolean(),
 });
 
 // The 18+ confirmation fields shared by registration and the age gate.
@@ -4671,6 +4680,31 @@ export const Actions = {
         .where(eq(schema.users.id, me.id));
       ctx.invalidateQueries();
       return { user: await publicUser(ctx, { ...me, ...values }) };
+    },
+  }),
+
+  confirmDeleteNotice: defineAction({
+    description:
+      "Records that the signed-in user confirmed they read the one-time notice that messages, photos and videos in Ediechatt are deleted automatically after 24 hours and video calls are not recorded. The notice appears only once: as soon as the person confirms it, it disappears from the display and is never shown to this account again.",
+    request: z.object({ token: tokenField }),
+    response: z.object({ user: userShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const confirmedAt = me.deleteNoticeConfirmedAt ?? new Date();
+      if (me.deleteNoticeConfirmedAt == null) {
+        await db
+          .update(schema.users)
+          .set({ deleteNoticeConfirmedAt: confirmedAt })
+          .where(eq(schema.users.id, me.id));
+      }
+      ctx.invalidateQueries();
+      return {
+        user: await publicUser(ctx, {
+          ...me,
+          deleteNoticeConfirmedAt: confirmedAt,
+        }),
+      };
     },
   }),
 
