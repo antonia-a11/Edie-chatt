@@ -247,8 +247,9 @@ const SK_A = {
   duelExpiredNote: "Návrh duelu vypršal bez odpovede.",
   duelCancelledNote: "Návrh duelu bol zrušený.",
   liveChallengeText:
-    "{name} ti posiela súhlas na live vysielanie. Keď ho potvrdíš, {name} vedľa profilu prepne videohovor na živé vysielanie a ľudia v miestnosti priateľov vás budú môcť sledovať, písať komentáre a posielať darčeky. Potvrdíš súhlas?",
-  liveAccept: "Potvrdiť súhlas",
+    "{name} ti posiela súhlas na live vysielanie. Keď ho potvrdíš, {name} vedľa profilu prepne videohovor na živé vysielanie a ľudia v miestnosti priateľov vás budú môcť sledovať, písať komentáre a posielať darčeky. Súhlasíš?",
+  liveAccept: "Súhlasím",
+  liveDecline: "Nesúhlasím",
   liveWaitingText:
     "Poslal si {name} súhlas na live vysielanie. Čaká sa, kým ho potvrdí — potom vedľa profilu prepneš videohovor na živé vysielanie.",
   liveSendConsent: "Poslať súhlas na live",
@@ -1690,8 +1691,9 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   duelExpiredNote: "The duel proposal expired without an answer.",
   duelCancelledNote: "The duel proposal was withdrawn.",
   liveChallengeText:
-    "{name} sends you a consent request for a live broadcast. When you confirm it, {name} will switch the video call to live beside their profile and people in the friends room will be able to watch you, write comments and send gifts. Confirm the consent?",
-  liveAccept: "Confirm consent",
+    "{name} sends you a consent request for a live broadcast. When you confirm it, {name} will switch the video call to live beside their profile and people in the friends room will be able to watch you, write comments and send gifts. Do you agree?",
+  liveAccept: "I agree",
+  liveDecline: "I do not agree",
   liveWaitingText:
     "You sent {name} the consent request for a live broadcast. Waiting for them to confirm it — then you switch the video call to live beside your profile.",
   liveSendConsent: "Send live consent",
@@ -3085,8 +3087,9 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   duelExpiredNote: "Návrh duelu vypršel bez odpovědi.",
   duelCancelledNote: "Návrh duelu byl zrušen.",
   liveChallengeText:
-    "{name} ti posílá souhlas s živým vysíláním. Když ho potvrdíš, {name} vedle profilu přepne videohovor na živé vysílání a lidé v místnosti přátel vás budou moci sledovat, psát komentáře a posílat dárky. Potvrdíš souhlas?",
-  liveAccept: "Potvrdit souhlas",
+    "{name} ti posílá souhlas s živým vysíláním. Když ho potvrdíš, {name} vedle profilu přepne videohovor na živé vysílání a lidé v místnosti přátel vás budou moci sledovat, psát komentáře a posílat dárky. Souhlasíš?",
+  liveAccept: "Souhlasím",
+  liveDecline: "Nesouhlasím",
   liveWaitingText:
     "Poslal jsi {name} souhlas s živým vysíláním. Čeká se, až ho potvrdí — potom vedle profilu přepneš videohovor na živé vysílání.",
   liveSendConsent: "Poslat souhlas s live",
@@ -4496,8 +4499,9 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   duelExpiredNote: "Der Duellvorschlag ist ohne Antwort abgelaufen.",
   duelCancelledNote: "Der Duellvorschlag wurde zurückgenommen.",
   liveChallengeText:
-    "{name} sendet dir eine Zustimmung zur Live-Übertragung. Wenn du sie bestätigst, schaltet {name} den Videoanruf neben dem Profil live und die Leute im Freundesraum können euch sehen, Kommentare schreiben und Geschenke senden. Zustimmung bestätigen?",
-  liveAccept: "Zustimmung bestätigen",
+    "{name} sendet dir eine Zustimmung zur Live-Übertragung. Wenn du sie bestätigst, schaltet {name} den Videoanruf neben dem Profil live und die Leute im Freundesraum können euch sehen, Kommentare schreiben und Geschenke senden. Stimmst du zu?",
+  liveAccept: "Ich stimme zu",
+  liveDecline: "Ich stimme nicht zu",
   liveWaitingText:
     "Du hast {name} die Zustimmung zur Live-Übertragung gesendet. Es wird gewartet, bis sie bestätigt wird — dann schaltest du den Videoanruf neben deinem Profil live.",
   liveSendConsent: "Live-Zustimmung senden",

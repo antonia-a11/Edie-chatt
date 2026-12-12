@@ -2013,26 +2013,33 @@ export function CallScreen({
     duel?.status === "pending" && duel.opponentUserId === myLiveUserId;
   const duelProposedByMe =
     duel?.status === "pending" && duel.challengerUserId === myLiveUserId;
-  // The live proposal, and which side of it I am on: my own user
-  // id comes from the server (see myUserId above), so the consent
-  // request appears to the person it was sent to.
+  // The live proposal, and which side of it I am on. The consent
+  // is sent only by the person who called first, so on THIS phone
+  // the side is known locally and cannot be confused: the phone
+  // the call came in on (isIncoming) is the one that must agree
+  // and gets the big "Súhlasím" button, the phone that called out
+  // waits for the answer. The server user ids are kept as a second
+  // signal, but they no longer decide alone — when they did, the
+  // second phone could show the sender's own waiting message
+  // ("Poslal si … súhlas") with no "Súhlasím" button at all.
   const myProposalUserId = myUserId;
   const liveChallengedMe =
     !liveBroadcast &&
     liveProposal?.status === "pending" &&
-    liveProposal.partnerUserId === myProposalUserId;
+    (isIncoming || liveProposal.partnerUserId === myProposalUserId);
   const liveProposedByMe =
     !liveBroadcast &&
     liveProposal?.status === "pending" &&
-    liveProposal.proposerUserId === myProposalUserId;
+    !isIncoming &&
+    liveProposal.partnerUserId !== myProposalUserId;
   const liveConsentedForMe =
     !liveBroadcast &&
     liveProposal?.status === "consented" &&
-    liveProposal.proposerUserId === myProposalUserId;
+    !isIncoming;
   const liveConsentedByMe =
     !liveBroadcast &&
     liveProposal?.status === "consented" &&
-    liveProposal.partnerUserId === myProposalUserId;
+    (isIncoming || liveProposal.partnerUserId === myProposalUserId);
 
   return (
     <div
@@ -2464,6 +2471,51 @@ export function CallScreen({
         </div>
       )}
 
+      {/* The live consent on the phone it was sent to: a big card
+          in the middle of the screen with a big "Súhlasím" button
+          (and "Nesúhlasím" beside it), so the person who was
+          called can always see and tap it. It stays until they
+          answer or the request expires. */}
+      {liveChallengedMe && liveProposal && (
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center px-4">
+          <div
+            role="alertdialog"
+            aria-label={tu("liveAccept")}
+            className="pointer-events-auto flex w-full max-w-md flex-col items-center gap-3 rounded-3xl bg-red-600 px-5 py-5 text-center text-white shadow-2xl ring-2 ring-white"
+          >
+            <p className="flex items-center gap-2 text-base font-extrabold leading-snug">
+              <Radio size={22} className="shrink-0" />
+              {tu("liveChallengeText", { name: liveProposal.proposerName })}
+            </p>
+            {liveError && (
+              <p className="rounded-full bg-black/35 px-4 py-2 text-sm font-bold text-red-100">
+                {liveError}
+              </p>
+            )}
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+              <button
+                type="button"
+                disabled={liveBusy}
+                onClick={() => void respondLive(true)}
+                aria-label={tu("liveAccept")}
+                className="flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-white px-6 text-lg font-black text-red-700 shadow disabled:opacity-60"
+              >
+                <Check size={22} /> {tu("liveAccept")}
+              </button>
+              <button
+                type="button"
+                disabled={liveBusy}
+                onClick={() => void respondLive(false)}
+                aria-label={tu("liveDecline")}
+                className="h-14 flex-1 rounded-full bg-black/30 px-6 text-lg font-extrabold text-white disabled:opacity-60"
+              >
+                {tu("liveDecline")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Controls: the gift button row sits above the round call buttons,
           so gifts are always one tap away while the call is live. The
           block is positioned (relative z-20) on purpose: with live video
@@ -2563,42 +2615,14 @@ export function CallScreen({
             </button>
           </div>
         )}
-        {liveError && (
+        {liveError && !liveChallengedMe && (
           <p className="max-w-sm rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-red-200">
             {liveError}
           </p>
         )}
-        {/* Agreeing to go live: the proposal waits here for the
-            other person's answer — the broadcast starts for both
-            only after they agree. */}
-        {liveChallengedMe && liveProposal && (
-          <div className="flex w-full max-w-md flex-col items-center gap-2 rounded-3xl bg-red-600 px-4 py-3 text-center text-white shadow-xl">
-            <p className="flex items-center gap-2 font-extrabold leading-snug">
-              <Radio size={20} className="shrink-0" />
-              {tu("liveChallengeText", { name: liveProposal.proposerName })}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                disabled={liveBusy}
-                onClick={() => void respondLive(true)}
-                aria-label={tu("liveAccept")}
-                className="flex h-11 items-center gap-1.5 rounded-full bg-white px-5 font-extrabold text-red-700 shadow disabled:opacity-60"
-              >
-                <Radio size={18} /> {tu("liveAccept")}
-              </button>
-              <button
-                type="button"
-                disabled={liveBusy}
-                onClick={() => void respondLive(false)}
-                aria-label={tu("declineWord")}
-                className="h-11 rounded-full bg-black/25 px-5 font-extrabold text-white disabled:opacity-60"
-              >
-                {tu("declineWord")}
-              </button>
-            </div>
-          </div>
-        )}
+        {/* Agreeing to go live is asked in the overlay card in the
+            middle of the screen (above), never buried in this
+            controls stack where its buttons could be missed. */}
         {liveProposedByMe && liveProposal && (
           <div className="flex max-w-md flex-wrap items-center justify-center gap-2">
             <p className="rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-white">
@@ -2653,12 +2677,12 @@ export function CallScreen({
           )}
         {!liveBroadcast &&
           liveProposal &&
-          ((liveProposal.status === "declined" &&
-            liveProposal.proposerUserId === myProposalUserId) ||
-            (liveProposal.status === "expired" &&
-              liveProposal.proposerUserId === myProposalUserId) ||
+          (((liveProposal.status === "declined" ||
+            liveProposal.status === "expired") &&
+            !isIncoming) ||
             (liveProposal.status === "cancelled" &&
-              liveProposal.partnerUserId === myProposalUserId)) && (
+              (isIncoming ||
+                liveProposal.partnerUserId === myProposalUserId))) && (
             <p className="rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-white">
               {liveProposal.status === "declined"
                 ? tu("liveDeclinedNote", { name: liveProposal.partnerName })
