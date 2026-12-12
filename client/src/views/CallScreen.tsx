@@ -767,8 +767,9 @@ export function CallScreen({
   const [liveCommentBusy, setLiveCommentBusy] = useState(false);
   // Clean live screen: right after the other person consents and
   // the call switches to live — and again the moment a duel
-  // starts — the whole display stays empty with only the two
-  // broadcasters on it, side by side like a TikTok battle. The
+  // starts — the display stays empty with only the two
+  // broadcasters side by side in the top half, like a TikTok
+  // battle, and the chat in the bottom half. The
   // big red live card, both profiles and the big Darčeky /
   // Pozvať priateľa / Prepnúť späť / Duel buttons are gone from
   // the live screen for good — they never come back over the
@@ -2079,20 +2080,22 @@ export function CallScreen({
     "flex h-11 items-center gap-1.5 rounded-full px-5 font-extrabold shadow-md";
   const callBtnSize = "h-14 w-14";
   const duelActive = duel?.status === "active";
-  // The live screen is ALWAYS the clean full-screen picture for
-  // as long as the broadcast runs: the two broadcasters fill the
-  // whole display, the chat and Darčeky sit in one slim row at
-  // the bottom, and a duel adds only the slim score strip at the
-  // top. Opening the gift section, the duel picker or the invite
+  // The live screen is ALWAYS the clean picture for as long as
+  // the broadcast runs, laid out like a TikTok duel: the two
+  // broadcasters stand side by side in the TOP HALF of the
+  // screen only (never divided over the whole display), the
+  // bottom half belongs to the chat, and a duel adds only the
+  // slim score strip at the top. Opening the gift section, the duel picker or the invite
   // panel lays that one panel over the picture — the old stack
   // with the big red card, the profiles and the big buttons
   // underneath it is gone and cannot reappear.
   const liveClean = liveBroadcast != null;
-  // Side by side like a TikTok battle for the whole broadcast,
-  // even while one camera is off (that half then shows the
-  // person's avatar): the host on the left, the partner on the
-  // right, and while a duel runs the challenger on the left and
-  // the opponent on the right, matching the score strip.
+  // Side by side in the top half like a TikTok battle for the
+  // whole broadcast, even while one camera is off (that quarter
+  // then shows the person's avatar): the host on the left, the
+  // partner on the right, and while a duel runs the challenger
+  // on the left and the opponent on the right, matching the
+  // score strip. The bottom half stays free for the chat.
   const liveSplit = liveClean && type === "video" && !isGroupLayout;
   const iAmHost =
     liveBroadcast != null &&
@@ -2175,10 +2178,10 @@ export function CallScreen({
           with no camera at all the contact's avatar is shown. Once an
           invited person accepts and joins (three or more of us), the
           stage becomes an equal grid where everyone sees everyone. */}
-      {/* While live the stage is the whole screen: nothing stands
-          under it and nothing is pulled up over it. The chat and
-          Darčeky row and the duel score strip float over the
-          picture's edges, TikTok-style. */}
+      {/* While live the two broadcasters stand side by side in
+          the top half of the stage, TikTok-battle style; the
+          bottom half is the chat's, with the duel score strip
+          over the top of the picture. */}
       <div
         onClick={closeLiveMenuOnTap}
         className="relative min-h-0 flex-1 overflow-hidden"
@@ -2297,6 +2300,16 @@ export function CallScreen({
           </div>
         ) : (
           <>
+        {liveSplit && (
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
+            style={{
+              background:
+                "radial-gradient(560px 320px at 50% 0%, rgba(255,0,80,0.16), rgba(255,0,80,0) 62%), linear-gradient(180deg, rgba(10,12,34,0.25), rgba(5,6,20,0.72))",
+            }}
+            aria-hidden="true"
+          />
+        )}
         {type === "video" && (
           <video
             ref={remoteVideoRef}
@@ -2305,7 +2318,7 @@ export function CallScreen({
             aria-label={tu("peerCameraAria", { name: contact.name })}
             className={
               liveSplit
-                ? `absolute inset-y-0 h-full w-1/2 object-cover ${
+                ? `absolute top-0 h-1/2 w-1/2 object-cover ${
                     localOnLeft ? "right-0" : "left-0"
                   } ${hasRemoteVideo ? "" : "opacity-0"}`
                 : showRemoteVideo
@@ -2334,7 +2347,7 @@ export function CallScreen({
             aria-label={tu("yourCameraAria")}
             className={
               liveSplit
-                ? `absolute inset-y-0 h-full w-1/2 object-cover ${
+                ? `absolute top-0 h-1/2 w-1/2 object-cover ${
                     localOnLeft ? "left-0" : "right-0"
                   } ${cameraOff || !media.video ? "opacity-0" : ""}`
                 : showRemoteVideo
@@ -2351,11 +2364,11 @@ export function CallScreen({
           />
         )}
         {/* A broadcaster whose camera is off still owns their
-            whole half of the live screen: just their avatar and
+            quarter of the live screen: just their avatar and
             name in the middle of it, nothing else. */}
         {liveSplit && !hasRemoteVideo && (
           <div
-            className={`absolute inset-y-0 flex w-1/2 flex-col items-center justify-center gap-2 bg-black/35 px-3 text-center ${
+            className={`absolute top-0 flex h-1/2 w-1/2 flex-col items-center justify-center gap-2 bg-black/35 px-3 text-center ${
               localOnLeft ? "right-0" : "left-0"
             }`}
           >
@@ -2372,7 +2385,7 @@ export function CallScreen({
         )}
         {liveSplit && (cameraOff || !media.video) && myLivePerson && (
           <div
-            className={`absolute inset-y-0 flex w-1/2 flex-col items-center justify-center gap-2 bg-black/35 px-3 text-center ${
+            className={`absolute top-0 flex h-1/2 w-1/2 flex-col items-center justify-center gap-2 bg-black/35 px-3 text-center ${
               localOnLeft ? "left-0" : "right-0"
             }`}
           >
@@ -2434,10 +2447,16 @@ export function CallScreen({
           />
         )}
         {liveSplit && (
-          <div
-            className="pointer-events-none absolute inset-y-0 left-1/2 z-[5] w-px bg-white/30"
-            aria-hidden="true"
-          />
+          <>
+            <div
+              className="pointer-events-none absolute left-1/2 top-0 z-[5] h-1/2 w-px bg-white/30"
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute inset-x-0 top-1/2 z-[5] h-px bg-white/25"
+              aria-hidden="true"
+            />
+          </>
         )}
         {type === "video" &&
           !liveClean &&
@@ -2574,15 +2593,18 @@ export function CallScreen({
         <LiveDuelStrip duel={duel} />
       )}
 
-      {/* Guests in the window (okienko): a row of small windows at
-          the top-left of the picture, under the duel strip. */}
+      {/* Guests in the window (okienko): a row of small windows
+          just under the broadcasters' top half, in the chat half,
+          so they never cover the two duel pictures. */}
       {liveBroadcast &&
         liveParticipants.some((p) => p.role === "guest") && (
           <div
             className={`absolute left-3 z-10 flex max-w-[calc(100%-1.5rem)] gap-2 overflow-x-auto ${
-              duelActive || duel?.status === "finished"
-                ? "top-[calc(env(safe-area-inset-top,0px)+5.75rem)]"
-                : "top-[calc(env(safe-area-inset-top,0px)+0.75rem)]"
+              liveSplit
+                ? "top-[calc(50%+0.75rem)]"
+                : duelActive || duel?.status === "finished"
+                  ? "top-[calc(env(safe-area-inset-top,0px)+5.75rem)]"
+                  : "top-[calc(env(safe-area-inset-top,0px)+0.75rem)]"
             }`}
           >
             {liveParticipants
@@ -2917,7 +2939,7 @@ export function CallScreen({
 
       {/* Chat and the one Menu button at the bottom of the live
           screen: write a comment, send it, or open the Menu —
-          while the broadcasters fill the whole screen. The Menu
+          under the broadcasters' top half of the screen. The Menu
           button is a centimetre longer and bigger than a plain
           button, so it is easy to hit with a thumb. */}
       {liveClean && (

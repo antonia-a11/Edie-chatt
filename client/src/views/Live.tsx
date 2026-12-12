@@ -188,8 +188,9 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
 }
 
 /**
- * The duel as a slim TikTok-style strip over the top of the clean
- * full-screen picture: challenger and score on the left, the
+ * The duel as a slim TikTok-style strip over the top of the
+ * broadcasters' half of the screen: challenger and score on the
+ * left, the
  * countdown in the middle, opponent and score on the right, and the
  * red/blue score bar under them. When the duel ends the same slim
  * strip shows the winner. Nothing else stands on the screen while
@@ -782,13 +783,23 @@ function LiveViewer({
         </div>
       ) : (
         <>
-          {/* The whole screen is the broadcasters, side by side
-              like a TikTok battle — in a duel and in a plain live
-              alike. No header, profiles or buttons stand over the
-              picture; only the chat row and the one Menu button
+          {/* The broadcasters stand side by side in the TOP HALF
+              of the screen only, like a TikTok battle — in a duel
+              and in a plain live alike, never divided over the
+              whole display. The bottom half belongs to the chat;
+              no header, profiles or buttons stand over the
+              picture, only the chat row and the one Menu button
               sit at the bottom. */}
           <div
-            className={`absolute inset-0 grid gap-px ${
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
+            style={{
+              background:
+                "radial-gradient(560px 320px at 50% 0%, rgba(255,0,80,0.16), rgba(255,0,80,0) 62%), linear-gradient(180deg, #141a33 0%, #0a0c22 100%)",
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className={`absolute inset-x-0 top-0 grid h-1/2 gap-px ${
               tiles.length <= 1 ? "grid-cols-1" : "grid-cols-2"
             }`}
             style={
@@ -818,6 +829,11 @@ function LiveViewer({
               ))
             )}
           </div>
+
+          <div
+            className="pointer-events-none absolute inset-x-0 top-1/2 z-[5] h-px bg-white/25"
+            aria-hidden="true"
+          />
 
           {/* Only a tiny LIVE + viewers pill and the close button
               stand at the top corners; a duel adds the slim score
