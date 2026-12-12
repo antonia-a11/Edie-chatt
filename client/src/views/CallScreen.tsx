@@ -3,18 +3,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 ArrowLeft,
 Check,
+Eye,
 Gift,
 Mic,
 MicOff,
 Phone,
 PhoneOff,
+Radio,
 RefreshCcw,
+Send,
+Swords,
 UserPlus,
 Users,
 Video,
 VideoOff,
 X,
 } from "lucide-react";
+import { actionFields } from "../fields";
+import type { Actions } from "../../../server/src/actions";
 import { api } from "../api";
 import {
 GiftTileVisual,
@@ -27,18 +33,28 @@ type CallParticipant,
 type Contact,
 type GiftDef,
 type IncomingCall,
+type LiveBroadcast,
+type LiveComment,
+type LiveGiftEvent,
+type LiveParticipant,
+type LiveProposal,
 type SentCallInvite,
 } from "../lib";
 import {
 giftNameFor,
 localeOf,
 } from "../i18n-ui";
+import { profileSummary } from "../profileInfo";
 import { useSettings } from "../settings";
 import { Avatar } from "./ChatList";
+import { LiveBadge, LiveDuelBar } from "./Live";
+import { LivePeerManager } from "../livePeer";
 import { GiftActionRow, GiftPayStep } from "./Gifts";
 import { GiftEffect } from "./GiftEffect";
 import { startRingtone } from "../sound";
 import { startRingingAlert } from "../callAlert";
+
+const FIELDS = actionFields<typeof Actions>();
 
 type CallPhase = "ringing" | "connecting" | "live" | "ended";
 type EndReason = "declined" | "noanswer" | "ended" | "error" | null;
@@ -691,6 +707,49 @@ export function CallScreen({
   );
   const groupJoinedRef = useRef(false);
 
+  // ---- Live broadcast ("Prepnúť videohovor na live") ------------------
+  // During the video call the two of us can agree to switch it to
+  // a public live broadcast: one proposes it, the other accepts,
+  // and only then do other people watch both of us from the
+  // friends room (the one room of Ediechatt), write comments, send
+  // banknote gifts and join the window (okienko) as guests. Either
+  // of us can switch back to the private video call at any time
+  // ("Prepnúť späť na videohovor").
+  const [liveBroadcast, setLiveBroadcast] = useState<LiveBroadcast | null>(
+    null,
+  );
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [liveError, setLiveError] = useState("");
+  // Duel inside the live broadcast: the picker with the four time
+  // limits (5, 10, 15, 20 minutes) the two of us agree between
+  // ourselves — what sets Ediechatt duels apart from the others.
+  // The proposal to switch this call to live: it starts only when
+  // both of us agree — one proposes, the other accepts.
+  const [liveProposal, setLiveProposal] = useState<LiveProposal | null>(null);
+  // True when I am the one who called first: I send the live
+  // consent request and, after the other confirms, switch the
+  // video call to live beside my profile.
+  const [isCaller, setIsCaller] = useState(false);
+  const [liveCommentDraft, setLiveCommentDraft] = useState("");
+  const [liveCommentBusy, setLiveCommentBusy] = useState(false);
+  const [duelPickerOpen, setDuelPickerOpen] = useState(false);
+  const [duelBusy, setDuelBusy] = useState(false);
+  const [liveParticipants, setLiveParticipants] = useState<LiveParticipant[]>(
+    [],
+  );
+  const [liveComments, setLiveComments] = useState<LiveComment[]>([]);
+  const [liveGiftBanner, setLiveGiftBanner] = useState<LiveGiftEvent | null>(
+    null,
+  );
+  const [, setLiveStreamTick] = useState(0);
+  const liveIdRef = useRef<number | null>(null);
+  const liveStreamsRef = useRef(new Map<number, MediaStream>());
+  const liveAfterSignalIdRef = useRef(0);
+  const liveAfterCommentIdRef = useRef(0);
+  const liveAfterGiftIdRef = useRef(0);
+  const liveGiftTimerRef = useRef<number | null>(null);
+  const livePeersRef = useRef<LivePeerManager | null>(null);
+
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -1081,6 +1140,354 @@ export function CallScreen({
     return null;
   };
 
+  // ---------------------------------------------------------------------
+  // Live broadcast: publish my camera to every viewer and guest,
+  // receive the guests in the window, and read the comments and
+  // gifts people send. Polling getLiveForSession is the publisher
+  // heartbeat and keeps both of us seeing the same LIVE state,
+  // whoever pressed the button.
+  // ---------------------------------------------------------------------
+  const getLivePeers = (): LivePeerManager => {
+    if (!livePeersRef.current) {
+      livePeersRef.current = new LivePeerManager({
+        sendSignal: (toUserId, kind, payload) => {
+          const liveId = liveIdRef.current;
+          if (!liveId) return;
+          void api
+            .sendLiveSignal({ token, liveId, toUserId, kind, payload })
+            .catch(() => {});
+        },
+        onStream: (userId, stream) => {
+          if (stream) liveStreamsRef.current.set(userId, stream);
+          else liveStreamsRef.current.delete(userId);
+          setLiveStreamTick((n) => n + 1);
+        },
+        getLocalStream: () => streamRef.current,
+        shouldPublish: () => true,
+      });
+    }
+    return livePeersRef.current;
+  };
+
+  useEffect(() => {
+    if (!sessionId || type !== "video" || isGroupJoin) return;
+    let stopped = false;
+    const tick = async () => {
+      if (stopped || endedRef.current) return;
+      try {
+        const state = await api.getLiveForSession({ token, sessionId });
+        if (stopped || endedRef.current) return;
+        setLiveProposal(state.proposal);
+        setIsCaller(state.isCaller);
+        if (!state.live) {
+          if (liveIdRef.current != null) {
+            liveIdRef.current = null;
+            setLiveBroadcast(null);
+            setLiveParticipants([]);
+            getLivePeers().closeAll();
+          }
+          return;
+        }
+        const live = state.live;
+        if (liveIdRef.current !== live.id) {
+          liveIdRef.current = live.id;
+          liveAfterSignalIdRef.current = 0;
+          liveAfterCommentIdRef.current = 0;
+          liveAfterGiftIdRef.current = 0;
+          setLiveComments([]);
+        }
+        setLiveBroadcast(live);
+        const res = await api.pollLiveBroadcast({
+          token,
+          liveId: live.id,
+          afterSignalId: liveAfterSignalIdRef.current,
+          afterCommentId: liveAfterCommentIdRef.current,
+          afterGiftId: liveAfterGiftIdRef.current,
+        });
+        if (stopped || endedRef.current) return;
+        if (res.status === "ended") {
+          liveIdRef.current = null;
+          setLiveBroadcast(null);
+          setLiveParticipants([]);
+          getLivePeers().closeAll();
+          return;
+        }
+        setLiveParticipants(res.participants);
+        setLiveBroadcast((prev) =>
+          prev
+            ? { ...prev, viewerCount: res.viewerCount, duel: res.duel }
+            : prev,
+        );
+        if (res.comments.length > 0) {
+          liveAfterCommentIdRef.current = Math.max(
+            liveAfterCommentIdRef.current,
+            ...res.comments.map((c) => c.id),
+          );
+          setLiveComments((prev) => {
+            const seen = new Set(prev.map((c) => c.id));
+            return [
+              ...prev,
+              ...res.comments.filter((c) => !seen.has(c.id)),
+            ].slice(-30);
+          });
+        }
+        if (res.gifts.length > 0) {
+          liveAfterGiftIdRef.current = Math.max(
+            liveAfterGiftIdRef.current,
+            ...res.gifts.map((g) => g.id),
+          );
+          const last = res.gifts[res.gifts.length - 1];
+          if (last) {
+            setLiveGiftBanner(last);
+            if (liveGiftTimerRef.current) {
+              window.clearTimeout(liveGiftTimerRef.current);
+            }
+            liveGiftTimerRef.current = window.setTimeout(
+              () => setLiveGiftBanner(null),
+              4500,
+            );
+          }
+        }
+        const peers = getLivePeers();
+        const roleOf = new Map(res.participants.map((p) => [p.userId, p.role]));
+        for (const sig of res.signals) {
+          liveAfterSignalIdRef.current = Math.max(
+            liveAfterSignalIdRef.current,
+            sig.id,
+          );
+          // Offers only come from guests joining the window; a plain
+          // viewer's offer is never legitimate.
+          if (sig.kind === "offer" && roleOf.get(sig.fromUserId) !== "guest") {
+            continue;
+          }
+          await peers.handleSignal(sig);
+        }
+        // Publish to every viewer and guest; drop people who left.
+        const keep = new Set<number>();
+        for (const p of res.participants) {
+          if (p.role === "viewer" || p.role === "guest") {
+            keep.add(p.userId);
+            void peers.connectTo(p.userId);
+          }
+        }
+        peers.retainOnly(keep);
+      } catch {
+        // transient — the next tick retries
+      }
+    };
+    void tick();
+    const id = setInterval(() => void tick(), 1500);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, type, isGroupJoin]);
+
+  // Propose switching to live: the broadcast starts only when the
+  // other person agrees, so this just sends the proposal and both
+  // of us see it waiting for the answer.
+  const switchToLive = async () => {
+    const sid = sessionIdRef.current;
+    if (!sid || liveBusy) return;
+    setLiveBusy(true);
+    setLiveError("");
+    try {
+      const res = await api.proposeLiveBroadcast({ token, sessionId: sid });
+      setLiveProposal(res.proposal);
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setLiveBusy(false);
+    }
+  };
+
+  const respondLive = async (accept: boolean) => {
+    if (!liveProposal || liveBusy) return;
+    setLiveBusy(true);
+    setLiveError("");
+    try {
+      const res = await api.respondLiveBroadcast({
+        token,
+        proposalId: liveProposal.id,
+        accept,
+      });
+      setLiveProposal(res.proposal);
+      if (res.live) {
+        liveIdRef.current = res.live.id;
+        setLiveBroadcast(res.live);
+        queryClient.invalidateQueries({ queryKey: ["liveBroadcasts"] });
+      }
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setLiveBusy(false);
+    }
+  };
+
+  const cancelLiveProposal = async () => {
+    if (!liveProposal || liveBusy) return;
+    setLiveBusy(true);
+    setLiveError("");
+    try {
+      const res = await api.cancelLiveProposal({
+        token,
+        proposalId: liveProposal.id,
+      });
+      setLiveProposal(res.proposal);
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setLiveBusy(false);
+    }
+  };
+
+  // The other person confirmed the consent: now I, the caller,
+  // switch the video call to live beside my profile.
+  const startConsentedLive = async () => {
+    if (!liveProposal || liveBusy) return;
+    setLiveBusy(true);
+    setLiveError("");
+    try {
+      const res = await api.startConsentedLiveBroadcast({
+        token,
+        proposalId: liveProposal.id,
+      });
+      setLiveProposal(res.proposal);
+      liveIdRef.current = res.live.id;
+      setLiveBroadcast(res.live);
+      queryClient.invalidateQueries({ queryKey: ["liveBroadcasts"] });
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setLiveBusy(false);
+    }
+  };
+
+  // Back to the private video call: the broadcast ends for every
+  // viewer and the call goes on between the two of us only.
+  const switchBackToCall = async () => {
+    const liveId = liveIdRef.current;
+    if (!liveId || liveBusy) return;
+    setLiveBusy(true);
+    setLiveError("");
+    try {
+      await api.stopLiveBroadcast({ token, liveId });
+      liveIdRef.current = null;
+      setLiveBroadcast(null);
+      setLiveParticipants([]);
+      setLiveComments([]);
+      getLivePeers().closeAll();
+      queryClient.invalidateQueries({ queryKey: ["liveBroadcasts"] });
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setLiveBusy(false);
+    }
+  };
+
+  // The chat transfers into the live broadcast with both whole
+  // profiles and the gift section: the two people in the call write
+  // in the same live chat the viewers write in.
+  const sendLiveChatComment = async () => {
+    const liveId = liveIdRef.current;
+    const body = liveCommentDraft.trim();
+    if (!liveId || !body || liveCommentBusy) return;
+    setLiveCommentBusy(true);
+    setLiveError("");
+    try {
+      const res = await api.sendLiveComment({ token, liveId, body });
+      setLiveCommentDraft("");
+      liveAfterCommentIdRef.current = Math.max(
+        liveAfterCommentIdRef.current,
+        res.comment.id,
+      );
+      setLiveComments((prev) =>
+        prev.some((c) => c.id === res.comment.id)
+          ? prev
+          : [...prev, res.comment].slice(-30),
+      );
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setLiveCommentBusy(false);
+    }
+  };
+
+  // ---- Duel inside the live broadcast --------------------------------
+  // The two of us agree the time limit between ourselves — 5, 10, 15
+  // or 20 minutes. One proposes, the other accepts or declines, and
+  // only then does the duel start; viewers' gifts are the score.
+  const applyDuel = (duel: NonNullable<LiveBroadcast["duel"]>) => {
+    setLiveBroadcast((prev) => (prev ? { ...prev, duel } : prev));
+  };
+  const proposeDuel = async (durationMinutes: 5 | 10 | 15 | 20) => {
+    const liveId = liveIdRef.current;
+    if (!liveId || duelBusy) return;
+    setDuelBusy(true);
+    setLiveError("");
+    try {
+      const res = await api.proposeLiveDuel({
+        token,
+        liveId,
+        durationMinutes,
+      });
+      applyDuel(res.duel);
+      setDuelPickerOpen(false);
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setDuelBusy(false);
+    }
+  };
+  const respondDuel = async (accept: boolean) => {
+    const duel = liveBroadcast?.duel;
+    if (!duel || duelBusy) return;
+    setDuelBusy(true);
+    setLiveError("");
+    try {
+      const res = await api.respondLiveDuel({
+        token,
+        duelId: duel.id,
+        accept,
+      });
+      applyDuel(res.duel);
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setDuelBusy(false);
+    }
+  };
+  const cancelDuel = async () => {
+    const duel = liveBroadcast?.duel;
+    if (!duel || duelBusy) return;
+    setDuelBusy(true);
+    setLiveError("");
+    try {
+      const res = await api.cancelLiveDuel({ token, duelId: duel.id });
+      applyDuel(res.duel);
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setDuelBusy(false);
+    }
+  };
+  const endDuel = async () => {
+    const duel = liveBroadcast?.duel;
+    if (!duel || duelBusy) return;
+    setDuelBusy(true);
+    setLiveError("");
+    try {
+      const res = await api.endLiveDuel({ token, duelId: duel.id });
+      applyDuel(res.duel);
+      setDuelPickerOpen(false);
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
+    } finally {
+      setDuelBusy(false);
+    }
+  };
+
   // Re-acquire the devices after a failure and swap the tracks into the
   // live peer connection, without ending the call.
   const retryMedia = async () => {
@@ -1119,6 +1526,8 @@ export function CallScreen({
   const finish = (reason: EndReason, notifyServer: boolean) => {
     if (endedRef.current) return;
     endedRef.current = true;
+    livePeersRef.current?.closeAll();
+    liveIdRef.current = null;
     if (notifyServer && sessionIdRef.current) {
       void api
         .endCallSession({ token, sessionId: sessionIdRef.current })
@@ -1463,6 +1872,7 @@ export function CallScreen({
           }
         }
       }
+      await livePeersRef.current?.replaceVideoTrack(track);
       if (local) {
         local.getVideoTracks().forEach((t) => {
           t.stop();
@@ -1587,6 +1997,42 @@ export function CallScreen({
       }
     }
   }, [messagesQuery.data, shopQuery.data]);
+
+  // The duel in this live broadcast, and which side of it I am on.
+  // My own user id is the publisher who is not the contact.
+  const duel = liveBroadcast?.duel ?? null;
+  const myLiveUserId = liveBroadcast
+    ? liveBroadcast.hostUserId === contact.id
+      ? liveBroadcast.partnerUserId
+      : liveBroadcast.hostUserId
+    : null;
+  const duelChallengedMe =
+    duel?.status === "pending" && duel.opponentUserId === myLiveUserId;
+  const duelProposedByMe =
+    duel?.status === "pending" && duel.challengerUserId === myLiveUserId;
+  // The live proposal, and which side of it I am on: my own user id
+  // is the party who is not the contact.
+  const myProposalUserId = liveProposal
+    ? liveProposal.proposerUserId === contact.id
+      ? liveProposal.partnerUserId
+      : liveProposal.proposerUserId
+    : null;
+  const liveChallengedMe =
+    !liveBroadcast &&
+    liveProposal?.status === "pending" &&
+    liveProposal.partnerUserId === myProposalUserId;
+  const liveProposedByMe =
+    !liveBroadcast &&
+    liveProposal?.status === "pending" &&
+    liveProposal.proposerUserId === myProposalUserId;
+  const liveConsentedForMe =
+    !liveBroadcast &&
+    liveProposal?.status === "consented" &&
+    liveProposal.proposerUserId === myProposalUserId;
+  const liveConsentedByMe =
+    !liveBroadcast &&
+    liveProposal?.status === "consented" &&
+    liveProposal.partnerUserId === myProposalUserId;
 
   return (
     <div
@@ -1763,6 +2209,38 @@ export function CallScreen({
             {tu("youLabel")}
           </span>
         )}
+        {/* Beside my own profile window: the caller sends the live
+            consent from here and, once the other person confirms
+            it, switches the video call to live from here too. */}
+        {type === "video" &&
+          !isGroupJoin &&
+          phase === "live" &&
+          isCaller &&
+          !liveBroadcast &&
+          liveProposal?.status !== "pending" && (
+            <button
+              type="button"
+              disabled={liveBusy}
+              onClick={() =>
+                void (liveConsentedForMe
+                  ? startConsentedLive()
+                  : switchToLive())
+              }
+              aria-label={
+                liveConsentedForMe
+                  ? tu("switchToLive")
+                  : tu("liveSendConsent")
+              }
+              className={`absolute right-3 z-20 flex w-28 items-center justify-center gap-1 rounded-full px-2 py-2 text-center text-[13px] font-extrabold leading-tight text-white shadow-lg disabled:opacity-60 ${
+                showRemoteVideo ? "top-[16rem]" : "top-20"
+              } ${liveConsentedForMe ? "bg-red-600 ring-2 ring-white" : "bg-red-600/90"}`}
+            >
+              <Radio size={15} className="shrink-0" />
+              {liveConsentedForMe
+                ? tu("liveSwitchShort")
+                : tu("liveSendConsent")}
+            </button>
+          )}
         {/* Beautiful frame around the live camera picture: shown only
             while a camera is on and broadcasting (the other person's
             picture, or my own before theirs arrives). */}
@@ -1814,6 +2292,15 @@ export function CallScreen({
                 <span className="font-semibold text-white/75">
                   {statusText}
                 </span>
+                {liveBroadcast && (
+                  <>
+                    <LiveBadge />
+                    <span className="flex items-center gap-1 font-extrabold text-white">
+                      <Eye size={15} />
+                      {liveBroadcast.viewerCount}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           ) : (
@@ -1897,6 +2384,86 @@ export function CallScreen({
         )}
       </div>
 
+      {/* Guests in the window (okienko): small windows under my own
+          picture while the call is live. */}
+      {liveBroadcast &&
+        liveParticipants.some((p) => p.role === "guest") && (
+          <div className="absolute right-3 top-[15.5rem] z-10 flex flex-col gap-2">
+            {liveParticipants
+              .filter((p) => p.role === "guest")
+              .map((p) => {
+                const gStream = liveStreamsRef.current.get(p.userId);
+                return (
+                  <div
+                    key={p.userId}
+                    className="relative h-20 w-28 overflow-hidden rounded-3xl border-2 border-red-500 bg-black shadow-lg"
+                  >
+                    {gStream ? (
+                      <GroupPeerVideo
+                        stream={gStream}
+                        tick={0}
+                        label={tu("peerCameraAria", { name: p.name ?? "" })}
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Avatar
+                          name={p.name ?? ""}
+                          color={p.color}
+                          size={40}
+                          photoUrl={p.photoUrl}
+                        />
+                      </div>
+                    )}
+                    <span className="absolute bottom-1 left-1 max-w-[90%] truncate rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                      {p.name}
+                    </span>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+
+      {/* A banknote gift sent during the live broadcast pops up for
+          both people in the call. */}
+      {liveGiftBanner && (
+        <div className="pointer-events-none absolute inset-x-0 top-20 z-20 flex justify-center px-4">
+          <div className="flex items-center gap-2.5 rounded-3xl bg-black/65 py-2 pl-2 pr-4 shadow-xl">
+            {banknoteImage(liveGiftBanner.giftId) && (
+              <img
+                src={banknoteImage(liveGiftBanner.giftId) ?? ""}
+                alt=""
+                className="h-10 w-auto rounded-lg"
+              />
+            )}
+            <span className="font-extrabold text-white">
+              {tu("liveGiftSent", {
+                sender: liveGiftBanner.senderName,
+                gift: liveGiftBanner.giftName,
+                recipient: liveGiftBanner.recipientName,
+              })}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Comments people write under the live broadcast, read here
+          on the call screen while broadcasting. */}
+      {liveBroadcast && liveComments.length > 0 && (
+        <div className="pointer-events-none absolute bottom-52 left-3 z-10 max-w-[75%]">
+          {liveComments.slice(-5).map((c) => (
+            <p
+              key={c.id}
+              className="mt-1 w-fit max-w-full rounded-2xl bg-black/50 px-3 py-1.5 text-sm leading-snug text-white"
+            >
+              <span className="font-extrabold text-amber-300">
+                {c.userName}:{" "}
+              </span>
+              <span className="font-semibold">{c.body}</span>
+            </p>
+          ))}
+        </div>
+      )}
+
       {/* Controls: the gift button row sits above the round call buttons,
           so gifts are always one tap away while the call is live. The
           block is positioned (relative z-20) on purpose: with live video
@@ -1921,6 +2488,264 @@ export function CallScreen({
             <Check size={16} />{" "}
             {tu("inviteSentNote", { name: inviteSentName })}
           </p>
+        )}
+        {liveBroadcast && (
+          <p className="flex max-w-sm items-center gap-2 rounded-full bg-red-600/85 px-4 py-2 text-center text-sm font-extrabold text-white">
+            <LiveBadge />
+            {tu("liveOnNote")} {tu("liveViewers", { count: liveBroadcast.viewerCount })}
+          </p>
+        )}
+        {/* The whole profiles of both people, transferred into the
+            live broadcast with the chat and the gift section. */}
+        {liveBroadcast && (
+          <div className="grid w-full max-w-md grid-cols-2 gap-2">
+            {[
+              {
+                name: liveBroadcast.hostName,
+                color: liveBroadcast.hostColor,
+                photoUrl: liveBroadcast.hostPhotoUrl,
+                profile: liveBroadcast.hostProfile,
+              },
+              {
+                name: liveBroadcast.partnerName,
+                color: liveBroadcast.partnerColor,
+                photoUrl: liveBroadcast.partnerPhotoUrl,
+                profile: liveBroadcast.partnerProfile,
+              },
+            ].map((person, i) => (
+              <div
+                key={`${person.name}-${i}`}
+                className="flex min-w-0 items-center gap-2 rounded-3xl bg-black/55 px-2.5 py-2 text-white"
+              >
+                <Avatar
+                  name={person.name}
+                  color={person.color}
+                  size={36}
+                  photoUrl={person.photoUrl}
+                />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-extrabold leading-tight">
+                    {person.name}
+                  </span>
+                  {profileSummary(tu, person.profile) && (
+                    <span className="block text-[11px] font-semibold leading-tight text-white/80">
+                      {profileSummary(tu, person.profile)}
+                    </span>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {/* The live chat, right here in the broadcast: both people
+            in the call write with the viewers. */}
+        {liveBroadcast && (
+          <div className="flex w-full max-w-md items-center gap-2">
+            <input
+              {...FIELDS.sendLiveComment.body}
+              value={liveCommentDraft}
+              onChange={(e) => setLiveCommentDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void sendLiveChatComment();
+              }}
+              placeholder={tu("liveCommentPh")}
+              aria-label={tu("liveCommentPh")}
+              className="min-w-0 flex-1 rounded-full bg-black/55 px-4 py-2.5 font-semibold text-white outline-none placeholder:text-white/60"
+            />
+            <button
+              type="button"
+              disabled={!liveCommentDraft.trim() || liveCommentBusy}
+              onClick={() => void sendLiveChatComment()}
+              aria-label={tu("send")}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-600 text-white disabled:opacity-50"
+            >
+              <Send size={18} />
+            </button>
+          </div>
+        )}
+        {liveError && (
+          <p className="max-w-sm rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-red-200">
+            {liveError}
+          </p>
+        )}
+        {/* Agreeing to go live: the proposal waits here for the
+            other person's answer — the broadcast starts for both
+            only after they agree. */}
+        {liveChallengedMe && liveProposal && (
+          <div className="flex w-full max-w-md flex-col items-center gap-2 rounded-3xl bg-red-600 px-4 py-3 text-center text-white shadow-xl">
+            <p className="flex items-center gap-2 font-extrabold leading-snug">
+              <Radio size={20} className="shrink-0" />
+              {tu("liveChallengeText", { name: liveProposal.proposerName })}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                disabled={liveBusy}
+                onClick={() => void respondLive(true)}
+                aria-label={tu("liveAccept")}
+                className="flex h-11 items-center gap-1.5 rounded-full bg-white px-5 font-extrabold text-red-700 shadow disabled:opacity-60"
+              >
+                <Radio size={18} /> {tu("liveAccept")}
+              </button>
+              <button
+                type="button"
+                disabled={liveBusy}
+                onClick={() => void respondLive(false)}
+                aria-label={tu("declineWord")}
+                className="h-11 rounded-full bg-black/25 px-5 font-extrabold text-white disabled:opacity-60"
+              >
+                {tu("declineWord")}
+              </button>
+            </div>
+          </div>
+        )}
+        {liveProposedByMe && liveProposal && (
+          <div className="flex max-w-md flex-wrap items-center justify-center gap-2">
+            <p className="rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-white">
+              {tu("liveWaitingText", { name: liveProposal.partnerName })}
+            </p>
+            <button
+              type="button"
+              disabled={liveBusy}
+              onClick={() => void cancelLiveProposal()}
+              aria-label={tu("duelCancelProposal")}
+              className="h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white disabled:opacity-60"
+            >
+              {tu("duelCancelProposal")}
+            </button>
+          </div>
+        )}
+        {liveConsentedForMe && liveProposal && (
+          <div className="flex w-full max-w-md flex-col items-center gap-2 rounded-3xl bg-red-600 px-4 py-3 text-center text-white shadow-xl">
+            <p className="flex items-center gap-2 font-extrabold leading-snug">
+              <Check size={20} className="shrink-0" />
+              {tu("liveConsentedText", { name: liveProposal.partnerName })}
+            </p>
+            <button
+              type="button"
+              disabled={liveBusy}
+              onClick={() => void startConsentedLive()}
+              aria-label={tu("switchToLive")}
+              className="flex h-11 items-center gap-1.5 rounded-full bg-white px-5 font-extrabold text-red-700 shadow disabled:opacity-60"
+            >
+              <Radio size={18} /> {tu("switchToLive")}
+            </button>
+          </div>
+        )}
+        {liveConsentedByMe && liveProposal && (
+          <p className="flex max-w-md items-center gap-2 rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-white">
+            <Check size={16} className="shrink-0" />
+            {tu("liveConsentedPartnerText", {
+              name: liveProposal.proposerName,
+            })}
+          </p>
+        )}
+        {!liveBroadcast &&
+          !isCaller &&
+          phase === "live" &&
+          type === "video" &&
+          !isGroupJoin &&
+          liveProposal?.status !== "pending" &&
+          liveProposal?.status !== "consented" && (
+            <p className="max-w-md rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-white">
+              {tu("liveCallerSendsNote", { name: contact.name })}
+            </p>
+          )}
+        {!liveBroadcast &&
+          liveProposal &&
+          ((liveProposal.status === "declined" &&
+            liveProposal.proposerUserId === myProposalUserId) ||
+            (liveProposal.status === "expired" &&
+              liveProposal.proposerUserId === myProposalUserId) ||
+            (liveProposal.status === "cancelled" &&
+              liveProposal.partnerUserId === myProposalUserId)) && (
+            <p className="rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-white">
+              {liveProposal.status === "declined"
+                ? tu("liveDeclinedNote", { name: liveProposal.partnerName })
+                : liveProposal.status === "expired"
+                  ? tu("liveExpiredNote")
+                  : tu("liveCancelledNote")}
+            </p>
+          )}
+        {/* The duel: score bar and countdown while it runs, the
+            winner when it ends, and the agreement between the two
+            of us while a proposal waits for its answer. */}
+        {liveBroadcast && duel && <LiveDuelBar duel={duel} />}
+        {liveBroadcast && duelChallengedMe && duel && (
+          <div className="flex w-full max-w-md flex-col items-center gap-2 rounded-3xl bg-amber-400 px-4 py-3 text-center text-black shadow-xl">
+            <p className="font-extrabold leading-snug">
+              {tu("duelChallengeText", {
+                name: duel.challengerName,
+                minutes: duel.durationMinutes,
+              })}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={duelBusy}
+                onClick={() => void respondDuel(true)}
+                aria-label={tu("duelAccept")}
+                className="flex h-11 items-center gap-1.5 rounded-full bg-green-600 px-5 font-extrabold text-white shadow disabled:opacity-60"
+              >
+                <Swords size={18} /> {tu("duelAccept")}
+              </button>
+              <button
+                type="button"
+                disabled={duelBusy}
+                onClick={() => void respondDuel(false)}
+                aria-label={tu("declineWord")}
+                className="h-11 rounded-full bg-black/15 px-5 font-extrabold text-black disabled:opacity-60"
+              >
+                {tu("declineWord")}
+              </button>
+            </div>
+          </div>
+        )}
+        {liveBroadcast && duelProposedByMe && duel && (
+          <div className="flex max-w-md flex-wrap items-center justify-center gap-2">
+            <p className="rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-white">
+              {tu("duelWaitingText", {
+                minutes: duel.durationMinutes,
+                name: duel.opponentName,
+              })}
+            </p>
+            <button
+              type="button"
+              disabled={duelBusy}
+              onClick={() => void cancelDuel()}
+              aria-label={tu("duelCancelProposal")}
+              className="h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white disabled:opacity-60"
+            >
+              {tu("duelCancelProposal")}
+            </button>
+          </div>
+        )}
+        {liveBroadcast &&
+          duel &&
+          ((duel.status === "declined" &&
+            duel.challengerUserId === myLiveUserId) ||
+            (duel.status === "expired" &&
+              duel.challengerUserId === myLiveUserId) ||
+            (duel.status === "cancelled" &&
+              duel.opponentUserId === myLiveUserId)) && (
+            <p className="rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-white">
+              {duel.status === "declined"
+                ? tu("duelDeclinedNote", { name: duel.opponentName })
+                : duel.status === "expired"
+                  ? tu("duelExpiredNote")
+                  : tu("duelCancelledNote")}
+            </p>
+          )}
+        {liveBroadcast && duel?.status === "active" && (
+          <button
+            type="button"
+            disabled={duelBusy}
+            onClick={() => void endDuel()}
+            aria-label={tu("duelEndEarly")}
+            className="h-10 rounded-full bg-white/15 px-4 text-sm font-extrabold text-white disabled:opacity-60"
+          >
+            {tu("duelEndEarly")}
+          </button>
         )}
         <div className="flex flex-wrap items-center justify-center gap-2">
           {!isGroupJoin && (
@@ -1953,6 +2778,66 @@ export function CallScreen({
               </span>
             )}
           </button>
+          {type === "video" &&
+            !isGroupJoin &&
+            phase === "live" &&
+            (liveBroadcast || isCaller) && (
+              <button
+                type="button"
+                disabled={
+                  liveBusy ||
+                  (!liveBroadcast && liveProposal?.status === "pending")
+                }
+                onClick={() =>
+                  void (liveBroadcast
+                    ? switchBackToCall()
+                    : liveConsentedForMe
+                      ? startConsentedLive()
+                      : switchToLive())
+                }
+                aria-label={
+                  liveBroadcast
+                    ? tu("switchBackToCall")
+                    : liveConsentedForMe
+                      ? tu("switchToLive")
+                      : tu("liveSendConsent")
+                }
+                aria-pressed={liveBroadcast != null}
+                className={`flex h-11 items-center gap-1.5 rounded-full px-5 font-extrabold shadow-md disabled:opacity-60 ${
+                  liveBroadcast
+                    ? "bg-white text-red-700"
+                    : "bg-red-600 text-white"
+                }`}
+              >
+                <Radio size={19} />
+                {liveBusy && !liveBroadcast
+                  ? tu("liveStarting")
+                  : liveBroadcast
+                    ? tu("switchBackToCall")
+                    : liveConsentedForMe
+                      ? tu("switchToLive")
+                      : tu("liveSendConsent")}
+              </button>
+            )}
+          {liveBroadcast &&
+            phase === "live" &&
+            duel?.status !== "pending" &&
+            duel?.status !== "active" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLiveError("");
+                  setDuelPickerOpen(true);
+                }}
+                aria-label={
+                  duel?.status === "finished" ? tu("duelNew") : tu("duelTitle")
+                }
+                className="flex h-11 items-center gap-1.5 rounded-full bg-amber-400 px-5 font-extrabold text-black shadow-md"
+              >
+                <Swords size={19} />
+                {duel?.status === "finished" ? tu("duelNew") : tu("duelBtn")}
+              </button>
+            )}
         </div>
         <div className="flex items-center justify-center gap-4">
         <button
@@ -1999,6 +2884,59 @@ export function CallScreen({
         </button>
         </div>
       </div>
+
+      {/* Duel panel: the four time limits the two people in the live
+          call agree between themselves — 5, 10, 15 or 20 minutes.
+          Picking one only proposes the duel; it starts when the
+          other person accepts. */}
+      {duelPickerOpen &&
+        liveBroadcast &&
+        duel?.status !== "pending" &&
+        duel?.status !== "active" && (
+          <div
+            className="absolute inset-x-0 bottom-0 z-20 flex max-h-[78%] flex-col overflow-y-auto rounded-t-3xl bg-[var(--surface)] p-4 pb-host-safe text-[var(--text)] shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label={tu("duelTitle")}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex min-w-0 items-center gap-2 text-lg font-extrabold">
+                <Swords size={20} className="shrink-0 text-amber-500" />
+                <span className="truncate">{tu("duelTitle")}</span>
+              </p>
+              <button
+                type="button"
+                aria-label={t("close")}
+                onClick={() => setDuelPickerOpen(false)}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-alt)] text-[var(--text)]"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <p className="mt-1.5 rounded-2xl bg-amber-400/25 px-3 py-2 text-sm font-extrabold leading-snug">
+              {tu("duelUniqueNote")}
+            </p>
+            <p className="mt-2 text-sm font-semibold text-[var(--dim)]">
+              {tu("duelPickText")}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {([5, 10, 15, 20] as const).map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  disabled={duelBusy}
+                  onClick={() => void proposeDuel(minutes)}
+                  aria-label={tu("duelProposeAria", { minutes })}
+                  className="flex flex-col items-center gap-0.5 rounded-3xl bg-amber-400 px-3 py-4 font-black text-black shadow disabled:opacity-60"
+                >
+                  <span className="text-2xl leading-none">
+                    {tu("duelMinutes", { minutes })}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
       {/* Add-people panel: inviting is the ONLY way another person
           gets into this call — the invite rings on their side and

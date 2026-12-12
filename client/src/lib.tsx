@@ -80,25 +80,35 @@ export const SEND_GIFT_STYLE = {
 
 export type Contact = ApiResponse<typeof api, "listContacts">["contacts"][number];
 export type Person = ApiResponse<typeof api, "searchPeople">["people"][number];
+export type Friend = ApiResponse<typeof api, "listFriends">["friends"][number];
+export type LiveBroadcast = ApiResponse<
+  typeof api,
+  "listLiveBroadcasts"
+>["broadcasts"][number];
+export type LiveParticipant = ApiResponse<
+  typeof api,
+  "pollLiveBroadcast"
+>["participants"][number];
+export type LiveComment = ApiResponse<
+  typeof api,
+  "pollLiveBroadcast"
+>["comments"][number];
+export type LiveGiftEvent = ApiResponse<
+  typeof api,
+  "pollLiveBroadcast"
+>["gifts"][number];
+export type LiveDuel = NonNullable<
+  ApiResponse<typeof api, "pollLiveBroadcast">["duel"]
+>;
+export type LiveProposal = NonNullable<
+  ApiResponse<typeof api, "getLiveForSession">["proposal"]
+>;
 export type FriendRequest = ApiResponse<
   typeof api,
   "listFriendRequests"
 >["requests"][number];
 export type CurrentUser = NonNullable<ApiResponse<typeof api, "me">["user"]>;
 export type Message = ApiResponse<typeof api, "listMessages">["messages"][number];
-export type Room = ApiResponse<typeof api, "listRooms">["rooms"][number];
-export type RoomMessage = ApiResponse<
-  typeof api,
-  "listRoomMessages"
->["messages"][number];
-export type RoomMember = ApiResponse<
-  typeof api,
-  "listRoomMembers"
->["members"][number];
-export type RoomCallParticipant = ApiResponse<
-  typeof api,
-  "joinRoomCall"
->["participants"][number];
 export type GiftDef = ApiResponse<typeof api, "getShop">["gifts"][number];
 export type PackDef = ApiResponse<typeof api, "getShop">["packs"][number];
 export type CallRow = ApiResponse<typeof api, "listCalls">["calls"][number];

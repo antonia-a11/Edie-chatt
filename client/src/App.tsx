@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 Building2,
 Gift,
+HeartHandshake,
 Landmark,
 Menu as MenuIcon,
 Home as HomeIcon,
@@ -10,7 +11,6 @@ LogOut,
 MessageCircle,
 Phone,
 Store,
-Users,
 Video,
 X,
 } from "lucide-react";
@@ -18,14 +18,13 @@ import { SafeAreaTopScrim } from "./sdk-client";
 import { api } from "./api";
 import { armCallNotificationPermission } from "./callAlert";
 import { ensurePushSubscription, removePushFromServer } from "./push";
-import type { Contact, CurrentUser, Room } from "./lib";
+import type { Contact, CurrentUser } from "./lib";
 import { Avatar, ChatList, PresenceBadge } from "./views/ChatList";
 import { HomeView } from "./views/Home";
+import { FriendsRoom, ProfileSetupScreen } from "./views/Friends";
 import { Conversation } from "./views/Conversation";
 import { CallsView } from "./views/Calls";
 import { GiftsView } from "./views/Gifts";
-import { RoomsView } from "./views/Rooms";
-import { RoomConversation } from "./views/RoomConversation";
 import { HotelRoomView, HotelView } from "./views/Hotel";
 import { ShopView } from "./views/Shop";
 import {
@@ -36,7 +35,6 @@ IncomingCallOverlay,
 import { AuthScreen } from "./views/Auth";
 import {
 AtmScreen,
-AtmSetupScreen,
 type AtmHotelIntent,
 type AtmOpenSection,
 } from "./views/Atm";
@@ -60,7 +58,14 @@ useSettings,
 
 const TOKEN_KEY = "messenger-aplikacia-token";
 
-type Tab = "home" | "chats" | "calls" | "rooms" | "gifts" | "hotel" | "shop";
+type Tab =
+  | "friends"
+  | "home"
+  | "chats"
+  | "calls"
+  | "gifts"
+  | "hotel"
+  | "shop";
 
 interface ActiveCall {
   contact: Contact;
@@ -94,22 +99,22 @@ function AppInner() {
   const { t, tu, bgStyle } = useSettings();
   const queryClient = useQueryClient();
   const [token, setToken] = useState<string>(loadToken);
-  const [tab, setTab] = useState<Tab>("home");
+  const [tab, setTab] = useState<Tab>("friends");
   const [openContact, setOpenContact] = useState<Contact | null>(null);
   // The private "Ediechatt Bankomat" chat: the ATM sends its printed
   // statements there as messages after every transaction.
   const [receiptChatOpen, setReceiptChatOpen] = useState(false);
-  const [openRoom, setOpenRoom] = useState<Room | null>(null);
   const [openHotelRoom, setOpenHotelRoom] = useState<number | null>(null);
   const [activeCall, setActiveCall] = useState<ActiveCall | null>(null);
   const [videoPickerOpen, setVideoPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  // The virtual ATM: opened from the Bankomat button on Home, and —
-  // right after a fresh registration — its setup opens on its own,
-  // full-screen, asking for the bank account and the new PIN.
+  // The virtual ATM, opened from the Menu and the Bankomat buttons.
+  // Its setup (consent, bank account, PIN) runs inside the machine
+  // the first time it is opened — right after registering, the
+  // person first fills in their profile and enters the friends
+  // room, so the ATM setup no longer jumps in before that.
   const [atmOpen, setAtmOpen] = useState(false);
-  const [atmSetupOpen, setAtmSetupOpen] = useState(false);
   // Where the machine lands after the PIN. The Bankomat button next
   // to every gift (and at the hotel and shopping payments) opens it
   // through the ediechatt-open-atm event, straight on Nákup: coins
@@ -255,7 +260,6 @@ function AppInner() {
       setToken("");
       setOpenContact(null);
       setReceiptChatOpen(false);
-      setOpenRoom(null);
       setOpenHotelRoom(null);
       setActiveCall(null);
       setVideoPickerOpen(false);
@@ -263,17 +267,12 @@ function AppInner() {
       setAtmOpen(false);
       setAtmHotelIntent(null);
       setPaidHotelRoom(null);
-      setAtmSetupOpen(false);
-      setTab("home");
+      setTab("friends");
       queryClient.clear();
     },
   });
 
-  const handleSignedIn = (
-    newToken: string,
-    _u: CurrentUser,
-    isNewAccount = false,
-  ) => {
+  const handleSignedIn = (newToken: string, _u: CurrentUser) => {
     try {
       localStorage.setItem(TOKEN_KEY, newToken);
     } catch {
@@ -281,15 +280,14 @@ function AppInner() {
     }
     queryClient.clear();
     setToken(newToken);
-    setTab("home");
+    // Signing in lands in the friends room (miestnosť priateľov),
+    // like Messenger. A brand-new account first fills in its
+    // profile (the profile gate below) and then enters the room
+    // automatically.
+    setTab("friends");
     setOpenContact(null);
     setReceiptChatOpen(false);
-    setOpenRoom(null);
     setOpenHotelRoom(null);
-    // A brand-new account goes straight into the ATM setup: the
-    // full-screen bankomat asks for the real bank account (IBAN)
-    // and then for the user's own new 4-digit PIN.
-    if (isNewAccount) setAtmSetupOpen(true);
   };
 
   const openChatById = (contactId: number) => {
@@ -405,24 +403,54 @@ function AppInner() {
     );
   }
 
+  // Personal-profile gate: right after registering (and for older
+  // accounts that have no profile yet) the person first sets up
+  // their own profile — single / married / widowed, education,
+  // children, age, country. Only after saving it do they enter the
+  // friends room, where they can search for friends, send friend
+  // requests and chat and video-call the friends who are online.
+  if (!user.profileCompleted) {
+    return (
+      <div className="app-bg app-min-screen flex flex-col" style={bgStyle}>
+        <SafeAreaTopScrim backgroundColor="transparent" />
+        <div className="mx-auto grid w-full max-w-md grid-cols-4 gap-1.5 px-4 pt-3">
+          <TermsButton labelled />
+          <SecurityWidget token={token} labelled />
+          <LanguageButton labelled />
+          <SettingsButton labelled />
+        </div>
+        <div className="mt-2 flex justify-center">
+          <TypingCat size={84} />
+        </div>
+        <ProfileSetupScreen
+          token={token}
+          user={user}
+          onDone={() => setTab("friends")}
+        />
+        <SettingsPanel />
+        <LanguagePanel />
+        <TermsPanel />
+      </div>
+    );
+  }
+
   const inReceiptChat = receiptChatOpen && tab === "chats";
   const inConversation = openContact != null && tab === "chats";
-  const inRoom = openRoom != null && tab === "rooms";
   const inHotelRoom = openHotelRoom != null && tab === "hotel";
   const fullScreen =
-    inConversation || inReceiptChat || inRoom || inHotelRoom;
-  // Tapping any section — Chaty, Hovory, Miestnosť, Darčeky, Hotel
+    inConversation || inReceiptChat || inHotelRoom;
+  // Tapping any section — Chaty, Hovory, Darčeky, Hotel
   // or Obchod — opens it on the whole screen: the top header and
   // the invite button step aside (they live on Domov) so the
   // section fills the phone from top to bottom and nothing has to
   // be hunted for by scrolling. Only the Menu button stays in the
   // bottom bar, so the person can still reach everything.
-  const tabFullScreen = tab !== "home" && !fullScreen;
+  const tabFullScreen = tab !== "home" && tab !== "friends" && !fullScreen;
   const hideChrome = fullScreen || tabFullScreen;
   // Whenever the app header steps aside (a full-screen section, an
   // open chat, room or hotel room), <main> takes the top safe-area
   // padding itself — without it the view's own header (back arrow,
-  // avatar, camera/videohovor and members icons in a room) slides
+  // avatar and call icons) slides
   // under the shell's top edge and is clipped half-hidden.
 
   return (
@@ -519,15 +547,6 @@ function AppInner() {
               onCall={(type) => setActiveCall({ contact: openContact, type })}
             />
           </div>
-        ) : inRoom && openRoom ? (
-          <div className="h-full">
-            <RoomConversation
-              token={token}
-              user={user}
-              room={openRoom}
-              onBack={() => setOpenRoom(null)}
-            />
-          </div>
         ) : inHotelRoom && openHotelRoom != null ? (
           <div className="h-full">
             <HotelRoomView
@@ -539,6 +558,25 @@ function AppInner() {
           </div>
         ) : (
           <>
+            {tab === "friends" && (
+              <>
+                <div className="mx-auto w-full max-w-2xl px-3 pt-2.5 empty:hidden">
+                  <PushBanner token={token} />
+                </div>
+                <FriendsRoom
+                  token={token}
+                  user={user}
+                  onOpenChat={(contact) => {
+                    setOpenContact(contact);
+                    setReceiptChatOpen(false);
+                    setTab("chats");
+                  }}
+                  onVideoCall={(contact) =>
+                    setActiveCall({ contact, type: "video" })
+                  }
+                />
+              </>
+            )}
             {tab === "home" && (
               <>
                 {/* Until call notifications are on for THIS phone,
@@ -587,9 +625,6 @@ function AppInner() {
                 }
               />
             )}
-            {tab === "rooms" && (
-              <RoomsView token={token} onOpen={setOpenRoom} />
-            )}
             {tab === "gifts" && (
               <GiftsView
                 token={token}
@@ -611,7 +646,7 @@ function AppInner() {
       </main>
 
       {/* The bottom holds ONLY the Menu button: Domov, Chaty,
-          Hovory, Miestnosť, Darčeky, Hotel, Obchod, Videohovor and
+          Hovory, Priatelia, Darčeky, Hotel, Obchod, Videohovor and
           Bankomat all live inside the Menu panel, so they no longer
           stand at the bottom as well. One tap on Menu opens the
           panel and the person picks the section there. There is NO
@@ -693,9 +728,9 @@ function AppInner() {
               {(
                 [
                   { tab: "home", icon: <HomeIcon size={26} />, label: t("home") },
+                  { tab: "friends", icon: <HeartHandshake size={26} />, label: tu("friendsTab"), badge: pendingRequestCount },
                   { tab: "chats", icon: <MessageCircle size={26} />, label: t("chats"), badge: pendingRequestCount },
                   { tab: "calls", icon: <Phone size={26} />, label: t("calls") },
-                  { tab: "rooms", icon: <Users size={26} />, label: t("rooms") },
                   { tab: "gifts", icon: <Gift size={26} />, label: t("gifts") },
                   { tab: "hotel", icon: <Building2 size={26} />, label: t("hotel") },
                   { tab: "shop", icon: <Store size={26} />, label: t("shop") },
@@ -709,7 +744,6 @@ function AppInner() {
                     setMenuOpen(false);
                     setOpenContact(null);
                     setReceiptChatOpen(false);
-                    setOpenRoom(null);
                     setOpenHotelRoom(null);
                     setTab(item.tab);
                   }}
@@ -912,15 +946,6 @@ function AppInner() {
           onDismiss={() =>
             queryClient.invalidateQueries({ queryKey: ["callInvite"] })
           }
-        />
-      )}
-
-      {atmSetupOpen && (
-        <AtmSetupScreen
-          token={token}
-          userName={user.name}
-          onDone={() => setAtmSetupOpen(false)}
-          onSkip={() => setAtmSetupOpen(false)}
         />
       )}
 

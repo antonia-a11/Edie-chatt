@@ -355,7 +355,7 @@ const SESSION_DAYS = 30;
 // Art. 6(1)(b) and (c)). The current terms
 // version; when it changes, everyone must accept the new version
 // through the age gate again.
-const TERMS_VERSION = "18plus-v20-2026-12-12";
+const TERMS_VERSION = "18plus-v21-2026-12-12";
 const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 void TERMS_EFFECTIVE_LABEL;
 
@@ -750,6 +750,19 @@ async function photoUrlForKey(
   }
 }
 
+// The personal profile filled in right after registration (marital
+// status, education, children, age, country), as shown on a person's
+// profile to other people. Every field is null until filled in.
+function profileOf(u: UserRow) {
+  return {
+    maritalStatus: u.maritalStatus ?? null,
+    education: u.education ?? null,
+    hasChildren: u.hasChildren == null ? null : u.hasChildren === 1,
+    age: u.age ?? null,
+    country: u.country ?? null,
+  };
+}
+
 async function publicUser(ctx: Ctx, u: UserRow) {
   const adult = isAdultConfirmed(u);
   return {
@@ -765,6 +778,12 @@ async function publicUser(ctx: Ctx, u: UserRow) {
     currentTermsVersion: TERMS_VERSION,
     online: isOnline(u),
     isPrivate: u.isPrivate === 1,
+    ...profileOf(u),
+    // False until the whole personal profile is saved once — the app
+    // shows the profile form (right after registration, and for older
+    // accounts on their next sign-in) and only then lets the person
+    // into the friends room.
+    profileCompleted: u.profileCompletedAt != null,
   };
 }
 
@@ -1526,6 +1545,7 @@ async function peopleWithRelations(
       color: u.color,
       photoUrl: photos.get(u.id) ?? null,
       online: isOnline(u),
+      ...profileOf(u),
       contactId,
       relation,
       requestId:
@@ -2027,6 +2047,535 @@ async function requireCallParticipant(
   if (!(await isCallParticipant(ctx, session, userId))) {
     throw new Error("K tomuto hovoru nemáš prístup.");
   }
+}
+
+// ---------------------------------------------------------------------------
+// Live broadcast of a video call ("Prepnúť videohovor na live")
+// ---------------------------------------------------------------------------
+//
+// During a 1:1 video call the two people can agree to switch the
+// call to a public live broadcast, like TikTok: one proposes it,
+// the other accepts, and only then do other people see it in the
+// friends room (the one room of Ediechatt), watch both people,
+// write comments, send banknote gifts and join the window
+// (okienko) as guests. During the live broadcast the two people
+// can switch back to the private video call at any time
+// ("Prepnúť späť na videohovor") — the broadcast ends and the call
+// goes on between the two of them only.
+
+type LiveBroadcastRow = typeof schema.liveBroadcasts.$inferSelect;
+
+// How long a live broadcast survives without a publisher heartbeat,
+// and how long a viewer counts as watching without polling.
+const LIVE_STALE_MS = 20_000;
+const LIVE_VIEWER_STALE_MS = 15_000;
+// At most this many guests in the window at once.
+const LIVE_MAX_GUESTS = 4;
+
+async function endLiveBroadcastRow(
+  ctx: Ctx,
+  live: LiveBroadcastRow,
+): Promise<LiveBroadcastRow> {
+  if (live.status === "ended") return live;
+  const db = ctx.db<typeof schema>();
+  // A duel inside this broadcast settles with it: a running duel
+  // finishes with the score as it stands, an unanswered proposal is
+  // cancelled — nobody is left duelling in a broadcast that is over.
+  await settleLiveDuelOnLiveEnd(ctx, live.id);
+  const endedAt = new Date();
+  await db
+    .update(schema.liveBroadcasts)
+    .set({ status: "ended", endedAt })
+    .where(eq(schema.liveBroadcasts.id, live.id));
+  await db
+    .delete(schema.liveViewers)
+    .where(eq(schema.liveViewers.liveId, live.id));
+  await db
+    .delete(schema.liveSignals)
+    .where(eq(schema.liveSignals.liveId, live.id));
+  ctx.invalidateQueries();
+  return { ...live, status: "ended", endedAt };
+}
+
+// A live broadcast whose publishers stopped heartbeating (call
+// screen closed, phone died) ends itself lazily on read.
+async function expireStaleLive(
+  ctx: Ctx,
+  live: LiveBroadcastRow,
+): Promise<LiveBroadcastRow> {
+  if (
+    live.status === "live" &&
+    Date.now() - live.lastSeenAt.getTime() > LIVE_STALE_MS
+  ) {
+    return endLiveBroadcastRow(ctx, live);
+  }
+  return live;
+}
+
+async function liveBroadcastById(
+  ctx: Ctx,
+  liveId: number,
+): Promise<LiveBroadcastRow | null> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.liveBroadcasts)
+    .where(eq(schema.liveBroadcasts.id, liveId));
+  const row = rows[0];
+  if (!row) return null;
+  return expireStaleLive(ctx, row);
+}
+
+async function liveBroadcastForSession(
+  ctx: Ctx,
+  sessionId: number,
+): Promise<LiveBroadcastRow | null> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.liveBroadcasts)
+    .where(
+      and(
+        eq(schema.liveBroadcasts.sessionId, sessionId),
+        eq(schema.liveBroadcasts.status, "live"),
+      ),
+    )
+    .orderBy(desc(schema.liveBroadcasts.id));
+  const row = rows[0];
+  if (!row) return null;
+  const fresh = await expireStaleLive(ctx, row);
+  return fresh.status === "live" ? fresh : null;
+}
+
+function isLivePublisher(live: LiveBroadcastRow, userId: number): boolean {
+  return live.hostUserId === userId || live.partnerUserId === userId;
+}
+
+// ---------------------------------------------------------------------------
+// Duel (duel / súboj) inside a live broadcast
+// ---------------------------------------------------------------------------
+//
+// This is what sets Ediechatt duels apart from the others: the two
+// people in the live video call agree between themselves how long
+// the duel lasts. There are four time limits to choose from —
+// 5, 10, 15 and 20 minutes. One of them proposes a limit, the other
+// accepts or declines it, and only after acceptance does the duel
+// start and the countdown run. While it runs, viewers send banknote
+// gifts to either person; the gift value each of them receives
+// during the duel is their score, and when the time is up the
+// higher score wins (equal scores are a draw).
+
+type LiveDuelRow = typeof schema.liveDuels.$inferSelect;
+
+// The four duel time limits the two people choose between, minutes.
+export const LIVE_DUEL_DURATIONS = [5, 10, 15, 20] as const;
+// How long a duel proposal waits for the other person's answer.
+const LIVE_DUEL_PROPOSAL_MS = 120_000;
+
+// Each duellist's score: the banknote value (coins) viewers and
+// guests sent them between the duel's start and its end. Gifts the
+// two duellists send each other never count — a duel is decided by
+// the people watching, not by the duellists paying themselves up.
+async function liveDuelScores(
+  ctx: Ctx,
+  duel: LiveDuelRow,
+  bound?: Date,
+): Promise<{ challenger: number; opponent: number }> {
+  if (!duel.startedAt) return { challenger: 0, opponent: 0 };
+  const startedAt = duel.startedAt;
+  const endBound = bound ?? duel.finishedAt ?? duel.endsAt ?? new Date();
+  const db = ctx.db<typeof schema>();
+  const giftRows = await db
+    .select()
+    .from(schema.liveGifts)
+    .where(eq(schema.liveGifts.liveId, duel.liveId));
+  let challenger = 0;
+  let opponent = 0;
+  for (const g of giftRows) {
+    if (
+      g.senderUserId === duel.challengerUserId ||
+      g.senderUserId === duel.opponentUserId
+    ) {
+      continue;
+    }
+    const at = g.createdAt.getTime();
+    if (at < startedAt.getTime() || at > endBound.getTime()) continue;
+    if (g.recipientUserId === duel.challengerUserId) challenger += g.coins;
+    else if (g.recipientUserId === duel.opponentUserId) opponent += g.coins;
+  }
+  return { challenger, opponent };
+}
+
+async function finishLiveDuelRow(
+  ctx: Ctx,
+  duel: LiveDuelRow,
+  finishedAt: Date,
+): Promise<LiveDuelRow> {
+  if (duel.status === "finished") return duel;
+  const scores = await liveDuelScores(ctx, duel, finishedAt);
+  const winnerUserId =
+    scores.challenger > scores.opponent
+      ? duel.challengerUserId
+      : scores.opponent > scores.challenger
+        ? duel.opponentUserId
+        : null;
+  const db = ctx.db<typeof schema>();
+  await db
+    .update(schema.liveDuels)
+    .set({ status: "finished", winnerUserId, finishedAt })
+    .where(eq(schema.liveDuels.id, duel.id));
+  ctx.invalidateQueries();
+  return { ...duel, status: "finished", winnerUserId, finishedAt };
+}
+
+// A proposal nobody answered in time expires; a duel whose time is
+// up finishes itself lazily on read, with the score at the moment
+// the limit ran out (gifts sent after that never count).
+async function expireLiveDuel(
+  ctx: Ctx,
+  duel: LiveDuelRow,
+): Promise<LiveDuelRow> {
+  const now = Date.now();
+  if (
+    duel.status === "pending" &&
+    now - duel.proposedAt.getTime() > LIVE_DUEL_PROPOSAL_MS
+  ) {
+    const db = ctx.db<typeof schema>();
+    const finishedAt = new Date();
+    await db
+      .update(schema.liveDuels)
+      .set({ status: "expired", finishedAt })
+      .where(eq(schema.liveDuels.id, duel.id));
+    ctx.invalidateQueries();
+    return { ...duel, status: "expired", finishedAt };
+  }
+  if (duel.status === "active" && duel.endsAt && now >= duel.endsAt.getTime()) {
+    return finishLiveDuelRow(ctx, duel, duel.endsAt);
+  }
+  return duel;
+}
+
+// The broadcast's current duel — the newest one, whatever state it
+// is in, so a finished duel's result stays visible until the two
+// people agree on a new one.
+async function latestLiveDuel(
+  ctx: Ctx,
+  liveId: number,
+): Promise<LiveDuelRow | null> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.liveDuels)
+    .where(eq(schema.liveDuels.liveId, liveId))
+    .orderBy(desc(schema.liveDuels.id));
+  const row = rows[0];
+  if (!row) return null;
+  return expireLiveDuel(ctx, row);
+}
+
+async function liveDuelById(
+  ctx: Ctx,
+  duelId: number,
+): Promise<LiveDuelRow | null> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.liveDuels)
+    .where(eq(schema.liveDuels.id, duelId));
+  const row = rows[0];
+  if (!row) return null;
+  return expireLiveDuel(ctx, row);
+}
+
+// When the live broadcast ends, its duel ends with it.
+async function settleLiveDuelOnLiveEnd(
+  ctx: Ctx,
+  liveId: number,
+): Promise<void> {
+  const duel = await latestLiveDuel(ctx, liveId);
+  if (!duel) return;
+  if (duel.status === "active") {
+    await finishLiveDuelRow(ctx, duel, new Date());
+  } else if (duel.status === "pending") {
+    const db = ctx.db<typeof schema>();
+    await db
+      .update(schema.liveDuels)
+      .set({ status: "cancelled", finishedAt: new Date() })
+      .where(eq(schema.liveDuels.id, duel.id));
+    ctx.invalidateQueries();
+  }
+}
+
+async function liveDuelShapeOf(
+  ctx: Ctx,
+  duel: LiveDuelRow | null,
+  nameById?: Map<number, string>,
+) {
+  if (!duel) return null;
+  let names = nameById;
+  if (!names) {
+    const db = ctx.db<typeof schema>();
+    const rows = await db
+      .select()
+      .from(schema.users)
+      .where(
+        inArray(schema.users.id, [duel.challengerUserId, duel.opponentUserId]),
+      );
+    names = new Map(rows.map((u) => [u.id, u.name]));
+  }
+  const scores = await liveDuelScores(ctx, duel);
+  const now = Date.now();
+  const remainingSec =
+    duel.status === "active" && duel.endsAt
+      ? Math.max(0, Math.ceil((duel.endsAt.getTime() - now) / 1000))
+      : duel.status === "pending"
+        ? Math.max(
+            0,
+            Math.ceil(
+              (duel.proposedAt.getTime() + LIVE_DUEL_PROPOSAL_MS - now) / 1000,
+            ),
+          )
+        : 0;
+  return {
+    id: duel.id,
+    liveId: duel.liveId,
+    challengerUserId: duel.challengerUserId,
+    challengerName: names.get(duel.challengerUserId) ?? "",
+    opponentUserId: duel.opponentUserId,
+    opponentName: names.get(duel.opponentUserId) ?? "",
+    durationMinutes: duel.durationMinutes,
+    status: duel.status,
+    challengerScoreCoins: scores.challenger,
+    opponentScoreCoins: scores.opponent,
+    winnerUserId: duel.winnerUserId,
+    winnerName:
+      duel.winnerUserId != null ? (names.get(duel.winnerUserId) ?? "") : null,
+    remainingSec,
+    proposedAt: duel.proposedAt.toISOString(),
+    startedAt: duel.startedAt?.toISOString() ?? null,
+    endsAt: duel.endsAt?.toISOString() ?? null,
+    finishedAt: duel.finishedAt?.toISOString() ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Agreeing to go live ("Prepnúť videohovor na live")
+// ---------------------------------------------------------------------------
+//
+// There is only one room in Ediechatt — the friends room — where
+// people video-call each other. The call switches to a live
+// broadcast only when the two people in it agree: one proposes it,
+// the other accepts or declines, and only after acceptance does the
+// broadcast start for both. Nobody can put the other person on
+// live alone.
+
+type LiveProposalRow = typeof schema.liveProposals.$inferSelect;
+
+// How long a live proposal waits for the other person's answer.
+const LIVE_PROPOSAL_MS = 120_000;
+
+async function expireLiveProposal(
+  ctx: Ctx,
+  proposal: LiveProposalRow,
+): Promise<LiveProposalRow> {
+  if (
+    (proposal.status === "pending" &&
+      Date.now() - proposal.proposedAt.getTime() > LIVE_PROPOSAL_MS) ||
+    (proposal.status === "consented" &&
+      proposal.respondedAt != null &&
+      Date.now() - proposal.respondedAt.getTime() > LIVE_PROPOSAL_MS)
+  ) {
+    const db = ctx.db<typeof schema>();
+    const respondedAt = new Date();
+    await db
+      .update(schema.liveProposals)
+      .set({ status: "expired", respondedAt })
+      .where(eq(schema.liveProposals.id, proposal.id));
+    ctx.invalidateQueries();
+    return { ...proposal, status: "expired", respondedAt };
+  }
+  return proposal;
+}
+
+async function latestLiveProposal(
+  ctx: Ctx,
+  sessionId: number,
+): Promise<LiveProposalRow | null> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.liveProposals)
+    .where(eq(schema.liveProposals.sessionId, sessionId))
+    .orderBy(desc(schema.liveProposals.id));
+  const row = rows[0];
+  if (!row) return null;
+  return expireLiveProposal(ctx, row);
+}
+
+async function liveProposalById(
+  ctx: Ctx,
+  proposalId: number,
+): Promise<LiveProposalRow | null> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.liveProposals)
+    .where(eq(schema.liveProposals.id, proposalId));
+  const row = rows[0];
+  if (!row) return null;
+  return expireLiveProposal(ctx, row);
+}
+
+async function liveProposalShapeOf(
+  ctx: Ctx,
+  proposal: LiveProposalRow | null,
+) {
+  if (!proposal) return null;
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.users)
+    .where(
+      inArray(schema.users.id, [
+        proposal.proposerUserId,
+        proposal.partnerUserId,
+      ]),
+    );
+  const names = new Map(rows.map((u) => [u.id, u.name]));
+  return {
+    id: proposal.id,
+    sessionId: proposal.sessionId,
+    proposerUserId: proposal.proposerUserId,
+    proposerName: names.get(proposal.proposerUserId) ?? "",
+    partnerUserId: proposal.partnerUserId,
+    partnerName: names.get(proposal.partnerUserId) ?? "",
+    status: proposal.status,
+    liveId: proposal.liveId,
+    proposedAt: proposal.proposedAt.toISOString(),
+  };
+}
+
+// Everyone currently in a live broadcast: the two publishers, the
+// guests in the window and the plain viewers whose heartbeat is
+// fresh. Viewer names are not handed out — only publishers and
+// guests are named, viewers are just counted.
+async function liveParticipants(ctx: Ctx, live: LiveBroadcastRow) {
+  const db = ctx.db<typeof schema>();
+  const viewerRows = await db
+    .select()
+    .from(schema.liveViewers)
+    .where(eq(schema.liveViewers.liveId, live.id));
+  const now = Date.now();
+  const active = viewerRows.filter(
+    (v) => now - v.lastSeenAt.getTime() <= LIVE_VIEWER_STALE_MS,
+  );
+  const namedIds = [
+    live.hostUserId,
+    live.partnerUserId,
+    ...active.filter((v) => v.role === "guest").map((v) => v.userId),
+  ];
+  const allUsers = await db.select().from(schema.users);
+  const userById = new Map(allUsers.map((u) => [u.id, u]));
+  const photos = await photoUrlsByUserId(
+    ctx,
+    namedIds
+      .map((id) => userById.get(id))
+      .filter((u): u is UserRow => u != null),
+  );
+  const named = (userId: number, role: "host" | "partner" | "guest") => {
+    const u = userById.get(userId);
+    return {
+      userId,
+      name: u?.name ?? "",
+      color: u?.color ?? "blue",
+      photoUrl: photos.get(userId) ?? null,
+      // The whole profile transfers into the live broadcast with
+      // the person — marital status, education, children, age,
+      // country — beside their picture and name.
+      profile: u
+        ? profileOf(u)
+        : {
+            maritalStatus: null,
+            education: null,
+            hasChildren: null,
+            age: null,
+            country: null,
+          },
+      role,
+    };
+  };
+  const participants = [
+    named(live.hostUserId, "host"),
+    named(live.partnerUserId, "partner"),
+    ...active
+      .filter((v) => v.role === "guest")
+      .map((v) => named(v.userId, "guest")),
+    ...active
+      .filter((v) => v.role === "viewer")
+      .map((v) => ({
+        userId: v.userId,
+        name: null,
+        color: "blue",
+        photoUrl: null,
+        profile: null,
+        role: "viewer" as const,
+      })),
+  ];
+  return { participants, viewerCount: active.length, activeViewers: active };
+}
+
+async function liveShapeOf(ctx: Ctx, live: LiveBroadcastRow) {
+  const db = ctx.db<typeof schema>();
+  const allUsers = await db.select().from(schema.users);
+  const userById = new Map(allUsers.map((u) => [u.id, u]));
+  const host = userById.get(live.hostUserId);
+  const partner = userById.get(live.partnerUserId);
+  const photos = await photoUrlsByUserId(
+    ctx,
+    [host, partner].filter((u): u is UserRow => u != null),
+  );
+  const { viewerCount } = await liveParticipants(ctx, live);
+  const duel = await liveDuelShapeOf(
+    ctx,
+    await latestLiveDuel(ctx, live.id),
+    new Map([
+      [live.hostUserId, host?.name ?? ""],
+      [live.partnerUserId, partner?.name ?? ""],
+    ]),
+  );
+  return {
+    id: live.id,
+    sessionId: live.sessionId,
+    hostUserId: live.hostUserId,
+    hostName: host?.name ?? "",
+    hostColor: host?.color ?? "blue",
+    hostPhotoUrl: photos.get(live.hostUserId) ?? null,
+    hostProfile: host
+      ? profileOf(host)
+      : {
+          maritalStatus: null,
+          education: null,
+          hasChildren: null,
+          age: null,
+          country: null,
+        },
+    partnerUserId: live.partnerUserId,
+    partnerName: partner?.name ?? "",
+    partnerColor: partner?.color ?? "blue",
+    partnerPhotoUrl: photos.get(live.partnerUserId) ?? null,
+    partnerProfile: partner
+      ? profileOf(partner)
+      : {
+          maritalStatus: null,
+          education: null,
+          hasChildren: null,
+          age: null,
+          country: null,
+        },
+    startedAt: live.startedAt.toISOString(),
+    viewerCount,
+    duel,
+  };
 }
 
 // A pending invite nobody answered within the invite timeout expires
@@ -2583,7 +3132,7 @@ async function hotelCallParticipantList(
   }));
 }
 
-function newInviteCode(): string {
+export function newInviteCode(): string {
   // Short, easy-to-type code, e.g. "K7M2QX".
   return randomHex(4).slice(0, 6).toUpperCase();
 }
@@ -3083,6 +3632,21 @@ async function requireAtmPin(
 
 const tokenField = z.string().min(1).max(200);
 
+// The personal profile every user fills in right after registering:
+// marital status, education, children, age and country. Null fields
+// mean the profile has not been filled in yet.
+const profileShapeFields = {
+  maritalStatus: z
+    .enum(["single", "married", "widowed", "divorced", "partner"])
+    .nullable(),
+  education: z
+    .enum(["basic", "secondary", "vocational", "university", "other"])
+    .nullable(),
+  hasChildren: z.boolean().nullable(),
+  age: z.number().nullable(),
+  country: z.string().nullable(),
+};
+
 const userShape = z.object({
   id: z.number(),
   name: z.string(),
@@ -3103,6 +3667,10 @@ const userShape = z.object({
   // whether their account is private (only contacts can find them).
   online: z.boolean(),
   isPrivate: z.boolean(),
+  // The personal profile (marital status, education, children, age,
+  // country) and whether it has been filled in completely once.
+  ...profileShapeFields,
+  profileCompleted: z.boolean(),
 });
 
 // The 18+ confirmation fields shared by registration and the age gate.
@@ -3165,6 +3733,9 @@ const personShape = z.object({
   photoUrl: z.string().nullable(),
   // True while this person is online in Edie chatt right now.
   online: z.boolean(),
+  // The person's filled-in profile (marital status, education,
+  // children, age, country), shown beside their name.
+  ...profileShapeFields,
   contactId: z.number().nullable(),
   relation: z.enum([
     "none",
@@ -3182,6 +3753,7 @@ const personShape = z.object({
   restrictedByMe: z.boolean(),
 });
 
+
 // A pending connection request waiting for the signed-in user's answer.
 const friendRequestShape = z.object({
   id: z.number(),
@@ -3191,6 +3763,14 @@ const friendRequestShape = z.object({
   requesterPhotoUrl: z.string().nullable(),
   // True while the person who sent the request is online.
   requesterOnline: z.boolean(),
+  // The requester's filled-in profile, so the person deciding can
+  // see who is asking (marital status, education, children, age,
+  // country); null fields when they have not filled it in.
+  requesterMaritalStatus: profileShapeFields.maritalStatus,
+  requesterEducation: profileShapeFields.education,
+  requesterHasChildren: profileShapeFields.hasChildren,
+  requesterAge: profileShapeFields.age,
+  requesterCountry: profileShapeFields.country,
   createdAt: z.string(),
   // The up-to-3 introductory messages the requester wrote with
   // this request, oldest first.
@@ -3255,6 +3835,118 @@ const callParticipantShape = z.object({
   userName: z.string(),
   color: z.string(),
   photoUrl: z.string().nullable(),
+});
+
+// A proposal to switch the video call to live: one person proposed
+// it, the other must accept before the broadcast starts for both.
+const liveProposalShape = z.object({
+  id: z.number(),
+  sessionId: z.number(),
+  proposerUserId: z.number(),
+  proposerName: z.string(),
+  partnerUserId: z.number(),
+  partnerName: z.string(),
+  status: z.enum([
+    "pending",
+    "consented",
+    "accepted",
+    "declined",
+    "cancelled",
+    "expired",
+  ]),
+  liveId: z.number().nullable(),
+  proposedAt: z.string(),
+});
+
+// A duel inside a live broadcast: the two people in the call agreed
+// on one of the four time limits (5, 10, 15 or 20 minutes) — one
+// proposed it, the other accepted — and while the countdown runs,
+// the banknote gifts viewers send each of them are their score.
+const liveDuelShape = z.object({
+  id: z.number(),
+  liveId: z.number(),
+  challengerUserId: z.number(),
+  challengerName: z.string(),
+  opponentUserId: z.number(),
+  opponentName: z.string(),
+  durationMinutes: z.number(),
+  status: z.enum([
+    "pending",
+    "active",
+    "finished",
+    "declined",
+    "cancelled",
+    "expired",
+  ]),
+  challengerScoreCoins: z.number(),
+  opponentScoreCoins: z.number(),
+  winnerUserId: z.number().nullable(),
+  winnerName: z.string().nullable(),
+  // Seconds left: of the duel while it runs, of the proposal while
+  // it waits for an answer, otherwise 0. Counted on the server so
+  // every phone shows the same countdown.
+  remainingSec: z.number(),
+  proposedAt: z.string(),
+  startedAt: z.string().nullable(),
+  endsAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+});
+
+// A live broadcast of a video call, as listed in the friends room:
+// the two people in the call with their whole profiles transferred
+// into the broadcast (picture, name, marital status, education,
+// children, age, country), the chat and the gift section, and how
+// many people are watching right now.
+const liveBroadcastShape = z.object({
+  id: z.number(),
+  sessionId: z.number(),
+  hostUserId: z.number(),
+  hostName: z.string(),
+  hostColor: z.string(),
+  hostPhotoUrl: z.string().nullable(),
+  hostProfile: z.object(profileShapeFields),
+  partnerUserId: z.number(),
+  partnerName: z.string(),
+  partnerColor: z.string(),
+  partnerPhotoUrl: z.string().nullable(),
+  partnerProfile: z.object(profileShapeFields),
+  startedAt: z.string(),
+  viewerCount: z.number(),
+  // The broadcast's current duel, if the two people have one going
+  // (or just finished one) — null while no duel was ever proposed.
+  duel: liveDuelShape.nullable(),
+});
+
+// One person in a live broadcast: host, partner, a guest in the
+// window (named, with picture and their whole profile) or a plain
+// viewer (unnamed — viewers are only counted, never listed).
+const liveParticipantShape = z.object({
+  userId: z.number(),
+  name: z.string().nullable(),
+  color: z.string(),
+  photoUrl: z.string().nullable(),
+  profile: z.object(profileShapeFields).nullable(),
+  role: z.enum(["host", "partner", "guest", "viewer"]),
+});
+
+const liveCommentShape = z.object({
+  id: z.number(),
+  userId: z.number(),
+  userName: z.string(),
+  body: z.string(),
+  createdAt: z.string(),
+});
+
+const liveGiftShape = z.object({
+  id: z.number(),
+  senderUserId: z.number(),
+  senderName: z.string(),
+  recipientUserId: z.number(),
+  recipientName: z.string(),
+  giftId: z.string(),
+  giftName: z.string(),
+  coins: z.number(),
+  createdAt: z.string(),
 });
 
 // An invitation I sent into my call, with its live status, so the
@@ -3934,6 +4626,54 @@ export const Actions = {
     },
   }),
 
+  saveProfile: defineAction({
+    description:
+      "Saves the signed-in user's personal profile — marital status (single, married, widowed, divorced or in a relationship), education, whether they have children, their age and their country. Right after registering the app asks for this profile first; only after saving it does the person enter the friends room, where they can search for friends, send friend requests and chat or video-call the friends who are online. The same action edits the profile later. Other people see these details beside the user's name.",
+    request: z.object({
+      token: tokenField,
+      maritalStatus: z.enum([
+        "single",
+        "married",
+        "widowed",
+        "divorced",
+        "partner",
+      ]),
+      education: z.enum([
+        "basic",
+        "secondary",
+        "vocational",
+        "university",
+        "other",
+      ]),
+      hasChildren: z.boolean(),
+      age: z
+        .number()
+        .int()
+        .min(18, "Vek musí byť od 18 do 120 rokov.")
+        .max(120, "Vek musí byť od 18 do 120 rokov."),
+      country: z.string().trim().min(1, "Zadaj krajinu.").max(60),
+    }),
+    response: z.object({ user: userShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const values = {
+        maritalStatus: args.maritalStatus,
+        education: args.education,
+        hasChildren: args.hasChildren ? 1 : 0,
+        age: args.age,
+        country: args.country,
+        profileCompletedAt: me.profileCompletedAt ?? new Date(),
+      };
+      await db
+        .update(schema.users)
+        .set(values)
+        .where(eq(schema.users.id, me.id));
+      ctx.invalidateQueries();
+      return { user: await publicUser(ctx, { ...me, ...values }) };
+    },
+  }),
+
   listContacts: defineAction({
     description:
       "Lists all contacts with the latest message preview in each conversation, most recently active first.",
@@ -4082,6 +4822,29 @@ export const Actions = {
           (p) => !privateById.get(p.id) || p.relation !== "none",
         ),
       };
+    },
+  }),
+
+  listFriends: defineAction({
+    description:
+      "Lists the signed-in user's friends for the friends room (miestnosť priateľov): everyone whose connection request was accepted, online friends first, each with their filled-in profile (marital status, education, children, age, country), their online state and the shared contact that opens the chat and the video call with them.",
+    request: z.object({ token: tokenField }),
+    response: z.object({ friends: z.array(personShape) }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const allUsers = await db.select().from(schema.users);
+      const others = allUsers.filter((u) => u.id !== me.id);
+      const people = await peopleWithRelations(ctx, me, others);
+      const friends = people.filter(
+        (p) => p.relation === "friends" && !p.blockedByMe,
+      );
+      friends.sort(
+        (a, b) =>
+          Number(b.online) - Number(a.online) ||
+          a.name.localeCompare(b.name, "sk"),
+      );
+      return { friends };
     },
   }),
 
@@ -4260,6 +5023,25 @@ export const Actions = {
           requesterOnline: (() => {
             const ru = userById.get(r.requesterUserId);
             return ru ? isOnline(ru) : false;
+          })(),
+          ...(() => {
+            const ru = userById.get(r.requesterUserId);
+            const p = ru
+              ? profileOf(ru)
+              : {
+                  maritalStatus: null,
+                  education: null,
+                  hasChildren: null,
+                  age: null,
+                  country: null,
+                };
+            return {
+              requesterMaritalStatus: p.maritalStatus,
+              requesterEducation: p.education,
+              requesterHasChildren: p.hasChildren,
+              requesterAge: p.age,
+              requesterCountry: p.country,
+            };
           })(),
           createdAt: r.createdAt.toISOString(),
           messages: introByRequest.get(r.id) ?? [],
@@ -6446,6 +7228,19 @@ export const Actions = {
         await db
           .delete(schema.callGroupSignals)
           .where(eq(schema.callGroupSignals.sessionId, session.id));
+        // The live broadcast of this call ends with the call.
+        const liveRows = await db
+          .select()
+          .from(schema.liveBroadcasts)
+          .where(
+            and(
+              eq(schema.liveBroadcasts.sessionId, session.id),
+              eq(schema.liveBroadcasts.status, "live"),
+            ),
+          );
+        for (const liveRow of liveRows) {
+          await endLiveBroadcastRow(ctx, liveRow);
+        }
         ctx.invalidateQueries();
       }
       return { ok: true };
@@ -6934,6 +7729,1002 @@ export const Actions = {
     },
   }),
 
+  proposeLiveBroadcast: defineAction({
+    description:
+      "Sends the consent request to switch a running 1:1 video call to a public live broadcast. In Ediechatt there is only one room, the friends room, where people video-call each other — and the call goes live only when the two people in it agree: the person who called first sends this consent request, it appears to the other person, and when they confirm it, the caller switches the video call to live beside their profile. Nobody can put the other person on live alone. An unanswered request expires after two minutes.",
+    request: z.object({
+      token: tokenField,
+      sessionId: z.number().int().positive(),
+    }),
+    response: z.object({ proposal: liveProposalShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      requireAdultConfirmed(me);
+      const session = await requireCallSession(ctx, args.sessionId);
+      requireCallParty(session, me.id);
+      if (session.type !== "video") {
+        throw new Error("Na live sa dá prepnúť len videohovor.");
+      }
+      if (session.status !== "active") {
+        throw new Error(
+          "Videohovor ešte nebeží — na live ho prepnete, keď sa obaja vidíte a rozprávate.",
+        );
+      }
+      const existing = await liveBroadcastForSession(ctx, session.id);
+      if (existing) {
+        throw new Error("Videohovor už je naživo.");
+      }
+      if (session.callerUserId !== me.id) {
+        throw new Error(
+          "Súhlas na live posiela ten, kto prvý zavolal na videohovor.",
+        );
+      }
+      const current = await latestLiveProposal(ctx, session.id);
+      if (current?.status === "pending" || current?.status === "consented") {
+        throw new Error(
+          "Jeden súhlas na live už čaká — najprv sa dohodnite na ňom.",
+        );
+      }
+      const partnerUserId =
+        session.callerUserId === me.id
+          ? session.calleeUserId
+          : session.callerUserId;
+      const db = ctx.db<typeof schema>();
+      const inserted = await db
+        .insert(schema.liveProposals)
+        .values({
+          sessionId: session.id,
+          proposerUserId: me.id,
+          partnerUserId,
+          status: "pending",
+          proposedAt: new Date(),
+        })
+        .returning();
+      const proposal = inserted[0];
+      if (!proposal) throw new Error("Live vysielanie sa nepodarilo navrhnúť.");
+      ctx.invalidateQueries();
+      const shape = await liveProposalShapeOf(ctx, proposal);
+      if (!shape) throw new Error("Live vysielanie sa nepodarilo navrhnúť.");
+      return { proposal: shape };
+    },
+  }),
+
+  respondLiveBroadcast: defineAction({
+    description:
+      "Answers the consent request to switch the video call to live: the person who was called confirms or declines the caller's request. Confirming does not start the broadcast yet — the caller then switches the video call to live beside their profile, and from that moment other people see it in the friends room (the one room of Ediechatt) and can watch both people, write comments, send banknote gifts and join the window as guests. Declining keeps the call private between the two.",
+    request: z.object({
+      token: tokenField,
+      proposalId: z.number().int().positive(),
+      accept: z.boolean(),
+    }),
+    response: z.object({
+      proposal: liveProposalShape,
+      live: liveBroadcastShape.nullable(),
+    }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      requireAdultConfirmed(me);
+      const proposal = await liveProposalById(ctx, args.proposalId);
+      if (!proposal) throw new Error("Návrh na live sa nenašiel.");
+      if (proposal.partnerUserId !== me.id) {
+        throw new Error("Na návrh na live môže odpovedať len druhý človek z videohovoru.");
+      }
+      if (proposal.status !== "pending") {
+        throw new Error("Návrh na live už neplatí — dohodnite sa na novom.");
+      }
+      const session = await requireCallSession(ctx, proposal.sessionId);
+      if (session.type !== "video" || session.status !== "active") {
+        throw new Error("Videohovor už nebeží.");
+      }
+      const db = ctx.db<typeof schema>();
+      const now = new Date();
+      if (!args.accept) {
+        await db
+          .update(schema.liveProposals)
+          .set({ status: "declined", respondedAt: now })
+          .where(eq(schema.liveProposals.id, proposal.id));
+        ctx.invalidateQueries();
+        const shape = await liveProposalShapeOf(ctx, {
+          ...proposal,
+          status: "declined",
+          respondedAt: now,
+        });
+        if (!shape) throw new Error("Návrh na live sa nepodarilo odmietnuť.");
+        return { proposal: shape, live: null };
+      }
+      // The consent is confirmed. The broadcast itself starts only
+      // when the caller now switches the video call to live beside
+      // their profile (startConsentedLiveBroadcast).
+      await db
+        .update(schema.liveProposals)
+        .set({ status: "consented", respondedAt: now })
+        .where(eq(schema.liveProposals.id, proposal.id));
+      ctx.invalidateQueries();
+      const shape = await liveProposalShapeOf(ctx, {
+        ...proposal,
+        status: "consented",
+        respondedAt: now,
+      });
+      if (!shape) throw new Error("Súhlas sa nepodarilo potvrdiť.");
+      return { proposal: shape, live: null };
+    },
+  }),
+
+  cancelLiveProposal: defineAction({
+    description:
+      "Withdraws one's own unanswered proposal to switch the video call to live, so the call simply goes on privately between the two people.",
+    request: z.object({
+      token: tokenField,
+      proposalId: z.number().int().positive(),
+    }),
+    response: z.object({ proposal: liveProposalShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const proposal = await liveProposalById(ctx, args.proposalId);
+      if (!proposal) throw new Error("Návrh na live sa nenašiel.");
+      if (proposal.proposerUserId !== me.id) {
+        throw new Error("Návrh na live môže zrušiť len ten, kto ho navrhol.");
+      }
+      if (proposal.status !== "pending" && proposal.status !== "consented") {
+        throw new Error("Tento návrh na live už nečaká na odpoveď.");
+      }
+      const db = ctx.db<typeof schema>();
+      const respondedAt = new Date();
+      await db
+        .update(schema.liveProposals)
+        .set({ status: "cancelled", respondedAt })
+        .where(eq(schema.liveProposals.id, proposal.id));
+      ctx.invalidateQueries();
+      const shape = await liveProposalShapeOf(ctx, {
+        ...proposal,
+        status: "cancelled",
+        respondedAt,
+      });
+      if (!shape) throw new Error("Návrh na live sa nepodarilo zrušiť.");
+      return { proposal: shape };
+    },
+  }),
+  startConsentedLiveBroadcast: defineAction({
+    description:
+      "Switches the video call to live beside the caller's profile after the other person confirmed the consent request: only the person who called first, and only with a confirmed consent, can press it. From that moment both people are live in the friends room (the one room of Ediechatt) — other people watch them, write comments, send banknote gifts and join the window as guests — and either of them can switch back to the private video call at any time. A confirmed consent the caller does not use within two minutes expires.",
+    request: z.object({
+      token: tokenField,
+      proposalId: z.number().int().positive(),
+    }),
+    response: z.object({
+      proposal: liveProposalShape,
+      live: liveBroadcastShape,
+    }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      requireAdultConfirmed(me);
+      const proposal = await liveProposalById(ctx, args.proposalId);
+      if (!proposal) throw new Error("Súhlas na live sa nenašiel.");
+      if (proposal.proposerUserId !== me.id) {
+        throw new Error(
+          "Videohovor na live prepína ten, kto prvý zavolal a poslal súhlas.",
+        );
+      }
+      if (proposal.status !== "consented") {
+        throw new Error(
+          "Druhý človek ešte nepotvrdil súhlas na live vysielanie.",
+        );
+      }
+      const session = await requireCallSession(ctx, proposal.sessionId);
+      if (session.type !== "video" || session.status !== "active") {
+        throw new Error("Videohovor už nebeží.");
+      }
+      const db = ctx.db<typeof schema>();
+      const now = new Date();
+      const existing = await liveBroadcastForSession(ctx, session.id);
+      let live = existing;
+      if (!live) {
+        const inserted = await db
+          .insert(schema.liveBroadcasts)
+          .values({
+            sessionId: session.id,
+            hostUserId: me.id,
+            partnerUserId: proposal.partnerUserId,
+            status: "live",
+            startedAt: now,
+            lastSeenAt: now,
+          })
+          .returning();
+        live = inserted[0] ?? null;
+      }
+      if (!live) throw new Error("Live vysielanie sa nepodarilo zapnúť.");
+      await db
+        .update(schema.liveProposals)
+        .set({ status: "accepted", liveId: live.id })
+        .where(eq(schema.liveProposals.id, proposal.id));
+      ctx.invalidateQueries();
+      const shape = await liveProposalShapeOf(ctx, {
+        ...proposal,
+        status: "accepted",
+        liveId: live.id,
+      });
+      if (!shape) throw new Error("Live vysielanie sa nepodarilo zapnúť.");
+      return { proposal: shape, live: await liveShapeOf(ctx, live) };
+    },
+  }),
+
+  stopLiveBroadcast: defineAction({
+    description:
+      "Switches a live broadcast back to the private video call (\"Prepnúť späť na videohovor\"): either of the two people in the call can press it at any time during the live broadcast; the broadcast ends for every viewer and the call itself goes on between the two of them only.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const me = await requireUser(ctx, args.token);
+      const live = await liveBroadcastById(ctx, args.liveId);
+      if (!live) return { ok: true };
+      if (!isLivePublisher(live, me.id)) {
+        throw new Error("Live vysielanie môže vypnúť len človek z videohovoru.");
+      }
+      await endLiveBroadcastRow(ctx, live);
+      return { ok: true };
+    },
+  }),
+
+  getLiveForSession: defineAction({
+    description:
+      "Returns the live broadcast of this video call, if the two people agreed to switch it on, and the current proposal to go live, for one of the two people in the call — so both of them always see the same LIVE badge, viewer count and pending proposal, whoever proposed it. Polling it is also the publisher heartbeat that keeps the broadcast alive.",
+    request: z.object({
+      token: tokenField,
+      sessionId: z.number().int().positive(),
+    }),
+    response: z.object({
+      live: liveBroadcastShape.nullable(),
+      proposal: liveProposalShape.nullable(),
+      // True for the person who called first — they send the live
+      // consent request and, after the other confirms, switch the
+      // video call to live beside their profile.
+      isCaller: z.boolean(),
+    }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const session = await requireCallSession(ctx, args.sessionId);
+      requireCallParty(session, me.id);
+      const proposal = await liveProposalShapeOf(
+        ctx,
+        await latestLiveProposal(ctx, session.id),
+      );
+      const live = await liveBroadcastForSession(ctx, session.id);
+      if (!live)
+        return { live: null, proposal, isCaller: session.callerUserId === me.id };
+      const db = ctx.db<typeof schema>();
+      await db
+        .update(schema.liveBroadcasts)
+        .set({ lastSeenAt: new Date() })
+        .where(eq(schema.liveBroadcasts.id, live.id));
+      return {
+        live: await liveShapeOf(ctx, live),
+        proposal,
+        isCaller: session.callerUserId === me.id,
+      };
+    },
+  }),
+
+  listLiveBroadcasts: defineAction({
+    description:
+      "Lists the live broadcasts running right now for the friends room (\"Naživo teraz\"): video calls switched to live that the signed-in user can watch, with both people in the call and the viewer count. A person's own broadcast is not listed for themselves, blocked people never see each other's broadcast, and a private account's broadcast shows only to their friends.",
+    request: z.object({ token: tokenField }),
+    response: z.object({ broadcasts: z.array(liveBroadcastShape) }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.liveBroadcasts)
+        .where(eq(schema.liveBroadcasts.status, "live"))
+        .orderBy(desc(schema.liveBroadcasts.id));
+      const allUsers = await db.select().from(schema.users);
+      const userById = new Map(allUsers.map((u) => [u.id, u]));
+      const relations = await loadRelations(ctx, me);
+      const moderation = await db
+        .select()
+        .from(schema.profileModeration)
+        .where(eq(schema.profileModeration.kind, "block"));
+      const blockedPairs = new Set<string>();
+      for (const m of moderation) {
+        if (m.userId === me.id) blockedPairs.add(String(m.targetUserId));
+        if (m.targetUserId === me.id) blockedPairs.add(String(m.userId));
+      }
+      const broadcasts: z.infer<typeof liveBroadcastShape>[] = [];
+      for (const row of rows) {
+        const live = await expireStaleLive(ctx, row);
+        if (live.status !== "live") continue;
+        if (isLivePublisher(live, me.id)) continue;
+        if (
+          blockedPairs.has(String(live.hostUserId)) ||
+          blockedPairs.has(String(live.partnerUserId))
+        ) {
+          continue;
+        }
+        const hostPrivate = userById.get(live.hostUserId)?.isPrivate === 1;
+        const partnerPrivate =
+          userById.get(live.partnerUserId)?.isPrivate === 1;
+        const friendOf = (userId: number) =>
+          relations.get(userId)?.relation === "friends";
+        if (hostPrivate && !friendOf(live.hostUserId)) continue;
+        if (partnerPrivate && !friendOf(live.partnerUserId)) continue;
+        broadcasts.push(await liveShapeOf(ctx, live));
+      }
+      return { broadcasts };
+    },
+  }),
+
+  joinLiveBroadcast: defineAction({
+    description:
+      "Joins a live broadcast as a viewer: the signed-in user starts watching the two people in the call from the friends room. Returns the broadcast and everyone in it, so the viewer's phone can connect to the publishers (and to guests in the window).",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+    }),
+    response: z.object({
+      live: liveBroadcastShape,
+      participants: z.array(liveParticipantShape),
+    }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      requireAdultConfirmed(me);
+      const live = await liveBroadcastById(ctx, args.liveId);
+      if (!live || live.status !== "live") {
+        throw new Error("Live vysielanie sa už skončilo.");
+      }
+      if (isLivePublisher(live, me.id)) {
+        throw new Error("Toto je tvoj vlastný videohovor naživo.");
+      }
+      const db = ctx.db<typeof schema>();
+      const existing = await db
+        .select()
+        .from(schema.liveViewers)
+        .where(
+          and(
+            eq(schema.liveViewers.liveId, live.id),
+            eq(schema.liveViewers.userId, me.id),
+          ),
+        );
+      const now = new Date();
+      if (existing[0]) {
+        await db
+          .update(schema.liveViewers)
+          .set({ lastSeenAt: now })
+          .where(eq(schema.liveViewers.id, existing[0].id));
+      } else {
+        await db.insert(schema.liveViewers).values({
+          liveId: live.id,
+          userId: me.id,
+          role: "viewer",
+          joinedAt: now,
+          lastSeenAt: now,
+        });
+      }
+      ctx.invalidateQueries();
+      const { participants } = await liveParticipants(ctx, live);
+      return { live: await liveShapeOf(ctx, live), participants };
+    },
+  }),
+
+  leaveLiveBroadcast: defineAction({
+    description:
+      "Leaves a live broadcast the signed-in user was watching (or guesting in the window of); the viewer count drops and the publishers drop the connection to them.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      await db
+        .delete(schema.liveViewers)
+        .where(
+          and(
+            eq(schema.liveViewers.liveId, args.liveId),
+            eq(schema.liveViewers.userId, me.id),
+          ),
+        );
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  joinLiveWindow: defineAction({
+    description:
+      "Joins the window (okienko) of a live broadcast: a viewer turns their camera on and appears in a small window of the broadcast for the two people in the call and everyone watching, like a TikTok guest. At most four guests fit in the window at once.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const me = await requireUser(ctx, args.token);
+      requireAdultConfirmed(me);
+      const live = await liveBroadcastById(ctx, args.liveId);
+      if (!live || live.status !== "live") {
+        throw new Error("Live vysielanie sa už skončilo.");
+      }
+      if (isLivePublisher(live, me.id)) {
+        throw new Error("Si v tomto videohovore — v okienku už si.");
+      }
+      const db = ctx.db<typeof schema>();
+      const { activeViewers } = await liveParticipants(ctx, live);
+      const mine = activeViewers.find((v) => v.userId === me.id);
+      if (mine?.role === "guest") return { ok: true };
+      const guests = activeViewers.filter((v) => v.role === "guest");
+      if (guests.length >= LIVE_MAX_GUESTS) {
+        throw new Error(
+          "Okienko je plné — naraz v ňom môžu byť najviac štyria hostia. Skús to o chvíľu.",
+        );
+      }
+      const now = new Date();
+      if (mine) {
+        await db
+          .update(schema.liveViewers)
+          .set({ role: "guest", lastSeenAt: now })
+          .where(eq(schema.liveViewers.id, mine.id));
+      } else {
+        await db.insert(schema.liveViewers).values({
+          liveId: live.id,
+          userId: me.id,
+          role: "guest",
+          joinedAt: now,
+          lastSeenAt: now,
+        });
+      }
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  leaveLiveWindow: defineAction({
+    description:
+      "Leaves the window (okienko) of a live broadcast and goes back to plain watching: the guest's picture disappears from the broadcast, the live itself goes on.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      await db
+        .update(schema.liveViewers)
+        .set({ role: "viewer", lastSeenAt: new Date() })
+        .where(
+          and(
+            eq(schema.liveViewers.liveId, args.liveId),
+            eq(schema.liveViewers.userId, me.id),
+          ),
+        );
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  pollLiveBroadcast: defineAction({
+    description:
+      "The live broadcast heartbeat and feed for everyone in it — the two publishers, guests in the window and viewers: the broadcast status, everyone currently in it, the viewer count, the current duel with its countdown and score, new comments and gifts, and the WebRTC signals addressed to the caller. Polling keeps the caller's presence (and, for a publisher, the broadcast itself) alive, and settles a duel whose agreed time limit has run out.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+      afterSignalId: z.number().int().min(0).default(0),
+      afterCommentId: z.number().int().min(0).default(0),
+      afterGiftId: z.number().int().min(0).default(0),
+    }),
+    response: z.object({
+      status: z.enum(["live", "ended"]),
+      viewerCount: z.number(),
+      duel: liveDuelShape.nullable(),
+      participants: z.array(liveParticipantShape),
+      signals: z.array(
+        z.object({
+          id: z.number(),
+          fromUserId: z.number(),
+          kind: z.enum(["offer", "answer", "ice"]),
+          payload: z.string(),
+        }),
+      ),
+      comments: z.array(liveCommentShape),
+      gifts: z.array(liveGiftShape),
+    }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const live = await liveBroadcastById(ctx, args.liveId);
+      if (!live || live.status !== "live") {
+        return {
+          status: "ended" as const,
+          viewerCount: 0,
+          // The settled duel rides along so everyone still sees who
+          // won even when the broadcast ends right with the duel.
+          duel: live
+            ? await liveDuelShapeOf(ctx, await latestLiveDuel(ctx, live.id))
+            : null,
+          participants: [],
+          signals: [],
+          comments: [],
+          gifts: [],
+        };
+      }
+      const now = new Date();
+      if (isLivePublisher(live, me.id)) {
+        await db
+          .update(schema.liveBroadcasts)
+          .set({ lastSeenAt: now })
+          .where(eq(schema.liveBroadcasts.id, live.id));
+      } else {
+        const mine = await db
+          .select()
+          .from(schema.liveViewers)
+          .where(
+            and(
+              eq(schema.liveViewers.liveId, live.id),
+              eq(schema.liveViewers.userId, me.id),
+            ),
+          );
+        if (!mine[0]) {
+          throw new Error("K tomuto live vysielaniu nie si pripojený.");
+        }
+        await db
+          .update(schema.liveViewers)
+          .set({ lastSeenAt: now })
+          .where(eq(schema.liveViewers.id, mine[0].id));
+      }
+      const { participants, viewerCount } = await liveParticipants(ctx, live);
+      const sigRows = await db
+        .select()
+        .from(schema.liveSignals)
+        .where(
+          and(
+            eq(schema.liveSignals.liveId, live.id),
+            eq(schema.liveSignals.toUserId, me.id),
+          ),
+        )
+        .orderBy(schema.liveSignals.id);
+      const signals = sigRows
+        .filter((r) => r.id > args.afterSignalId)
+        .slice(0, 200)
+        .map((r) => ({
+          id: r.id,
+          fromUserId: r.fromUserId,
+          kind: r.kind,
+          payload: r.payload,
+        }));
+      const commentRows = await db
+        .select()
+        .from(schema.liveComments)
+        .where(eq(schema.liveComments.liveId, live.id))
+        .orderBy(desc(schema.liveComments.id))
+        .limit(100);
+      const comments = commentRows
+        .filter((r) => r.id > args.afterCommentId)
+        .reverse()
+        .map((r) => ({
+          id: r.id,
+          userId: r.userId,
+          userName: r.userName,
+          body: r.body,
+          createdAt: r.createdAt.toISOString(),
+        }));
+      const giftRows = await db
+        .select()
+        .from(schema.liveGifts)
+        .where(eq(schema.liveGifts.liveId, live.id))
+        .orderBy(desc(schema.liveGifts.id))
+        .limit(50);
+      const gifts = giftRows
+        .filter((r) => r.id > args.afterGiftId)
+        .reverse()
+        .map((r) => ({
+          id: r.id,
+          senderUserId: r.senderUserId,
+          senderName: r.senderName,
+          recipientUserId: r.recipientUserId,
+          recipientName: r.recipientName,
+          giftId: r.giftId,
+          giftName: r.giftName,
+          coins: r.coins,
+          createdAt: r.createdAt.toISOString(),
+        }));
+      return {
+        status: "live" as const,
+        viewerCount,
+        duel: await liveDuelShapeOf(ctx, await latestLiveDuel(ctx, live.id)),
+        participants,
+        signals,
+        comments,
+        gifts,
+      };
+    },
+  }),
+
+  sendLiveSignal: defineAction({
+    description:
+      "Stores one WebRTC signal (offer, answer or ICE candidate) inside a live broadcast, from a publisher or guest to a viewer, guest or publisher of the same broadcast.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+      toUserId: z.number().int().positive(),
+      kind: z.enum(["offer", "answer", "ice"]),
+      payload: z.string().min(1).max(100_000),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      const me = await requireUser(ctx, args.token);
+      const live = await liveBroadcastById(ctx, args.liveId);
+      if (!live || live.status !== "live") return { ok: true };
+      if (args.toUserId === me.id) return { ok: true };
+      const { participants } = await liveParticipants(ctx, live);
+      const ids = new Set(participants.map((p) => p.userId));
+      if (!ids.has(me.id) || !ids.has(args.toUserId)) return { ok: true };
+      const db = ctx.db<typeof schema>();
+      await db.insert(schema.liveSignals).values({
+        liveId: live.id,
+        fromUserId: me.id,
+        toUserId: args.toUserId,
+        kind: args.kind,
+        payload: args.payload,
+      });
+      return { ok: true };
+    },
+  }),
+
+  sendLiveComment: defineAction({
+    description:
+      "Writes a comment under a live broadcast: viewers and guests write to the two people in the call, the publishers can answer in the comments too. Everyone in the broadcast sees the comment right away.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+      body: z.string().trim().min(1, "Najprv napíš komentár.").max(300),
+    }),
+    response: z.object({ comment: liveCommentShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      requireAdultConfirmed(me);
+      const live = await liveBroadcastById(ctx, args.liveId);
+      if (!live || live.status !== "live") {
+        throw new Error("Live vysielanie sa už skončilo.");
+      }
+      if (!isLivePublisher(live, me.id)) {
+        const db0 = ctx.db<typeof schema>();
+        const mine = await db0
+          .select()
+          .from(schema.liveViewers)
+          .where(
+            and(
+              eq(schema.liveViewers.liveId, live.id),
+              eq(schema.liveViewers.userId, me.id),
+            ),
+          );
+        if (!mine[0]) {
+          throw new Error("Najprv sa pripoj k live vysielaniu.");
+        }
+      }
+      const db = ctx.db<typeof schema>();
+      const inserted = await db
+        .insert(schema.liveComments)
+        .values({
+          liveId: live.id,
+          userId: me.id,
+          userName: me.name,
+          body: args.body,
+        })
+        .returning();
+      const row = inserted[0];
+      if (!row) throw new Error("Komentár sa nepodarilo odoslať.");
+      ctx.invalidateQueries();
+      return {
+        comment: {
+          id: row.id,
+          userId: row.userId,
+          userName: row.userName,
+          body: row.body,
+          createdAt: row.createdAt.toISOString(),
+        },
+      };
+    },
+  }),
+
+  sendLiveGift: defineAction({
+    description:
+      "Sends an Ediechatt banknote gift during a live broadcast to either of the two people in the call, at exactly the chat-gift terms: the sender pays the banknote's face value in coins from their Bankomat, the recipient is credited the value minus the founder's flat 3.50 EUR share into their own Bankomat, recorded in both histories and the owner revenue ledger, and everyone watching sees the gift pop up on the picture. While a duel runs, a viewer's gift also counts into the recipient's duel score. Fails when the balance is too low.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+      recipientUserId: z.number().int().positive(),
+      giftId: z.string().min(1),
+    }),
+    response: z.object({
+      balanceCoins: z.number(),
+      gift: liveGiftShape,
+    }),
+    async handler(ctx, args) {
+      const user = await requireUser(ctx, args.token);
+      requireAdultConfirmed(user);
+      const live = await liveBroadcastById(ctx, args.liveId);
+      if (!live || live.status !== "live") {
+        throw new Error("Live vysielanie sa už skončilo.");
+      }
+      // Settle a duel whose agreed limit just ran out before this
+      // gift lands, so the winner is decided by gifts inside the
+      // limit only.
+      await latestLiveDuel(ctx, live.id);
+      if (
+        args.recipientUserId !== live.hostUserId &&
+        args.recipientUserId !== live.partnerUserId
+      ) {
+        throw new Error("Darček v live vysielaní patrí človeku z videohovoru.");
+      }
+      if (args.recipientUserId === user.id) {
+        throw new Error("Darček nemôžeš poslať sám sebe.");
+      }
+      const gift = GIFTS.find((g) => g.id === args.giftId);
+      if (!gift) throw new Error("Darček sa nenašiel.");
+      const db = ctx.db<typeof schema>();
+      const recipientRows = await db
+        .select()
+        .from(schema.users)
+        .where(eq(schema.users.id, args.recipientUserId));
+      const recipient = recipientRows[0];
+      if (!recipient) throw new Error("Príjemca darčeka sa nenašiel.");
+      const totalCoins = gift.coins + giftFeeCoins(gift);
+      const balance = await getBalance(ctx, user.id);
+      if (balance < totalCoins) {
+        throw new Error(
+          `Nedostatok mincí: potrebuješ ${totalCoins} mincí (cena ${eurLabel(gift.coins)}), v bankomate máš ${balance}. Najprv si dokúp mince v bankomate (Nákup).`,
+        );
+      }
+      await enforceGiftDailyCap(ctx, user, totalCoins);
+      const newBalance = await debitBalance(ctx, user.id, totalCoins);
+      if (newBalance == null) {
+        throw new Error(
+          "Zostatok bankomatu sa práve zmenil inou operáciou — skús to prosím znova.",
+        );
+      }
+      await db.insert(schema.transactions).values({
+        userId: user.id,
+        kind: "gift",
+        label: `Darček ${gift.name} pre ${recipient.name} v live vysielaní (cena podľa nominálnej hodnoty ${eurLabel(gift.coins)})`,
+        coinsDelta: -totalCoins,
+        eurCents: null,
+      });
+      const creditCoins = gift.coins - giftOwnerShareEurCents(gift);
+      await creditBalance(ctx, recipient.id, creditCoins);
+      await db.insert(schema.transactions).values({
+        userId: recipient.id,
+        kind: "gift_received",
+        label: `Prijatý darček ${gift.name} od používateľa ${user.name} v live vysielaní`,
+        coinsDelta: creditCoins,
+        eurCents: null,
+      });
+      const contact = await findOrCreateContactForUser(ctx, recipient);
+      await db.insert(schema.commissions).values({
+        giftId: gift.id,
+        giftName: gift.name,
+        buyerUserId: user.id,
+        buyerName: user.name,
+        contactId: contact.id,
+        contactName: contact.name,
+        buyerFeeEurCents: GIFT_FOUNDER_EUR_CENTS,
+        recipientFeeEurCents: 0,
+        totalEurCents: GIFT_FOUNDER_EUR_CENTS,
+        coinsCharged: totalCoins,
+      });
+      const inserted = await db
+        .insert(schema.liveGifts)
+        .values({
+          liveId: live.id,
+          senderUserId: user.id,
+          senderName: user.name,
+          recipientUserId: recipient.id,
+          recipientName: recipient.name,
+          giftId: gift.id,
+          giftName: gift.name,
+          coins: gift.coins,
+        })
+        .returning();
+      const row = inserted[0];
+      if (!row) throw new Error("Darček sa nepodarilo odoslať.");
+      ctx.invalidateQueries();
+      return {
+        balanceCoins: newBalance,
+        gift: {
+          id: row.id,
+          senderUserId: row.senderUserId,
+          senderName: row.senderName,
+          recipientUserId: row.recipientUserId,
+          recipientName: row.recipientName,
+          giftId: row.giftId,
+          giftName: row.giftName,
+          coins: row.coins,
+          createdAt: row.createdAt.toISOString(),
+        },
+      };
+    },
+  }),
+
+  proposeLiveDuel: defineAction({
+    description:
+      "Proposes a duel (duel / súboj) inside a live broadcast: one of the two people in the live video call picks one of the four time limits — 5, 10, 15 or 20 minutes — and proposes it to the other person. This choice between four agreed limits is what sets Ediechatt duels apart. The duel does not start yet: the other person must accept the proposal first, and an unanswered proposal expires after two minutes.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+      durationMinutes: z.union([
+        z.literal(5),
+        z.literal(10),
+        z.literal(15),
+        z.literal(20),
+      ]),
+    }),
+    response: z.object({ duel: liveDuelShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      requireAdultConfirmed(me);
+      const live = await liveBroadcastById(ctx, args.liveId);
+      if (!live || live.status !== "live") {
+        throw new Error("Live vysielanie sa už skončilo.");
+      }
+      if (!isLivePublisher(live, me.id)) {
+        throw new Error("Duel môžu zapnúť len dvaja ľudia z videohovoru.");
+      }
+      const current = await latestLiveDuel(ctx, live.id);
+      if (current?.status === "pending") {
+        throw new Error(
+          "Jeden návrh duelu už čaká na odpoveď — najprv sa dohodnite na ňom.",
+        );
+      }
+      if (current?.status === "active") {
+        throw new Error("Duel už beží — nový sa dá zapnúť, až keď tento skončí.");
+      }
+      const opponentUserId =
+        live.hostUserId === me.id ? live.partnerUserId : live.hostUserId;
+      const db = ctx.db<typeof schema>();
+      const inserted = await db
+        .insert(schema.liveDuels)
+        .values({
+          liveId: live.id,
+          challengerUserId: me.id,
+          opponentUserId,
+          durationMinutes: args.durationMinutes,
+          status: "pending",
+          proposedAt: new Date(),
+        })
+        .returning();
+      const duel = inserted[0];
+      if (!duel) throw new Error("Duel sa nepodarilo navrhnúť.");
+      ctx.invalidateQueries();
+      const shape = await liveDuelShapeOf(ctx, duel);
+      if (!shape) throw new Error("Duel sa nepodarilo navrhnúť.");
+      return { duel: shape };
+    },
+  }),
+
+  respondLiveDuel: defineAction({
+    description:
+      "Answers a duel proposal inside a live broadcast: the person who was challenged accepts or declines the proposed time limit (5, 10, 15 or 20 minutes). Accepting starts the duel and its countdown at once — from that moment the banknote gifts viewers send each of the two people are their score, and when the agreed time is up the higher score wins. Declining ends the proposal and the two can agree on another limit.",
+    request: z.object({
+      token: tokenField,
+      duelId: z.number().int().positive(),
+      accept: z.boolean(),
+    }),
+    response: z.object({ duel: liveDuelShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      requireAdultConfirmed(me);
+      const duel = await liveDuelById(ctx, args.duelId);
+      if (!duel) throw new Error("Duel sa nenašiel.");
+      if (duel.opponentUserId !== me.id) {
+        throw new Error("Na návrh duelu môže odpovedať len vyzvaný človek.");
+      }
+      if (duel.status !== "pending") {
+        throw new Error("Návrh duelu už neplatí — dohodnite sa na novom.");
+      }
+      const live = await liveBroadcastById(ctx, duel.liveId);
+      if (!live || live.status !== "live") {
+        throw new Error("Live vysielanie sa už skončilo.");
+      }
+      const db = ctx.db<typeof schema>();
+      const now = new Date();
+      if (args.accept) {
+        const endsAt = new Date(
+          now.getTime() + duel.durationMinutes * 60_000,
+        );
+        await db
+          .update(schema.liveDuels)
+          .set({ status: "active", startedAt: now, endsAt })
+          .where(eq(schema.liveDuels.id, duel.id));
+        ctx.invalidateQueries();
+        const shape = await liveDuelShapeOf(ctx, {
+          ...duel,
+          status: "active",
+          startedAt: now,
+          endsAt,
+        });
+        if (!shape) throw new Error("Duel sa nepodarilo zapnúť.");
+        return { duel: shape };
+      }
+      await db
+        .update(schema.liveDuels)
+        .set({ status: "declined", finishedAt: now })
+        .where(eq(schema.liveDuels.id, duel.id));
+      ctx.invalidateQueries();
+      const shape = await liveDuelShapeOf(ctx, {
+        ...duel,
+        status: "declined",
+        finishedAt: now,
+      });
+      if (!shape) throw new Error("Duel sa nepodarilo odmietnuť.");
+      return { duel: shape };
+    },
+  }),
+
+  cancelLiveDuel: defineAction({
+    description:
+      "Withdraws one's own unanswered duel proposal inside a live broadcast, so the two people can agree on a different time limit (5, 10, 15 or 20 minutes) instead.",
+    request: z.object({
+      token: tokenField,
+      duelId: z.number().int().positive(),
+    }),
+    response: z.object({ duel: liveDuelShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const duel = await liveDuelById(ctx, args.duelId);
+      if (!duel) throw new Error("Duel sa nenašiel.");
+      if (duel.challengerUserId !== me.id) {
+        throw new Error("Návrh duelu môže zrušiť len ten, kto ho navrhol.");
+      }
+      if (duel.status !== "pending") {
+        throw new Error("Tento návrh duelu už nečaká na odpoveď.");
+      }
+      const db = ctx.db<typeof schema>();
+      const finishedAt = new Date();
+      await db
+        .update(schema.liveDuels)
+        .set({ status: "cancelled", finishedAt })
+        .where(eq(schema.liveDuels.id, duel.id));
+      ctx.invalidateQueries();
+      const shape = await liveDuelShapeOf(ctx, {
+        ...duel,
+        status: "cancelled",
+        finishedAt,
+      });
+      if (!shape) throw new Error("Návrh duelu sa nepodarilo zrušiť.");
+      return { duel: shape };
+    },
+  }),
+
+  endLiveDuel: defineAction({
+    description:
+      "Ends a running duel inside a live broadcast before its agreed time limit (5, 10, 15 or 20 minutes) runs out: either of the two people in the call can press it, the score as it stands decides the winner, and the live broadcast itself goes on.",
+    request: z.object({
+      token: tokenField,
+      duelId: z.number().int().positive(),
+    }),
+    response: z.object({ duel: liveDuelShape }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      const duel = await liveDuelById(ctx, args.duelId);
+      if (!duel) throw new Error("Duel sa nenašiel.");
+      if (
+        duel.challengerUserId !== me.id &&
+        duel.opponentUserId !== me.id
+      ) {
+        throw new Error("Duel môžu ukončiť len dvaja ľudia z videohovoru.");
+      }
+      if (duel.status !== "active") {
+        throw new Error("Tento duel práve nebeží.");
+      }
+      const finished = await finishLiveDuelRow(ctx, duel, new Date());
+      const shape = await liveDuelShapeOf(ctx, finished);
+      if (!shape) throw new Error("Duel sa nepodarilo ukončiť.");
+      return { duel: shape };
+    },
+  }),
+
   listRooms: defineAction({
     description:
       "Lists chat rooms visible to the signed-in user: every public room plus the private rooms they own or are a member of, most recently active first.",
@@ -7017,7 +8808,7 @@ export const Actions = {
 
   createRoom: defineAction({
     description:
-      "Creates the app's single shared chat room. Edie chatt has only one room, so this fails while a room already exists. The creator becomes its owner and first member.",
+      "Room creation is cancelled in Ediechatt: there is only one room, the friends room, where people see who is online and video-call each other, and when the two people in a video call agree, both switch to a live broadcast. This action therefore always refuses — no new room can be created.",
     request: z.object({
       token: tokenField,
       name: z.string().trim().min(1).max(60),
@@ -7034,50 +8825,12 @@ export const Actions = {
       }),
     }),
     async handler(ctx, args) {
-      const user = await requireUser(ctx, args.token);
-      const db = ctx.db<typeof schema>();
-      const existing = await db.select().from(schema.rooms);
-      if (existing.length > 0) {
-        throw new Error(
-          "V Edie chatt je len jedna spoločná miestnosť a tá už existuje — ďalšiu nie je možné vytvoriť.",
-        );
-      }
-      const color =
-        AVATAR_COLORS[existing.length % AVATAR_COLORS.length] ?? "blue";
-      const inviteCode =
-        args.visibility === "private" ? newInviteCode() : null;
-      const inserted = await db
-        .insert(schema.rooms)
-        .values({
-          name: args.name,
-          description: args.description || null,
-          visibility: args.visibility,
-          ownerUserId: user.id,
-          ownerName: user.name,
-          inviteCode,
-          color,
-        })
-        .returning();
-      const room = inserted[0];
-      if (!room) throw new Error("Miestnosť sa nepodarilo vytvoriť.");
-      await db.insert(schema.roomMembers).values({
-        roomId: room.id,
-        userId: user.id,
-        userName: user.name,
-      });
-      ctx.invalidateQueries();
-      return {
-        room: {
-          id: room.id,
-          name: room.name,
-          visibility: room.visibility,
-          inviteCode: room.inviteCode,
-          color: room.color,
-        },
-      };
+      await requireUser(ctx, args.token);
+      throw new Error(
+        "Vytváranie miestností je v Ediechatt zrušené. Je tu len jedna miestnosť — miestnosť priateľov, kde si ľudia zavolajú videohovor, a keď sa dvaja počas videohovoru dohodnú, obaja sa prepnú do live vysielania.",
+      );
     },
   }),
-
   joinRoom: defineAction({
     description:
       "Joins a chat room. Public rooms need no code; private rooms require the room's invite code (members and the owner join freely).",

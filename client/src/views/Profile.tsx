@@ -1,12 +1,14 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Camera, Globe, Lock, Trash2, X } from "lucide-react";
+import { Camera, Globe, Lock, Pencil, Trash2, X } from "lucide-react";
 import { fileToBase64 } from "../sdk-client";
 import { api } from "../api";
 import { materializePickedFile } from "../pickedFile";
 import type { CurrentUser } from "../lib";
 import { useSettings } from "../settings";
 import { Avatar, PresenceBadge } from "./ChatList";
+import { ProfileEditModal } from "./Friends";
+import { profileSummary } from "../profileInfo";
 import { AgeBadge } from "./Terms";
 
 // Downscales a picked photo to at most 512×512 and re-encodes it as
@@ -63,11 +65,12 @@ export function ProfilePanel({
   open: boolean;
   onClose: () => void;
 }) {
-  const { t, setTermsOpen } = useSettings();
+  const { t, tu, setTermsOpen } = useSettings();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const refreshProfile = () => {
     queryClient.invalidateQueries({ queryKey: ["me"] });
@@ -231,6 +234,31 @@ export function ProfilePanel({
             </button>
           </div>
 
+          {/* The personal profile filled in after registering:
+              marital status, education, children, age, country —
+              shown to other people, editable here. */}
+          <div className="mt-3 w-full rounded-2xl bg-[var(--surface-alt)] px-4 py-3 text-left">
+            <p className="font-extrabold text-[var(--text)]">
+              {tu("profileSetupTitle")}
+            </p>
+            <p className="mt-1 text-sm font-semibold leading-snug text-[var(--dim)]">
+              {profileSummary(tu, user)}
+            </p>
+            <button
+              type="button"
+              onClick={() => setEditProfileOpen(true)}
+              aria-label={tu("editProfile")}
+              className="mt-2.5 flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-extrabold text-white shadow"
+              style={{
+                background:
+                  "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+              }}
+            >
+              <Pencil size={15} />
+              {tu("editProfile")}
+            </button>
+          </div>
+
           {/* Private / public account: one switch, saved on the
               server the moment it is tapped. Private = only my
               contacts can see and find me; public = everyone can. */}
@@ -341,6 +369,12 @@ export function ProfilePanel({
           </p>
         )}
       </div>
+      <ProfileEditModal
+        token={token}
+        user={user}
+        open={editProfileOpen}
+        onClose={() => setEditProfileOpen(false)}
+      />
     </div>
   );
 }

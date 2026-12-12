@@ -11,7 +11,7 @@ import { useSettings } from "../settings";
 // operator is established in Germany. The legally binding text is
 // Slovak; the version string and the effective date below must match
 // TERMS_VERSION in server actions.
-export const TERMS_VERSION_LABEL = "18plus-v20-2026-12-12";
+export const TERMS_VERSION_LABEL = "18plus-v21-2026-12-12";
 export const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 
 /** The red 18+ pill shown in the header, on the auth screen and in the
@@ -305,8 +305,9 @@ export function TermsContent() {
       <TermsSection title="1. Edie chatt je len pre dospelých (18+)">
         <p>
           Edie chatt smú používať výlučne osoby, ktoré dovŕšili 18 rokov.
-          Platí to pre všetko: registráciu a prihlásenie, chaty,
-          videohovory a hlasové hovory, miestnosť, galériu darčekov, nákup
+          Platí to pre všetko: registráciu a prihlásenie, osobný profil,
+          chaty, videohovory a hlasové hovory, miestnosť priateľov, live
+          vysielanie a duely v ňom, galériu darčekov, nákup
           mincí aj premenu mincí na peniaze a výplaty na bankový účet.
           Osoba mladšia ako 18 rokov si účet vytvoriť nesmie a aplikáciu
           používať nesmie.
@@ -696,7 +697,10 @@ export function TermsContent() {
           ). Spracúvame len údaje potrebné na prevádzku účtu
           a služieb: meno, e-mail a heslo (uložené len ako zabezpečený
           odtlačok), dátum narodenia, profilovú fotku, ak si ju pridáš,
-          správy a darčeky, ktoré odošleš, históriu mincí a transakcií,
+          údaje osobného profilu podľa bodu 19 (rodinný stav, vzdelanie,
+          či máš deti, vek a krajina), správy a darčeky, ktoré odošleš,
+          komentáre a darčeky v live vysielaní a záznamy o dueloch
+          podľa bodov 20 a 21, históriu mincí a transakcií,
           záznamy o pokusoch o prihlásenie a bezpečnostné udalosti účtu
           (bod 15), pri nastavení virtuálneho bankomatu a pri výplate
           meno držiteľa účtu, IBAN a názov banky a pri odblokovaní
@@ -727,9 +731,15 @@ export function TermsContent() {
         </p>
         <p>
           Ako dlho údaje držíme (lehoty uchovania): údaje účtu (meno,
-          e-mail, dátum narodenia, profilová fotka) po dobu existencie
+          e-mail, dátum narodenia, profilová fotka a údaje osobného
+          profilu podľa bodu 19) po dobu existencie
           účtu; po zrušení účtu sa vymažú najneskôr do 30 dní od
-          zrušenia. Správy, fotky a videá, ktoré si ľudia medzi sebou
+          zrušenia. Komentáre v live vysielaní a záznamy o dueloch sa
+          uchovávajú spolu so záznamom vysielania na účely bezpečnosti
+          a vybavenia nahlásení, najdlhšie 24 mesiacov od skončenia
+          vysielania; záznamy o darčekoch v live vysielaní sú účtovnými
+          záznamami podľa nasledujúcich viet tohto bodu. Samotné live
+          vysielanie ani videohovor Edie chatt nenahráva (bod 20). Správy, fotky a videá, ktoré si ľudia medzi sebou
           posielajú v bežných chatoch a v miestnosti, systém
           automaticky vymaže po 24 hodinách od odoslania; rovnako sa
           po 24 hodinách automaticky mažú správy a darčeky
@@ -788,8 +798,10 @@ export function TermsContent() {
         <p>
           Tieto pravidlá komunity sú súčasťou podmienok a platia pre
           všetok obsah a správanie v celej aplikácii — v chatoch,
-          videohovoroch a hlasových hovoroch, v miestnosti,
-          v hotelových izbách, v profile (meno a profilová fotka)
+          videohovoroch a hlasových hovoroch, v miestnosti priateľov,
+          v live vysielaní a dueloch vrátane komentárov a okienka,
+          v hotelových izbách, v profile (meno, profilová fotka
+          a údaje osobného profilu podľa bodu 19)
           aj v darčekoch.
         </p>
         <p>
@@ -925,11 +937,20 @@ export function TermsContent() {
         </p>
         <p>
           <strong className="text-[var(--text)]">
-            12.4 Pravidlá pre miestnosť a hotel.
+            12.4 Pravidlá pre miestnosť priateľov, live vysielanie,
+            duely a hotel.
           </strong>{" "}
-          V miestnosti platia pravidlá komunity v celom rozsahu;
-          zakladateľ miestnosti môže pridať vlastné pravidlá, ktoré
-          týmto pravidlám nesmú odporovať. Pre hotelové izby platia aj
+          V jedinej miestnosti priateľov, v live vysielaní a v dueloch
+          platia pravidlá komunity v celom rozsahu vrátane zákazov
+          alkoholu, drog a návykových látok a pravidiel o fajčení len
+          pre dospelých podľa bodu 12.1; to isté platí pre komentáre
+          divákov a pre hosťa v okienku live vysielania. Nikto nesmie
+          nikoho nútiť do live vysielania ani do duelu, vydierať ho
+          darčekmi alebo mu sľubovať výhru, peniaze či inú odmenu za
+          darček v live vysielaní alebo v dueli. Zakázané je aj
+          nahrávať live vysielanie alebo z neho zhotovovať snímku
+          obrazovky bez výslovného súhlasu oboch vysielajúcich osôb
+          a hosťa v okienku, ak v ňom je. Pre hotelové izby platia aj
           „Podmienky prenájmu a pravidlá hotela“ (bod 9): za prenajatú
           izbu a za to, čo sa v nej deje, zodpovedá nájomca; do izby
           smie pozvať len dospelé osoby a kód izby smie dať len im.
@@ -1266,7 +1287,153 @@ export function TermsContent() {
         </p>
       </TermsSection>
 
-      <TermsSection title="19. Záverečné ustanovenia">
+      <TermsSection title="19. Osobný profil a jedna miestnosť priateľov">
+        <p>
+          V Edie chatt existuje len jedna miestnosť — miestnosť
+          priateľov, podobne ako v Messengeri. Žiadne ďalšie miestnosti
+          sa nevytvárajú a funkcia „Vytvoriť miestnosť“ v aplikácii nie
+          je. Hneď po registrácii a potvrdení veku 18+ podľa bodov 1
+          a 2 si každý človek najprv nastaví vlastný osobný profil
+          a až po jeho uložení automaticky vstúpi do miestnosti
+          priateľov. Kým profil nevyplní, miestnosť priateľov ani
+          ostatné časti aplikácie po registrácii používať nemôže;
+          rovnako si profil dodatočne vyplnia aj účty vytvorené pred
+          zavedením osobného profilu.
+        </p>
+        <p>
+          Osobný profil obsahuje tieto údaje: rodinný stav (slobodný/
+          slobodná, ženatý/vydatá, vdovec/vdova, rozvedený/rozvedená
+          alebo vo vzťahu), vzdelanie (základné, stredoškolské,
+          odborné/učňovské, vysokoškolské alebo iné), či máš deti
+          alebo nemáš deti, vek a krajinu. Vek v profile musí byť od
+          18 do 120 rokov a musí byť pravdivý; vek 18+ sa aj naďalej
+          overuje z dátumu narodenia podľa bodu 2 a údaj o veku
+          v profile toto overenie nenahrádza. Všetky údaje profilu
+          musia byť pravdivé a aktuálne; môžeš ich kedykoľvek zmeniť
+          vo svojom profile. Uvedenie nepravdivých údajov v profile je
+          porušením týchto podmienok a platí preň bod 12.7.
+        </p>
+        <p>
+          Údaje osobného profilu sa zobrazujú ostatným používateľom
+          vedľa tvojho mena — pri vyhľadávaní ľudí, v žiadostiach
+          o priateľstvo, v miestnosti priateľov, v profile a pri live
+          vysielaní podľa bodu 20 — aby si ľudia vedeli nájsť
+          priateľov a rozhodnúť sa, koho si pridajú. Ak máš účet
+          nastavený ako súkromný, vo vyhľadávaní a v zozname ľudí ťa
+          nájdu len tvoji priatelia a ľudia, s ktorými už máš
+          rozbehnutú žiadosť o priateľstvo, a cudzia osoba ti žiadosť
+          o priateľstvo poslať nemôže. Spracúvanie údajov profilu
+          a lehoty ich uchovania upravuje bod 11.
+        </p>
+        <p>
+          Po vyplnení profilu môžeš v miestnosti priateľov hľadať
+          ľudí, pridávať si priateľov a posielať im žiadosti
+          o priateľstvo. Priateľom sa človek stane až po prijatí
+          žiadosti druhou stranou; bez jej súhlasu sa nikto nikomu do
+          priateľov nepridá. V miestnosti priateľov vidíš, kto z tvojich
+          priateľov je práve online, a môžeš s nimi chatovať
+          a videovolať si. Z miestnosti priateľov sa tiež pozerajú
+          live vysielania podľa bodu 20.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="20. Live vysielanie — prepnutie videohovoru na live">
+        <p>
+          Dvaja ľudia, ktorí si spolu volajú súkromný videohovor, sa
+          môžu počas hovoru dohodnúť a prepnúť svoj videohovor na live
+          vysielanie. Ten, kto volal ako prvý, pošle druhému žiadosť
+          o súhlas s prepnutím na live; žiadosť sa druhému zobrazí
+          a live vysielanie sa smie zapnúť až po tom, čo ju druhý
+          výslovne potvrdí. Bez súhlasu oboch sa nikto na live
+          vysielanie prepnúť nesmie a nikto nemôže druhého človeka
+          dostať do live vysielania sám. Ak druhý žiadosť odmietne
+          alebo na ňu do 2 minút neodpovie, videohovor zostáva
+          súkromný len medzi nimi dvoma; rovnako po 2 minútach zaniká
+          aj potvrdený súhlas, ktorý volajúci nepoužije.
+        </p>
+        <p>
+          Po prepnutí na live sa celé profily oboch ľudí prenesú do
+          live vysielania aj s chatovaním (komentármi) a sekciou
+          darčeky. Ostatní prihlásení používatelia ich môžu
+          v miestnosti priateľov sledovať, písať im komentáre,
+          posielať im bankovkové darčeky a pripojiť sa do okienka ako
+          hosť, ktorého obraz z kamery potom vidia obaja vysielajúci
+          aj všetci diváci. Ľudia, ktorí práve nevysielajú, môžu
+          prstom po obrazovke listovať medzi live vysielaniami
+          a pozerať, kto práve vysiela naživo. Ak má vysielajúci účet
+          nastavený ako súkromný, jeho live vysielanie sa zobrazuje
+          len jeho priateľom; zablokovaní ľudia si navzájom live
+          vysielanie nevidia.
+        </p>
+        <p>
+          Počas live vysielania sa obaja môžu kedykoľvek prepnúť
+          naspäť do súkromného videohovoru; live vysielanie sa tým
+          skončí a videohovor pokračuje len medzi nimi dvoma. Live
+          vysielanie sa skončí aj ukončením videohovoru. Edie chatt
+          live vysielanie ani videohovor nenahráva; nahrávanie alebo
+          snímka obrazovky bez výslovného súhlasu oboch vysielajúcich
+          a prípadného hosťa v okienku je zakázané podľa bodu 12.4.
+          Pre live vysielanie, komentáre aj okienko platia pravidlá
+          komunity podľa bodu 12 v celom rozsahu, vrátane zákazu
+          alkoholu, drog a všetkých návykových látok a fajčenia len
+          pre dospelých od 18 rokov; pri porušení môže
+          prevádzkovateľ live vysielanie ukončiť a postupovať podľa
+          bodu 12.7.
+        </p>
+        <p>
+          Darčeky v live vysielaní sú len vlastné hracie bankovky
+          Edie chatt a platia pre ne rovnaké ceny a poplatky ako
+          v galérii darčekov podľa bodov 6 a 7: bankovka stojí presne
+          svoju nominálnu hodnotu v minciach, z každého darčeka
+          dostane zakladateľ pevný podiel 3,50 € a zvyšok hodnoty
+          v minciach sa hneď pripíše tomu z vysielajúcich, komu bol
+          darček poslaný. Poslanie darčeka je dobrovoľné, darček sa po
+          odoslaní nedá vziať späť a v skúšobnej prevádzke sú aj
+          darčeky v live vysielaní len simulované záznamy podľa
+          bodu 5.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="21. Duely v live vysielaní">
+        <p>
+          Počas live vysielania si dvaja vysielajúci môžu zapnúť duel
+          (súboj). Tým sa duely v Edie chatt odlišujú od ostatných:
+          časový limit duelu si ľudia sami dohodnú medzi sebou a na
+          výber majú štyri časové limity — 5-minútový, 10-minútový,
+          15-minútový a 20-minútový. Jeden z vysielajúcich navrhne
+          limit a druhý návrh prijme alebo odmietne; duel sa začne
+          a odpočet beží až po prijatí návrhu. Návrh, na ktorý druhý
+          do 2 minút neodpovie, zaniká a obaja sa môžu dohodnúť na
+          inom limite. Bez súhlasu oboch sa duel zapnúť nesmie
+          a nikto nesmie nikoho do duelu nútiť.
+        </p>
+        <p>
+          Kým duel beží, diváci môžu obom vysielajúcim posielať
+          bankovkové darčeky podľa bodu 20. Skóre každého
+          z vysielajúcich je hodnota darčekov, ktoré počas duelu
+          dostal. Po uplynutí dohodnutého časového limitu vyhráva ten
+          s vyšším skóre; pri rovnakom skóre je výsledok remíza.
+          Ktorýkoľvek z vysielajúcich môže duel ukončiť aj predčasne —
+          vtedy rozhoduje skóre v okamihu ukončenia a live vysielanie
+          pokračuje ďalej. Duel sa skončí aj skončením live
+          vysielania alebo prepnutím naspäť do súkromného
+          videohovoru.
+        </p>
+        <p>
+          Duel nie je hazardná hra ani stávka: vysielajúci do duelu
+          nič nevkladajú, prevádzkovateľ za duel nevypláca žiadnu
+          výhru, cenu ani odmenu a víťaz dostáva len darčeky, ktoré mu
+          diváci dobrovoľne poslali, pripísané podľa bodov 6 a 7.
+          Za zapnutie duelu sa neplatí žiadny poplatok. Zakázané je
+          sľubovať divákom výhru, peniaze alebo inú odmenu za darček
+          v dueli, vydierať darčeky alebo výsledok duelu ovplyvňovať
+          podvodom; platí bod 12.7. V skúšobnej prevádzke sú aj
+          darčeky a skóre v dueloch len simulované záznamy podľa
+          bodu 5 a mince nemajú skutočnú peňažnú hodnotu.
+        </p>
+      </TermsSection>
+
+      <TermsSection title="22. Záverečné ustanovenia">
         <p>
           Ak by niektoré ustanovenie týchto podmienok bolo neplatné
           alebo nevykonateľné, ostatné ustanovenia zostávajú platné

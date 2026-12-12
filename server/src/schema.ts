@@ -54,6 +54,23 @@ export const users = pgTable("users", {
   // synced 11 Dec 2026 from the live app.
   lastSeenAt: timestamp("last_seen_at", { mode: "date", precision: 3 }),
   isPrivate: integer("is_private").notNull().default(0),
+  // Personal profile filled in right after registering, before entering
+  // the friends room (synced 12 Dec 2026): marital status, education,
+  // children, age, country. All null until saved; profileCompletedAt
+  // is set the first time the whole profile is saved.
+  maritalStatus: text("marital_status", {
+    enum: ["single", "married", "widowed", "divorced", "partner"],
+  }),
+  education: text("education", {
+    enum: ["basic", "secondary", "vocational", "university", "other"],
+  }),
+  hasChildren: integer("has_children"),
+  age: integer("age"),
+  country: text("country"),
+  profileCompletedAt: timestamp("profile_completed_at", {
+    mode: "date",
+    precision: 3,
+  }),
   createdAt: timestamp("created_at", { mode: "date", precision: 3 })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -893,4 +910,125 @@ export const appSettings = pgTable("app_settings", {
   updatedAt: timestamp("updated_at", { mode: "date", precision: 3 })
     .notNull()
     .$defaultFn(() => new Date()),
+});
+
+// ---------------------------------------------------------------------------
+// Synced 12 Dec 2026: one friends room, live broadcasts + duels.
+// PostgreSQL versions of the live SQLite tables; created on Render by
+// drizzle-pg/0004_sync_2026_12_12_live.sql.
+// ---------------------------------------------------------------------------
+
+export const liveBroadcasts = pgTable("live_broadcasts", {
+  id: serial("id").primaryKey(),
+  sessionId: integer("session_id")
+    .notNull()
+    .references(() => callSessions.id),
+  hostUserId: integer("host_user_id").notNull(),
+  partnerUserId: integer("partner_user_id").notNull(),
+  status: text("status", { enum: ["live", "ended"] }).notNull(),
+  startedAt: timestamp("started_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  endedAt: timestamp("ended_at", { mode: "date", precision: 3 }),
+  lastSeenAt: timestamp("last_seen_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const liveViewers = pgTable("live_viewers", {
+  id: serial("id").primaryKey(),
+  liveId: integer("live_id")
+    .notNull()
+    .references(() => liveBroadcasts.id),
+  userId: integer("user_id").notNull(),
+  role: text("role", { enum: ["viewer", "guest"] })
+    .notNull()
+    .default("viewer"),
+  joinedAt: timestamp("joined_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  lastSeenAt: timestamp("last_seen_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const liveSignals = pgTable("live_signals", {
+  id: serial("id").primaryKey(),
+  liveId: integer("live_id")
+    .notNull()
+    .references(() => liveBroadcasts.id),
+  fromUserId: integer("from_user_id").notNull(),
+  toUserId: integer("to_user_id").notNull(),
+  kind: text("kind", { enum: ["offer", "answer", "ice"] }).notNull(),
+  payload: text("payload").notNull(),
+  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const liveComments = pgTable("live_comments", {
+  id: serial("id").primaryKey(),
+  liveId: integer("live_id")
+    .notNull()
+    .references(() => liveBroadcasts.id),
+  userId: integer("user_id").notNull(),
+  userName: text("user_name").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const liveGifts = pgTable("live_gifts", {
+  id: serial("id").primaryKey(),
+  liveId: integer("live_id")
+    .notNull()
+    .references(() => liveBroadcasts.id),
+  senderUserId: integer("sender_user_id").notNull(),
+  senderName: text("sender_name").notNull(),
+  recipientUserId: integer("recipient_user_id").notNull(),
+  recipientName: text("recipient_name").notNull(),
+  giftId: text("gift_id").notNull(),
+  giftName: text("gift_name").notNull(),
+  coins: integer("coins").notNull(),
+  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const liveDuels = pgTable("live_duels", {
+  id: serial("id").primaryKey(),
+  liveId: integer("live_id")
+    .notNull()
+    .references(() => liveBroadcasts.id),
+  challengerUserId: integer("challenger_user_id").notNull(),
+  opponentUserId: integer("opponent_user_id").notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  status: text("status", {
+    enum: ["pending", "active", "finished", "declined", "cancelled", "expired"],
+  }).notNull(),
+  winnerUserId: integer("winner_user_id"),
+  proposedAt: timestamp("proposed_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  startedAt: timestamp("started_at", { mode: "date", precision: 3 }),
+  endsAt: timestamp("ends_at", { mode: "date", precision: 3 }),
+  finishedAt: timestamp("finished_at", { mode: "date", precision: 3 }),
+});
+
+export const liveProposals = pgTable("live_proposals", {
+  id: serial("id").primaryKey(),
+  sessionId: integer("session_id")
+    .notNull()
+    .references(() => callSessions.id),
+  proposerUserId: integer("proposer_user_id").notNull(),
+  partnerUserId: integer("partner_user_id").notNull(),
+  status: text("status", {
+    enum: ["pending", "consented", "accepted", "declined", "cancelled", "expired"],
+  }).notNull(),
+  liveId: integer("live_id").references(() => liveBroadcasts.id),
+  proposedAt: timestamp("proposed_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  respondedAt: timestamp("responded_at", { mode: "date", precision: 3 }),
 });

@@ -29,13 +29,13 @@ import { Avatar, PresenceBadge } from "./ChatList";
 
 const FIELDS = actionFields<typeof Actions>();
 
-export type HomeTarget = "chats" | "calls" | "rooms" | "gifts" | "hotel" | "shop";
+export type HomeTarget = "chats" | "calls" | "gifts" | "hotel" | "shop";
 
 /**
  * Domov — the home screen of Edie chatt and the first tab: a greeting
  * with today's date, a notice about waiting
  * connection requests and the most recent chats, which open
- * straight from here. The sections (Chaty, Hovory, Miestnosť,
+ * straight from here. The sections (Chaty, Hovory,
  * Darčeky, Hotel, Obchod) have no tiles here — they live only
  * in the Menu panel. The
  * virtual ATM stands here only as the small floating button (see

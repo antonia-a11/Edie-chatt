@@ -225,6 +225,34 @@
       "when": 1797035572224,
       "tag": "0032_add_push_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797062197885,
+      "tag": "0033_add_user_profile_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797062644934,
+      "tag": "0034_add_live_broadcasts",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1797063123426,
+      "tag": "0035_add_live_duels",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1797063331450,
+      "tag": "0036_add_live_proposals",
+      "breakpoints": true
     }
   ]
 }

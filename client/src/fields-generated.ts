@@ -139,6 +139,37 @@ export const GENERATED_FIELDS = {
       "name": "isPrivate"
     }
   },
+  "saveProfile": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "maritalStatus": {
+      "name": "maritalStatus"
+    },
+    "education": {
+      "name": "education"
+    },
+    "hasChildren": {
+      "name": "hasChildren"
+    },
+    "age": {
+      "name": "age",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 18,
+      "max": 120
+    },
+    "country": {
+      "name": "country",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 60
+    }
+  },
   "listContacts": {
     "token": {
       "name": "token",
@@ -162,6 +193,14 @@ export const GENERATED_FIELDS = {
     }
   },
   "listPeople": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    }
+  },
+  "listFriends": {
     "token": {
       "name": "token",
       "minLength": 1,
@@ -977,6 +1016,345 @@ export const GENERATED_FIELDS = {
       "type": "number",
       "step": 1,
       "min": 0
+    }
+  },
+  "proposeLiveBroadcast": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "sessionId": {
+      "name": "sessionId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "respondLiveBroadcast": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "proposalId": {
+      "name": "proposalId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "accept": {
+      "name": "accept"
+    }
+  },
+  "cancelLiveProposal": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "proposalId": {
+      "name": "proposalId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "startConsentedLiveBroadcast": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "proposalId": {
+      "name": "proposalId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "stopLiveBroadcast": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "getLiveForSession": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "sessionId": {
+      "name": "sessionId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "listLiveBroadcasts": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    }
+  },
+  "joinLiveBroadcast": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "leaveLiveBroadcast": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "joinLiveWindow": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "leaveLiveWindow": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "pollLiveBroadcast": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "afterSignalId": {
+      "name": "afterSignalId",
+      "type": "number",
+      "step": 1,
+      "min": 0
+    },
+    "afterCommentId": {
+      "name": "afterCommentId",
+      "type": "number",
+      "step": 1,
+      "min": 0
+    },
+    "afterGiftId": {
+      "name": "afterGiftId",
+      "type": "number",
+      "step": 1,
+      "min": 0
+    }
+  },
+  "sendLiveSignal": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "toUserId": {
+      "name": "toUserId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "kind": {
+      "name": "kind"
+    },
+    "payload": {
+      "name": "payload",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 100000
+    }
+  },
+  "sendLiveComment": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "body": {
+      "name": "body",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 300
+    }
+  },
+  "sendLiveGift": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "recipientUserId": {
+      "name": "recipientUserId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "giftId": {
+      "name": "giftId",
+      "minLength": 1,
+      "required": true
+    }
+  },
+  "proposeLiveDuel": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "durationMinutes": {
+      "name": "durationMinutes"
+    }
+  },
+  "respondLiveDuel": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "duelId": {
+      "name": "duelId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "accept": {
+      "name": "accept"
+    }
+  },
+  "cancelLiveDuel": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "duelId": {
+      "name": "duelId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    }
+  },
+  "endLiveDuel": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "duelId": {
+      "name": "duelId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
     }
   },
   "listRooms": {

@@ -24,6 +24,7 @@ type Contact,
 type Person,
 } from "../lib";
 import { useSettings } from "../settings";
+import { profileSummary } from "../profileInfo";
 import { AdCard } from "./Ads";
 
 const FIELDS = actionFields<typeof Actions>();
@@ -814,6 +815,11 @@ export function ChatList({
               {profilePerson.name}
             </p>
             <PresenceBadge online={profilePerson.online} />
+            {profileSummary(tu, profilePerson) && (
+              <p className="mt-1.5 text-sm font-bold leading-snug text-[var(--text)]">
+                {profileSummary(tu, profilePerson)}
+              </p>
+            )}
             <p className="mt-2 text-sm font-semibold text-[var(--dim)]">
               {profilePerson.relation === "friends"
                 ? tu("alreadyFriends")
