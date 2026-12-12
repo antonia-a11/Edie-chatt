@@ -739,6 +739,21 @@ function PushSection() {
   const [error, setError] = useState("");
 
   const refresh = async () => {
+    // A browser subscription alone does not prove the SERVER has
+    // this phone saved for the signed-in account (the save could
+    // have failed, or the row belongs to the previous account on
+    // this phone). When permission is granted, re-save first —
+    // idempotent — so "zapnuté ✓" here really means the server
+    // will push to this phone.
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      await ensurePushSubscription(pushToken(), {
+        requestPermission: false,
+      }).catch(() => undefined);
+    }
     setState(await getPushState());
   };
   useEffect(() => {
@@ -789,7 +804,7 @@ function PushSection() {
       if (result.sent > 0) {
         setNote(t("pushTestOk"));
       } else {
-        setError(t("pushTestFail"));
+        setError(pushTestFailText(t, result.failures));
       }
     } catch {
       setError(t("pushTestFail"));
@@ -870,6 +885,208 @@ function PushSection() {
         </p>
       )}
     </div>
+  );
+}
+
+/** Test-push failure text with the push service's answer, when it
+ *  gave one (403/410/…), so a failed test is diagnosable instead of
+ *  a bare "nefunguje". 0 means the push service was never reached. */
+function pushTestFailText(
+  t: (key: TKey) => string,
+  failures: number[] | undefined,
+): string {
+  const code = failures?.find((f) => f > 0);
+  return code ? `${t("pushTestFail")} (${code})` : t("pushTestFail");
+}
+
+/**
+ * The banner on Domov: until call notifications are on for THIS
+ * phone, it says plainly at the top of the home screen that the
+ * phone will not ring while Ediechatt is closed, with the one
+ * button that turns them on (and, right after, a test button so
+ * the person can see it work). This replaces both the unexplained
+ * permission prompt on the first tap and hunting for the switch in
+ * Settings — the two ways enabling push failed on a real phone.
+ * Hidden where push cannot work at all (inside Muse's frame,
+ * iPhone Safari without the home-screen app) and once push is on
+ * and saved on the server for the signed-in account.
+ */
+export function PushBanner({ token }: { token: string }) {
+  const { t } = useSettings();
+  const [visible, setVisible] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const state = await getPushState();
+      if (cancelled || !state.supported) return;
+      if (state.permission === "granted" && state.subscribed) {
+        // Browser says subscribed — make sure the server row for
+        // the signed-in account exists too, then stay hidden.
+        const status = await ensurePushSubscription(token, {
+          requestPermission: false,
+        }).catch(() => "error" as const);
+        if (!cancelled && status !== "subscribed") {
+          setVisible(true);
+          setError(t("pushError"));
+        }
+        return;
+      }
+      if (cancelled) return;
+      setDenied(state.permission === "denied");
+      setVisible(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // t is stable enough for the one error string above; re-running
+    // on language change would re-check push for no reason.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  if (!visible) return null;
+
+  const enable = async () => {
+    setBusy(true);
+    setNote("");
+    setError("");
+    try {
+      const status = await ensurePushSubscription(token, {
+        requestPermission: true,
+      });
+      if (status === "subscribed") {
+        setDenied(false);
+        setDone(true);
+        setNote(t("pushOnNote"));
+      } else if (status === "denied") {
+        setDenied(true);
+        setError(t("pushDenied"));
+      } else if (status === "unsupported") {
+        setVisible(false);
+      } else {
+        setError(t("pushError"));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const test = async () => {
+    setBusy(true);
+    setNote("");
+    setError("");
+    try {
+      const result = await sendTestPush();
+      if (result.sent > 0) {
+        setNote(t("pushTestOk"));
+      } else {
+        setError(pushTestFailText(t, result.failures));
+      }
+    } catch {
+      setError(t("pushTestFail"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      aria-label={t("pushTitle")}
+      className="rounded-3xl p-4 shadow"
+      style={{
+        background:
+          "linear-gradient(160deg,#16386b 0%,#0f2a52 55%,#0a1c3a 100%)",
+        border: "1px solid rgba(255,210,63,0.65)",
+        boxShadow:
+          "inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 32px rgba(0,0,0,0.35), 0 0 24px rgba(255,190,0,0.22)",
+      }}
+    >
+      <div className="flex items-start gap-2.5">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#4a3200]"
+          style={{
+            background:
+              "linear-gradient(135deg,#ffe066,#ffd23f 45%,#f5a623)",
+          }}
+        >
+          <BellRing size={20} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-black leading-tight text-white">
+            {done ? t("pushTitle") : t("pushBannerTitle")}
+          </h2>
+          {!done && (
+            <p className="mt-1 text-sm font-semibold leading-relaxed text-white/85">
+              {t("pushBannerText")}
+            </p>
+          )}
+        </div>
+        {done && (
+          <button
+            type="button"
+            onClick={() => setVisible(false)}
+            aria-label={t("close")}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"
+          >
+            <X size={17} />
+          </button>
+        )}
+      </div>
+      {denied && !done && (
+        <p className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold leading-relaxed text-red-600">
+          {t("pushDenied")}
+        </p>
+      )}
+      {note && (
+        <p className="mt-3 rounded-2xl bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-700">
+          {note}
+        </p>
+      )}
+      {error && !(denied && !done) && (
+        <p className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold leading-relaxed text-red-600">
+          {error}
+        </p>
+      )}
+      {done ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void test()}
+          aria-label={t("pushTest")}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-extrabold text-white shadow disabled:opacity-60"
+          style={{
+            background:
+              "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+          }}
+        >
+          <BellRing size={18} />
+          {t("pushTest")}
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void enable()}
+          aria-label={t("pushEnable")}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-base font-black text-white shadow disabled:opacity-60"
+          style={{
+            background:
+              "linear-gradient(135deg,#ff2a4d,#ff0033 45%,#d6002b)",
+            border: "2px solid #ffd700",
+            boxShadow:
+              "0 10px 24px rgba(120,0,20,0.45), 0 0 18px rgba(255,0,51,0.55)",
+          }}
+        >
+          <Bell size={19} />
+          {t("pushEnable")}
+        </button>
+      )}
+    </section>
   );
 }
 

@@ -1863,28 +1863,33 @@ async function encryptPushPayload(
 
 /**
  * Sends one push notification to every phone the user allowed
- * notifications on. Returns how many push services accepted it.
- * Never throws: push must not break the call/message that triggered
- * it. `ttlSeconds` bounds how long the push service keeps trying —
- * for a ringing call that is the ring timeout, so a phone that comes
- * back online later is not rung for a call that already ended.
+ * notifications on. Returns how many push services accepted it,
+ * plus the push service's answer for every phone that refused
+ * (HTTP status; 0 = the push service was never reached) — the test
+ * button in Settings shows that code, so a failed test says why
+ * instead of a bare "nefunguje". Never throws: push must not break
+ * the call/message that triggered it. `ttlSeconds` bounds how long
+ * the push service keeps trying — for a ringing call that is the
+ * ring timeout, so a phone that comes back online later is not
+ * rung for a call that already ended.
  */
 async function sendPushToUser(
   ctx: Ctx,
   userId: number,
   payload: PushPayload,
   options: { ttlSeconds: number; topic: string },
-): Promise<number> {
+): Promise<{ sent: number; failures: number[] }> {
   try {
     const db = ctx.db<typeof schema>();
     const subscriptions = await db
       .select()
       .from(schema.pushSubscriptions)
       .where(eq(schema.pushSubscriptions.userId, userId));
-    if (subscriptions.length === 0) return 0;
+    if (subscriptions.length === 0) return { sent: 0, failures: [] };
     const keys = await getVapidKeys(ctx);
     const body = JSON.stringify(payload);
     let sent = 0;
+    const failures: number[] = [];
     await Promise.all(
       subscriptions.map(async (sub) => {
         try {
@@ -1909,20 +1914,24 @@ async function sendPushToUser(
           if (response.status === 404 || response.status === 410) {
             // The phone unsubscribed or the subscription expired —
             // forget it so it is never tried again.
+            failures.push(response.status);
             await db
               .delete(schema.pushSubscriptions)
               .where(eq(schema.pushSubscriptions.id, sub.id));
           } else if (response.ok) {
             sent++;
+          } else {
+            failures.push(response.status);
           }
         } catch {
           // One dead endpoint must not stop the others.
+          failures.push(0);
         }
       }),
     );
-    return sent;
+    return { sent, failures };
   } catch {
-    return 0;
+    return { sent: 0, failures: [0] };
   }
 }
 
@@ -6155,9 +6164,13 @@ export const Actions = {
 
   sendTestPush: defineAction({
     description:
-      "Sends a test push notification to the signed-in user's own phones, so they can check in Settings that call notifications really arrive with Ediechatt closed. Returns how many phones the push service accepted it for.",
+      "Sends a test push notification to the signed-in user's own phones, so they can check in Settings that call notifications really arrive with Ediechatt closed. Returns how many phones the push service accepted it for, and the push service's refusal code for every phone that refused it.",
     request: z.object({ token: tokenField }),
-    response: z.object({ sent: z.number(), subscriptions: z.number() }),
+    response: z.object({
+      sent: z.number(),
+      subscriptions: z.number(),
+      failures: z.array(z.number()),
+    }),
     async handler(ctx, args) {
       const me = await requireUser(ctx, args.token);
       const db = ctx.db<typeof schema>();
@@ -6165,7 +6178,7 @@ export const Actions = {
         .select({ id: schema.pushSubscriptions.id })
         .from(schema.pushSubscriptions)
         .where(eq(schema.pushSubscriptions.userId, me.id));
-      const sent = await sendPushToUser(
+      const { sent, failures } = await sendPushToUser(
         ctx,
         me.id,
         {
@@ -6176,7 +6189,7 @@ export const Actions = {
         },
         { ttlSeconds: 300, topic: "test" },
       );
-      return { sent, subscriptions: mine.length };
+      return { sent, subscriptions: mine.length, failures };
     },
   }),
 

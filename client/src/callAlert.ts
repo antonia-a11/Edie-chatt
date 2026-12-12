@@ -28,15 +28,16 @@
 // When Ediechatt is fully CLOSED, none of this can run — that case
 // is covered by Web Push (push.ts + client/public/sw.js): the server
 // pushes the ringing call to the phone, whose service worker shows
-// the system notification. The permission asked for here is the same
-// one push needs; granting it also subscribes the phone (onGranted).
+// the system notification. The permission push needs is asked for
+// by the banner on Domov (and the switch in Settings → Upozornenia
+// na hovory), where the person first reads WHY — an unexplained
+// system prompt on the first random tap gets dismissed or blocked,
+// and a blocked permission then silently stops every ring.
 //
 // Honest limits of a web app (the owner's request says "pokiaľ to
 // telefón dovolí" — as far as the phone allows): there is no web API
 // that rings over a locked phone the way a native app does, and
-// notifications need the person's permission. That permission is
-// asked for once, on the first tap after signing in (browsers only
-// accept the request from a real user gesture), and everything here
+// notifications need the person's permission. Everything here
 // silently does nothing when the phone or browser refuses.
 
 import icon192 from "./assets/icon-192.png";
@@ -53,13 +54,15 @@ interface NavigatorWithWakeLock {
 }
 
 // ---------------------------------------------------------------------
-// Notification permission: asked once, on the first real tap after
-// sign-in. Browsers reject or ignore a permission request that does
-// not come from a user gesture, so it cannot be asked when the app
-// merely loads.
+// Notification permission: never asked for out of the blue. The
+// banner on Domov (PushBanner in settings.tsx) explains in plain
+// words that the phone will not ring while Ediechatt is closed and
+// its button asks for the permission; Settings has the same switch.
+// All this hook does now: when permission was ALREADY granted on
+// this phone, make sure the push subscription is saved for whoever
+// just signed in (onGranted), so a phone shared by two accounts
+// rings for the one signed in.
 // ---------------------------------------------------------------------
-
-let permissionHookInstalled = false;
 
 export function armCallNotificationPermission(
   onGranted?: () => void,
@@ -68,36 +71,12 @@ export function armCallNotificationPermission(
   if (!("Notification" in window)) return;
   try {
     if (Notification.permission === "granted") {
-      // Already allowed on this phone: make sure the push
-      // subscription is saved for whoever just signed in.
       onGranted?.();
-      return;
     }
-    if (Notification.permission !== "default") return;
   } catch {
-    return;
+    // permission unreadable in this shell — the banner stays in
+    // charge of asking, alerting stays in-app only until then
   }
-  if (permissionHookInstalled) return;
-  permissionHookInstalled = true;
-  const ask = () => {
-    window.removeEventListener("pointerdown", ask);
-    permissionHookInstalled = false;
-    try {
-      const result = Notification.requestPermission();
-      if (result && typeof result.then === "function") {
-        void result
-          .then((permission) => {
-            // Permission granted: subscribe this phone for push, so
-            // calls ring even with Ediechatt closed.
-            if (permission === "granted") onGranted?.();
-          })
-          .catch(() => {});
-      }
-    } catch {
-      // the browser refused the request — alerting stays in-app only
-    }
-  };
-  window.addEventListener("pointerdown", ask);
 }
 
 // ---------------------------------------------------------------------

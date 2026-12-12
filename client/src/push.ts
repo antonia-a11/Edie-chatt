@@ -7,8 +7,8 @@
 //  - The service worker (client/public/sw.js) is registered at
 //    startup. It shows the notification when a push arrives and
 //    opens/focuses Ediechatt when the person taps it.
-//  - Once the person allows notifications (asked on the first tap
-//    after sign-in, see callAlert.ts, or with the button in
+//  - Once the person allows notifications (the banner on Domov
+//    explains why first and its button asks; the same switch is in
 //    Settings → Upozornenia na hovory), this module subscribes the
 //    phone through its PushManager with the server's VAPID public
 //    key and saves the subscription on the server
@@ -73,7 +73,18 @@ export function registerPushServiceWorker(): Promise<ServiceWorkerRegistration |
         // Next to the page: "/" on the real server, the app's own
         // path inside other shells.
         const swUrl = new URL("sw.js", document.baseURI);
-        return await navigator.serviceWorker.register(swUrl.href);
+        // updateViaCache "none" + an explicit update() on every
+        // start: a phone that still runs an older service worker
+        // (from before push existed, so with no push handler at
+        // all) must pick up the current sw.js at once, not whenever
+        // the browser's own throttled update check gets to it —
+        // otherwise pushes arrive and nothing is shown.
+        const registration = await navigator.serviceWorker.register(
+          swUrl.href,
+          { updateViaCache: "none" },
+        );
+        void registration.update().catch(() => undefined);
+        return registration;
       } catch {
         return null;
       }
@@ -104,8 +115,34 @@ function bytesToBase64Url(buffer: ArrayBuffer | null): string {
     .replace(/=+$/, "");
 }
 
-async function currentSubscription(): Promise<PushSubscription | null> {
+/**
+ * The registration once its service worker is ACTIVE. Subscribing
+ * through a registration whose worker is still installing (first
+ * visit, or right after an update) is refused by Chrome — one of
+ * the ways "zapnúť upozornenia" could fail silently on a phone that
+ * had just received the new version. `serviceWorker.ready` resolves
+ * with the active registration; the timeout keeps a broken worker
+ * from hanging the settings screen forever.
+ */
+async function activeRegistration(): Promise<ServiceWorkerRegistration | null> {
   const registration = await registerPushServiceWorker();
+  if (!registration) return null;
+  if (registration.active) return registration;
+  try {
+    const ready = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) =>
+        window.setTimeout(() => resolve(null), 5_000),
+      ),
+    ]);
+    return ready ?? registration;
+  } catch {
+    return registration;
+  }
+}
+
+async function currentSubscription(): Promise<PushSubscription | null> {
+  const registration = await activeRegistration();
   if (!registration) return null;
   try {
     return await registration.pushManager.getSubscription();
@@ -122,6 +159,14 @@ export async function getPushState(): Promise<{
   subscribed: boolean;
 }> {
   if (!isPushSupported()) {
+    return { supported: false, permission: "unsupported", subscribed: false };
+  }
+  // The APIs existing is not enough: inside Muse's sandboxed frame
+  // they exist but the service worker cannot register, so push can
+  // never work there — report unsupported, or the Domov banner
+  // would promise a ring this shell cannot deliver.
+  const registration = await activeRegistration();
+  if (!registration) {
     return { supported: false, permission: "unsupported", subscribed: false };
   }
   const sub = await currentSubscription();
@@ -154,7 +199,7 @@ export async function ensurePushSubscription(
     if (permission === "denied") return "denied";
     if (permission !== "granted") return "default";
 
-    const registration = await registerPushServiceWorker();
+    const registration = await activeRegistration();
     if (!registration) return "unsupported";
     const { publicKey } = await api.getPushConfig({ token });
     const applicationServerKey = base64UrlToBytes(publicKey);
@@ -221,13 +266,17 @@ export async function removePushFromServer(token: string): Promise<void> {
     .catch(() => undefined);
 }
 
-/** Settings "Vyskúšať": a test push to this user's own phones. */
+/** Settings "Vyskúšať": a test push to this user's own phones.
+ *  `failures` carries the push service's answer per phone that
+ *  refused (HTTP status, 0 = never reached it), so a failed test
+ *  says why instead of just "nefunguje". */
 export async function sendTestPush(): Promise<{
   sent: number;
   subscriptions: number;
+  failures: number[];
 }> {
   const token = loadToken();
-  if (!token) return { sent: 0, subscriptions: 0 };
+  if (!token) return { sent: 0, subscriptions: 0, failures: [] };
   // Make sure this phone is among the recipients before testing.
   await ensurePushSubscription(token, { requestPermission: false });
   return api.sendTestPush({ token });

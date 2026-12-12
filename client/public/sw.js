@@ -55,6 +55,9 @@ self.addEventListener("push", (event) => {
     // the person taps or dismisses it, and re-alerts if the same
     // call notifies again.
     vibrate: isCall ? [450, 250, 450, 250, 450, 250, 450] : [200],
+    // Never silent: the phone's notification sound is the ring
+    // until the person taps and Ediechatt's own ringtone starts.
+    silent: false,
     requireInteraction: isCall,
     renotify: true,
     timestamp: Date.now(),

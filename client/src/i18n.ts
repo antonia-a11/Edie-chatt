@@ -94,7 +94,7 @@ export type TKey =
   | "ringtoneRemove" | "ringtoneTooBig" | "ringtoneSaveError"
   | "pushTitle" | "pushHint" | "pushEnable" | "pushDisable" | "pushTest"
   | "pushOnNote" | "pushDenied" | "pushUnsupported" | "pushTestOk"
-  | "pushTestFail" | "pushError";
+  | "pushTestFail" | "pushError" | "pushBannerTitle" | "pushBannerText";
 
 type Dict = Record<TKey, string>;
 type PartialDict = Partial<Dict>;
@@ -224,8 +224,10 @@ const sk: Dict = {
   pushDenied: "Upozornenia sú pre Ediechatt zakázané v nastaveniach telefónu. Povoľ ich tam (Nastavenia → Aplikácie → Ediechatt / prehliadač → Upozornenia) a potom ich tu zapni.",
   pushUnsupported: "Tento telefón alebo prehliadač push upozornenia nepodporuje. Na iPhone si najprv pridaj Ediechatt na plochu a otvor ho z ikony; na Androide otvor Ediechatt v Chrome alebo z ikony na ploche.",
   pushTestOk: "Skúšobné upozornenie bolo odoslané ✓ Pozri si ho na telefóne.",
-  pushTestFail: "Skúšobné upozornenie sa nepodarilo doručiť. Najprv zapni upozornenia tlačidlom vyššie.",
+  pushTestFail: "Skúšobné upozornenie sa nepodarilo doručiť.",
   pushError: "Upozornenia sa nepodarilo zapnúť. Skús to prosím znova.",
+  pushBannerTitle: "Telefón ti pri hovore nezazvoní",
+  pushBannerText: "Upozornenia na hovory sú na tomto telefóne vypnuté. Kým ich nezapneš, hovor zazvoní len vtedy, keď je Ediechatt otvorený. Ťukni na tlačidlo a povoľ upozornenia.",
 };
 
 const en: Dict = {
@@ -353,8 +355,10 @@ const en: Dict = {
   pushDenied: "Notifications for Ediechatt are blocked in the phone settings. Allow them there (Settings → Apps → Ediechatt / browser → Notifications), then turn them on here.",
   pushUnsupported: "This phone or browser does not support push notifications. On iPhone, first add Ediechatt to the home screen and open it from the icon; on Android, open Ediechatt in Chrome or from the home-screen icon.",
   pushTestOk: "Test notification sent ✓ Check your phone.",
-  pushTestFail: "The test notification could not be delivered. Turn notifications on with the button above first.",
+  pushTestFail: "The test notification could not be delivered.",
   pushError: "Notifications could not be turned on. Please try again.",
+  pushBannerTitle: "Your phone will not ring for a call",
+  pushBannerText: "Call notifications are off on this phone. Until you turn them on, a call only rings while Ediechatt is open. Tap the button and allow notifications.",
 };
 
 // Full dictionaries for the most used languages; every other European
@@ -488,8 +492,10 @@ const TRANSLATIONS: Record<string, PartialDict> = {
     pushDenied: "Upozornění pro Ediechatt jsou zakázaná v nastavení telefonu. Povol je tam (Nastavení → Aplikace → Ediechatt / prohlížeč → Upozornění) a potom je zapni tady.",
     pushUnsupported: "Tento telefon nebo prohlížeč push upozornění nepodporuje. Na iPhonu si nejprve přidej Ediechatt na plochu a otevři ho z ikony; na Androidu otevři Ediechatt v Chrome nebo z ikony na ploše.",
     pushTestOk: "Zkušební upozornění bylo odesláno ✓ Podívej se na telefon.",
-    pushTestFail: "Zkušební upozornění se nepodařilo doručit. Nejprve zapni upozornění tlačítkem výše.",
+    pushTestFail: "Zkušební upozornění se nepodařilo doručit.",
     pushError: "Upozornění se nepodařilo zapnout. Zkus to prosím znovu.",
+    pushBannerTitle: "Telefon ti při hovoru nezazvoní",
+    pushBannerText: "Upozornění na hovory jsou na tomto telefonu vypnutá. Dokud je nezapneš, hovor zazvoní jen tehdy, když je Ediechatt otevřený. Klepni na tlačítko a povol upozornění.",
   },
   de: {
     home: "Start", homeHello: "Hallo", homeSub: "Alles an einem Ort — Chats, Anrufe, Geschenke und das Hotel.",
@@ -616,8 +622,10 @@ const TRANSLATIONS: Record<string, PartialDict> = {
     pushDenied: "Benachrichtigungen für Ediechatt sind in den Telefoneinstellungen blockiert. Erlaube sie dort (Einstellungen → Apps → Ediechatt / Browser → Benachrichtigungen) und schalte sie dann hier ein.",
     pushUnsupported: "Dieses Telefon oder dieser Browser unterstützt keine Push-Benachrichtigungen. Füge Ediechatt auf dem iPhone zuerst zum Home-Bildschirm hinzu und öffne es über das Symbol; öffne Ediechatt auf Android in Chrome oder über das Symbol auf dem Startbildschirm.",
     pushTestOk: "Test-Benachrichtigung gesendet ✓ Schau auf dein Telefon.",
-    pushTestFail: "Die Test-Benachrichtigung konnte nicht zugestellt werden. Schalte die Benachrichtigungen zuerst mit der Taste oben ein.",
+    pushTestFail: "Die Test-Benachrichtigung konnte nicht zugestellt werden.",
     pushError: "Benachrichtigungen konnten nicht eingeschaltet werden. Bitte versuche es erneut.",
+    pushBannerTitle: "Dein Telefon klingelt bei einem Anruf nicht",
+    pushBannerText: "Anruf-Benachrichtigungen sind auf diesem Telefon aus. Bis du sie einschaltest, klingelt ein Anruf nur, solange Ediechatt geöffnet ist. Tippe auf die Taste und erlaube Benachrichtigungen.",
   },
   fr: {
     chats: "Discussions", calls: "Appels", rooms: "Salons", gifts: "Cadeaux",

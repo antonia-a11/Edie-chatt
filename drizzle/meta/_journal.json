@@ -148,6 +148,83 @@
       "when": 1796945157763,
       "tag": "0021_add_social_sign_in_providers",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796970130867,
+      "tag": "0022_add_hotel_entry_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796973749924,
+      "tag": "0023_add_user_presence_and_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796976518095,
+      "tag": "0024_add_virtual_atm_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796977800646,
+      "tag": "0025_add_atm_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796980234826,
+      "tag": "0026_add_atm_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1796982390300,
+      "tag": "0027_atm_card_blocked_and_unblock_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1797010540115,
+      "tag": "0028_add_message_hidden_for_user",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1797015462065,
+      "tag": "0029_add_message_trash",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797015631332,
+      "tag": "0030_add_friend_request_intro_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797015825188,
+      "tag": "0031_add_profile_moderation_and_user_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797035572224,
+      "tag": "0032_add_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }

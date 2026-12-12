@@ -51,6 +51,7 @@ import { TypingCat } from "./views/TypingCat";
 import {
 LanguageButton,
 LanguagePanel,
+PushBanner,
 SettingsButton,
 SettingsPanel,
 SettingsProvider,
@@ -150,15 +151,15 @@ function AppInner() {
   });
   const user: CurrentUser | null = meQuery.data?.user ?? null;
 
-  // Background call alerts need the notification permission, which a
-  // browser only accepts from a real tap: arm a one-time ask on the
-  // first tap after signing in (see callAlert.ts). Without it, a call
-  // still rings in-app; with it, the phone also shows the call while
-  // Ediechatt is in the background — and the phone is subscribed for
-  // Web Push (push.ts), so a call rings as a system notification
-  // even when Ediechatt is fully closed or the phone is locked.
-  // Re-ensured on every sign-in, so the subscription always belongs
-  // to whoever is signed in on this phone.
+  // Background call alerts need the notification permission. It is
+  // asked for by the banner on Domov (PushBanner), which explains
+  // first that the phone will not ring while Ediechatt is closed —
+  // never by an unexplained system prompt on a random tap, which
+  // gets dismissed or blocked. When permission is already granted
+  // on this phone, re-ensure the Web Push subscription on every
+  // sign-in, so it always belongs to whoever is signed in here and
+  // a call rings as a system notification even when Ediechatt is
+  // fully closed or the phone is locked.
   useEffect(() => {
     if (user && token) {
       armCallNotificationPermission(() => {
@@ -539,16 +540,28 @@ function AppInner() {
         ) : (
           <>
             {tab === "home" && (
-              <HomeView
+              <>
+                {/* Until call notifications are on for THIS phone,
+                    Domov says so plainly at the top with the one
+                    button that turns them on — the switch buried
+                    in Settings was too easy to miss, and without
+                    it the phone stays silent while Ediechatt is
+                    closed. The banner hides itself once push is
+                    on (and where push cannot work at all). */}
+                <div className="mx-auto w-full max-w-2xl px-3 pt-2.5 empty:hidden">
+                  <PushBanner token={token} />
+                </div>
+                <HomeView
                 token={token}
                 user={user}
                 onNavigate={(target) => setTab(target)}
-                onOpenChat={(contact) => {
-                  setOpenContact(contact);
-                  setReceiptChatOpen(false);
-                  setTab("chats");
-                }}
-              />
+                  onOpenChat={(contact) => {
+                    setOpenContact(contact);
+                    setReceiptChatOpen(false);
+                    setTab("chats");
+                  }}
+                />
+              </>
             )}
             {tab === "chats" && (
               <ChatList
