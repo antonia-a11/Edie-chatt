@@ -1189,9 +1189,23 @@ body::after {
 .duel-added-badge {
   animation: duel-added-badge 4s ease-out both;
 }
+/* In the duel's last second the winner is marked WIN on their
+   side of the screen: the gold badge pops in big and keeps
+   pulsing so nobody can miss who won. */
+@keyframes duel-win-badge {
+  0% { transform: scale(0.3) rotate(-8deg); opacity: 0; }
+  45% { transform: scale(1.25) rotate(3deg); opacity: 1; }
+  65% { transform: scale(1) rotate(0deg); }
+  80% { transform: scale(1.12); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.duel-win-badge {
+  animation: duel-win-badge 0.9s ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
   .duel-score-pop,
-  .duel-added-badge {
+  .duel-added-badge,
+  .duel-win-badge {
     animation: none;
   }
 }

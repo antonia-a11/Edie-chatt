@@ -267,6 +267,13 @@
       "when": 1797092518469,
       "tag": "0038_add_live_likes",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1797096760630,
+      "tag": "0039_duel_coins_settle_to_bankomat_after_duel",
+      "breakpoints": true
     }
   ]
 }

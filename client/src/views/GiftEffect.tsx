@@ -314,16 +314,17 @@ const LIVE_GIFT_RAIN: { left: number; delay: number; width: number }[] = [
 ];
 
 /**
- * A gift sent during a live broadcast, exactly like the lion in a
- * TikTok live — but our own Ediechatt lion: a crown on his head
- * and a golden cape on his back. First he runs across the screen
- * in 3D while the jungle animals approach behind him (elephant,
- * giraffe, zebra, monkey, parrot), then he is alone, filling the
- * whole screen, and roars with expanding sound rings while
- * banknotes rain around him. The gift jingle plays as he runs in
- * and the roar sounds as he appears alone. The caption says who
- * sent the gift to whom, how many coins it adds and how many
- * brilianty it brought into their Bankomat.
+ * A gift sent during a live broadcast fills the whole screen —
+ * and it shows THE GIFT THAT WAS SENT, never another one: a
+ * banknote gift shows that banknote big in the middle with
+ * banknotes raining around it, and only the lion gift shows our
+ * own Ediechatt lion (a crown on his head and a golden cape on
+ * his back) running across the screen in 3D while the jungle
+ * animals approach behind him, then alone, filling the whole
+ * screen, roaring with expanding sound rings. The lion's roar
+ * sounds only for the lion; a banknote plays the banknote jingle
+ * alone. The caption says who sent the gift to whom, how many
+ * coins it adds and how many brilianty it brought.
  * Everyone in the live sees the same effect — the sender, both
  * broadcasters and every viewer — and when it ends the clean
  * live screen (only the broadcasters, chat and Menu) is back.
@@ -340,6 +341,10 @@ export function LiveGiftEffect({
   const { tu, lang } = useSettings();
   const giftName = giftNameFor(lang, event.giftId, event.giftName);
   const image = banknoteImage(event.giftId);
+  // The lion appears ONLY when the lion gift itself was sent. A
+  // banknote gift shows the banknote — before this, every live
+  // gift played the lion, banknotes included.
+  const isLion = event.giftId === "lev-ediechatt";
   const durationMs = liveGiftDurationMs(event.coins);
   const rainCount =
     event.coins >= 40000
@@ -355,23 +360,25 @@ export function LiveGiftEffect({
   useEffect(() => {
     const stops: (() => void)[] = [playGiftSound("banknote")];
     const timers: number[] = [];
-    // The lion appears alone halfway through — that is when he
-    // roars. The grand gifts hold him on screen long enough for
-    // a second roar before he leaves.
-    timers.push(
-      window.setTimeout(() => {
-        // Silence the jingle first so the roar stands alone.
-        stops[0]?.();
-        stops.push(playLionRoar());
-      }, Math.round(durationMs * 0.5)),
-    );
-    if (durationMs >= 5800) {
+    if (isLion) {
+      // The lion appears alone halfway through — that is when he
+      // roars. He stays on screen long enough for a second roar
+      // before he leaves. A banknote gift never roars.
       timers.push(
-        window.setTimeout(
-          () => stops.push(playLionRoar()),
-          durationMs - 2300,
-        ),
+        window.setTimeout(() => {
+          // Silence the jingle first so the roar stands alone.
+          stops[0]?.();
+          stops.push(playLionRoar());
+        }, Math.round(durationMs * 0.5)),
       );
+      if (durationMs >= 5800) {
+        timers.push(
+          window.setTimeout(
+            () => stops.push(playLionRoar()),
+            durationMs - 2300,
+          ),
+        );
+      }
     }
     const t = window.setTimeout(() => onDoneRef.current(), durationMs);
     return () => {
@@ -395,39 +402,60 @@ export function LiveGiftEffect({
       })}
     >
       <div className="live-gift-3d absolute inset-0" aria-hidden="true">
-        {/* First the run: our lion with his crown and golden cape
-            races across the screen in 3D while the jungle animals
-            approach behind him — the camera sweeps from the lion
-            to the animals and pushes in as they come closer. */}
-        <img
-          src={lionRunImage}
-          alt=""
-          draggable={false}
-          className="live-gift-lion-run absolute inset-0 h-full w-full object-cover"
-          style={{ animationDuration: `${durationMs}ms` }}
-        />
-        {/* Then the lion alone, filling the whole screen, roaring. */}
-        <img
-          src={lionRoarImage}
-          alt=""
-          draggable={false}
-          className="live-gift-lion-roar absolute inset-0 h-full w-full object-cover"
-          style={{ animationDuration: `${durationMs}ms` }}
-        />
+        {isLion ? (
+          <>
+            {/* First the run: our lion with his crown and golden cape
+                races across the screen in 3D while the jungle animals
+                approach behind him — the camera sweeps from the lion
+                to the animals and pushes in as they come closer. */}
+            <img
+              src={lionRunImage}
+              alt=""
+              draggable={false}
+              className="live-gift-lion-run absolute inset-0 h-full w-full object-cover"
+              style={{ animationDuration: `${durationMs}ms` }}
+            />
+            {/* Then the lion alone, filling the whole screen, roaring. */}
+            <img
+              src={lionRoarImage}
+              alt=""
+              draggable={false}
+              className="live-gift-lion-roar absolute inset-0 h-full w-full object-cover"
+              style={{ animationDuration: `${durationMs}ms` }}
+            />
+          </>
+        ) : (
+          image && (
+            /* A banknote gift shows THE BANKNOTE that was sent,
+               big in the middle of the screen, flipping in 3D —
+               never the lion. */
+            <div className="absolute inset-0 flex items-center justify-center px-5 pb-36">
+              <div className="banknote-stage w-full max-w-xl">
+                <img
+                  src={image}
+                  alt=""
+                  draggable={false}
+                  className="fx-banknote w-full drop-shadow-[0_18px_40px_rgba(0,0,0,0.65)]"
+                />
+              </div>
+            </div>
+          )
+        )}
         <div
           className="live-gift-glow absolute left-1/2 top-1/2 h-[130vmin] w-[130vmin] -translate-x-1/2 -translate-y-1/2 rounded-full"
           style={{ animationDuration: `${durationMs}ms` }}
         />
-        {/* Sound rings bursting from the roaring mouth. */}
-        {[0, 0.45, 0.9].map((delay) => (
-          <span
-            key={delay}
-            className="live-gift-roar-ring absolute left-1/2 top-[60%] h-40 w-40 rounded-full border-4 border-amber-300/80"
-            style={{
-              animationDelay: `${Math.round(durationMs * 0.52) + delay * 1000}ms`,
-            }}
-          />
-        ))}
+        {/* Sound rings bursting from the roaring mouth — lion only. */}
+        {isLion &&
+          [0, 0.45, 0.9].map((delay) => (
+            <span
+              key={delay}
+              className="live-gift-roar-ring absolute left-1/2 top-[60%] h-40 w-40 rounded-full border-4 border-amber-300/80"
+              style={{
+                animationDelay: `${Math.round(durationMs * 0.52) + delay * 1000}ms`,
+              }}
+            />
+          ))}
         {image &&
           LIVE_GIFT_RAIN.slice(0, rainCount).map((r, i) => (
             <img

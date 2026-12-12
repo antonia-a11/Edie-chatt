@@ -56,6 +56,104 @@ export function LiveBadge() {
 }
 
 /**
+ * The duel countdown, ticking locally between polls and anchored
+ * to the server's remaining seconds so every phone counts the
+ * same. Fractional, so the two-sided timer bar below can move
+ * smoothly toward the middle instead of jumping once a second.
+ */
+function useDuelRemaining(duel: LiveDuel): number {
+  const [remaining, setRemaining] = useState(duel.remainingSec);
+  useEffect(() => {
+    setRemaining(duel.remainingSec);
+    if (duel.status !== "active" && duel.status !== "pending") return;
+    const startRemaining = duel.remainingSec;
+    const startAt = Date.now();
+    const id = window.setInterval(() => {
+      setRemaining(
+        Math.max(0, startRemaining - (Date.now() - startAt) / 1000),
+      );
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [duel.id, duel.status, duel.remainingSec]);
+  return remaining;
+}
+
+/**
+ * The duel timer (časomiera) runs from BOTH sides at once, as the
+ * owner asked: the left person's bar grows from the left edge and
+ * the right person's bar grows from the right edge, the two tips
+ * approach each other the whole duel and meet exactly in the
+ * middle when the agreed time runs out.
+ */
+function DuelTimerBar({
+  duel,
+  remaining,
+}: {
+  duel: LiveDuel;
+  remaining: number;
+}) {
+  const totalSec = Math.max(duel.durationMinutes * 60, 1);
+  const progress =
+    duel.status === "finished"
+      ? 1
+      : Math.min(1, Math.max(0, 1 - remaining / totalSec));
+  const half = `${progress * 50}%`;
+  return (
+    <div
+      className="relative mt-1 h-2.5 w-full overflow-hidden rounded-full bg-white/15"
+      aria-hidden="true"
+    >
+      <div
+        className="absolute inset-y-0 left-0 rounded-r-full bg-gradient-to-r from-rose-700 via-rose-500 to-amber-300 shadow-[0_0_10px_rgba(244,63,94,0.9)] transition-[width] duration-150 ease-linear"
+        style={{ width: half }}
+      />
+      <div
+        className="absolute inset-y-0 right-0 rounded-l-full bg-gradient-to-l from-sky-700 via-sky-500 to-amber-300 shadow-[0_0_10px_rgba(14,165,233,0.9)] transition-[width] duration-150 ease-linear"
+        style={{ width: half }}
+      />
+      <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white/80" />
+    </div>
+  );
+}
+
+/**
+ * Which side gets the WIN mark right now: in the last second of
+ * the duel (and after it ends) the person with more coins — the
+ * winner — is marked WIN on their side of the screen. A draw
+ * marks nobody.
+ */
+function duelWinSide(
+  duel: LiveDuel,
+  remaining: number,
+): "challenger" | "opponent" | null {
+  if (duel.status === "finished") {
+    if (duel.winnerUserId == null) return null;
+    return duel.winnerUserId === duel.challengerUserId
+      ? "challenger"
+      : "opponent";
+  }
+  if (duel.status !== "active" || remaining > 1) return null;
+  if (duel.challengerScoreCoins > duel.opponentScoreCoins)
+    return "challenger";
+  if (duel.opponentScoreCoins > duel.challengerScoreCoins) return "opponent";
+  return null;
+}
+
+function DuelWinBadge() {
+  const { tu } = useSettings();
+  return (
+    <span
+      className="duel-win-badge inline-flex items-center gap-1.5 rounded-full border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-1 text-2xl font-black uppercase leading-none tracking-widest text-black shadow-[0_0_24px_rgba(251,191,36,0.95)]"
+      role="status"
+      aria-label={tu("duelWin")}
+    >
+      <Trophy size={22} className="shrink-0" />
+      {tu("duelWin")}
+    </span>
+  );
+}
+
+/**
  * The duel inside a live broadcast, as everyone sees it: while the
  * proposal waits, who challenged whom and for how many minutes;
  * while the duel runs, both names, the gift score of each, the
@@ -67,21 +165,7 @@ export function LiveBadge() {
  */
 export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
   const { tu } = useSettings();
-  // The countdown ticks locally between polls, anchored to the
-  // server's remaining seconds so every phone counts the same.
-  const [remaining, setRemaining] = useState(duel.remainingSec);
-  useEffect(() => {
-    setRemaining(duel.remainingSec);
-    if (duel.status !== "active" && duel.status !== "pending") return;
-    const startRemaining = duel.remainingSec;
-    const startAt = Date.now();
-    const id = window.setInterval(() => {
-      setRemaining(
-        Math.max(0, startRemaining - Math.floor((Date.now() - startAt) / 1000)),
-      );
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [duel.id, duel.status, duel.remainingSec]);
+  const remaining = useDuelRemaining(duel);
   // The winner fanfare, once, at the moment a running duel finishes
   // in front of this screen — not when opening a broadcast whose
   // duel already ended.
@@ -116,7 +200,7 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
           </span>
         </span>
         <span className="shrink-0 font-mono text-base font-black tabular-nums">
-          {formatCallTimer(remaining)}
+          {formatCallTimer(Math.ceil(remaining))}
         </span>
       </div>
     );
@@ -126,6 +210,10 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
   const challengerPct =
     total > 0 ? (duel.challengerScoreCoins / total) * 100 : 50;
   const finished = duel.status === "finished";
+  const winSide = duelWinSide(duel, remaining);
+  const coinsMoved =
+    finished &&
+    (duel.challengerCreditedCoins > 0 || duel.opponentCreditedCoins > 0);
   return (
     <div
       className="w-full max-w-md rounded-3xl bg-black/60 px-3.5 py-2.5 text-white shadow-xl"
@@ -146,7 +234,7 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
           <>
             <Swords size={18} className="shrink-0 text-amber-300" />
             <span className="font-mono text-xl font-black tabular-nums leading-none">
-              {formatCallTimer(remaining)}
+              {formatCallTimer(Math.ceil(remaining))}
             </span>
             <span className="text-sm font-extrabold text-white/75">
               / {tu("duelMinutes", { minutes: duel.durationMinutes })}
@@ -154,6 +242,7 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
           </>
         )}
       </div>
+      <DuelTimerBar duel={duel} remaining={remaining} />
       <div className="mt-1.5 flex items-end gap-2">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-extrabold leading-tight">
@@ -163,6 +252,11 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
             <Coins size={16} className="shrink-0 text-amber-300" />
             {formatBrilianty(duel.challengerScoreCoins)} {tu("coinsWord")}
           </span>
+          {winSide === "challenger" && (
+            <span className="mt-1 block">
+              <DuelWinBadge />
+            </span>
+          )}
         </span>
         <span className="min-w-0 flex-1 text-right">
           <span className="block truncate text-sm font-extrabold leading-tight">
@@ -172,6 +266,11 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
             <Coins size={16} className="shrink-0 text-amber-300" />
             {formatBrilianty(duel.opponentScoreCoins)} {tu("coinsWord")}
           </span>
+          {winSide === "opponent" && (
+            <span className="mt-1 block">
+              <DuelWinBadge />
+            </span>
+          )}
         </span>
       </div>
       <div
@@ -183,6 +282,20 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
           style={{ width: `${challengerPct}%` }}
         />
       </div>
+      {coinsMoved && (
+        <div className="mt-1 flex items-start gap-2 text-xs font-extrabold leading-tight">
+          <span className="min-w-0 flex-1 text-rose-200">
+            {tu("duelCoinsToAtm", {
+              coins: formatBrilianty(duel.challengerCreditedCoins),
+            })}
+          </span>
+          <span className="min-w-0 flex-1 text-right text-sky-200">
+            {tu("duelCoinsToAtm", {
+              coins: formatBrilianty(duel.opponentCreditedCoins),
+            })}
+          </span>
+        </div>
+      )}
       {!finished && (
         <p className="mt-1 text-center text-xs font-bold text-white/70">
           {tu("duelScoreNote")}
@@ -197,13 +310,18 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
  * both broadcasters and every viewer: challenger and their coins
  * on the left, the countdown of the agreed time running in the
  * middle, opponent and their coins on the right, and the
- * red/blue score bar under them. Every gift sent during the duel
- * is added to the recipient's coins here at once (the poll brings
- * the new score within a second or so), the number pops and a
- * "+N mincí" badge shows what just landed, so nobody can miss
- * it. The strip stands above even the full-screen gift effect,
- * so the countdown and the coins stay visible while the lion
- * plays. When the duel ends the same strip shows the winner.
+ * red/blue score bar under them. The timer itself runs from both
+ * sides at once: the two bars grow from the left and right edges
+ * toward each other and meet in the middle when the time is up.
+ * Every gift sent during the duel is added to the recipient's
+ * coins here at once (the poll brings the new score within a
+ * second or so), the number pops and a "+N mincí" badge shows
+ * what just landed, so nobody can miss it. In the last second
+ * the person with more coins is marked WIN on their side, and
+ * when the duel ends the strip shows the winner and what coins
+ * moved into each person's Bankomat account. The strip stands
+ * above even the full-screen gift effect, so the countdown and
+ * the coins stay visible while the lion plays.
  */
 export function LiveDuelStrip({
   duel,
@@ -213,19 +331,7 @@ export function LiveDuelStrip({
   topClass?: string;
 }) {
   const { tu } = useSettings();
-  const [remaining, setRemaining] = useState(duel.remainingSec);
-  useEffect(() => {
-    setRemaining(duel.remainingSec);
-    if (duel.status !== "active") return;
-    const startRemaining = duel.remainingSec;
-    const startAt = Date.now();
-    const id = window.setInterval(() => {
-      setRemaining(
-        Math.max(0, startRemaining - Math.floor((Date.now() - startAt) / 1000)),
-      );
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [duel.id, duel.status, duel.remainingSec]);
+  const remaining = useDuelRemaining(duel);
   // What the last gift just added, shown as a "+N mincí" badge by
   // that person's name for a few seconds. The first score this
   // screen sees is the starting point — only increases after that
@@ -264,6 +370,10 @@ export function LiveDuelStrip({
   const total = duel.challengerScoreCoins + duel.opponentScoreCoins;
   const challengerPct =
     total > 0 ? (duel.challengerScoreCoins / total) * 100 : 50;
+  const winSide = duelWinSide(duel, remaining);
+  const coinsMoved =
+    finished &&
+    (duel.challengerCreditedCoins > 0 || duel.opponentCreditedCoins > 0);
   const coinLine = (
     side: "challenger" | "opponent",
     score: number,
@@ -320,7 +430,7 @@ export function LiveDuelStrip({
           <span className="flex shrink-0 flex-col items-center">
             <span className="flex items-center gap-1 font-mono text-2xl font-black tabular-nums leading-none">
               <Swords size={16} className="text-amber-300" />
-              {formatCallTimer(remaining)}
+              {formatCallTimer(Math.ceil(remaining))}
             </span>
             <span className="mt-0.5 text-[11px] font-extrabold leading-none text-white/75">
               / {tu("duelMinutes", { minutes: duel.durationMinutes })}
@@ -334,6 +444,7 @@ export function LiveDuelStrip({
           {coinLine("opponent", duel.opponentScoreCoins, true)}
         </span>
       </div>
+      <DuelTimerBar duel={duel} remaining={remaining} />
       <div
         className="mt-1 flex h-2 w-full overflow-hidden rounded-full bg-sky-600"
         aria-hidden="true"
@@ -343,6 +454,29 @@ export function LiveDuelStrip({
           style={{ width: `${challengerPct}%` }}
         />
       </div>
+      {coinsMoved && (
+        <div className="mt-1 flex items-start gap-2 text-[11px] font-extrabold leading-tight">
+          <span className="min-w-0 flex-1 text-rose-200">
+            {tu("duelCoinsToAtm", {
+              coins: formatBrilianty(duel.challengerCreditedCoins),
+            })}
+          </span>
+          <span className="min-w-0 flex-1 text-right text-sky-200">
+            {tu("duelCoinsToAtm", {
+              coins: formatBrilianty(duel.opponentCreditedCoins),
+            })}
+          </span>
+        </div>
+      )}
+      {winSide && (
+        <span
+          className={`absolute top-full z-10 mt-2 ${
+            winSide === "challenger" ? "left-1" : "right-1"
+          }`}
+        >
+          <DuelWinBadge />
+        </span>
+      )}
     </div>
   );
 }

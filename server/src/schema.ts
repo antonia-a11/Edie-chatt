@@ -989,22 +989,29 @@ export const liveComments = pgTable("live_comments", {
     .$defaultFn(() => new Date()),
 });
 
-export const liveGifts = pgTable("live_gifts", {
-  id: serial("id").primaryKey(),
-  liveId: integer("live_id")
-    .notNull()
-    .references(() => liveBroadcasts.id),
-  senderUserId: integer("sender_user_id").notNull(),
-  senderName: text("sender_name").notNull(),
-  recipientUserId: integer("recipient_user_id").notNull(),
-  recipientName: text("recipient_name").notNull(),
-  giftId: text("gift_id").notNull(),
-  giftName: text("gift_name").notNull(),
-  coins: integer("coins").notNull(),
-  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
-    .notNull()
-    .$defaultFn(() => new Date()),
-});
+export const liveGifts = pgTable(
+  "live_gifts",
+    {
+    id: serial("id").primaryKey(),
+    liveId: integer("live_id")
+      .notNull()
+      .references(() => liveBroadcasts.id),
+    senderUserId: integer("sender_user_id").notNull(),
+    senderName: text("sender_name").notNull(),
+    recipientUserId: integer("recipient_user_id").notNull(),
+    recipientName: text("recipient_name").notNull(),
+    giftId: text("gift_id").notNull(),
+    giftName: text("gift_name").notNull(),
+    coins: integer("coins").notNull(),
+    duelId: integer("duel_id"),
+    creditCoins: integer("credit_coins"),
+    creditedAt: timestamp("credited_at", { mode: "date", precision: 3 }),
+    createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    },
+  (t) => [index("live_gifts_duel_id_idx").on(t.duelId)],
+);
 
 export const liveDuels = pgTable("live_duels", {
   id: serial("id").primaryKey(),
@@ -1024,6 +1031,13 @@ export const liveDuels = pgTable("live_duels", {
   startedAt: timestamp("started_at", { mode: "date", precision: 3 }),
   endsAt: timestamp("ends_at", { mode: "date", precision: 3 }),
   finishedAt: timestamp("finished_at", { mode: "date", precision: 3 }),
+  challengerCreditedCoins: integer("challenger_credited_coins")
+    .notNull()
+    .default(0),
+  opponentCreditedCoins: integer("opponent_credited_coins")
+    .notNull()
+    .default(0),
+  settledAt: timestamp("settled_at", { mode: "date", precision: 3 }),
 });
 
 export const liveProposals = pgTable("live_proposals", {

@@ -17,7 +17,19 @@ z,
 type ActionsModule,
 type Ctx,
 } from "./sdk-server";
-import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
+import {
+and,
+asc,
+desc,
+eq,
+gte,
+inArray,
+isNull,
+lt,
+ne,
+or,
+sql,
+} from "drizzle-orm";
 // Standalone: BatchItem<"sqlite"> does not type Postgres queries; the
 // ctx batch shim runs statements in order (see src/ctx.ts).
 type BatchItem<_Dialect extends string = string> = unknown;
@@ -373,7 +385,7 @@ const SESSION_DAYS = 30;
 // Art. 6(1)(b) and (c)). The current terms
 // version; when it changes, everyone must accept the new version
 // through the age gate again.
-const TERMS_VERSION = "18plus-v25-2026-12-12";
+const TERMS_VERSION = "18plus-v26-2026-12-12";
 const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 void TERMS_EFFECTIVE_LABEL;
 
@@ -2324,7 +2336,10 @@ function isLivePublisher(live: LiveBroadcastRow, userId: number): boolean {
 // start and the countdown run. While it runs, viewers send banknote
 // gifts to either person; the gift value each of them receives
 // during the duel is their score, and when the time is up the
-// higher score wins (equal scores are a draw).
+// higher score wins (equal scores are a draw) and is marked WIN
+// on screen. The duel coins are held while the duel runs and move
+// into each duellist's Bankomat account only when it ends — the
+// winner's and the loser's alike (see settleLiveDuelCoins).
 
 type LiveDuelRow = typeof schema.liveDuels.$inferSelect;
 
@@ -2342,7 +2357,8 @@ const LIVE_DUEL_PROPOSAL_MS = 120_000;
 // score is the gift's face value in coins (a 10 EUR banknote
 // adds 1,000 mincí); what the recipient is credited in their
 // Bankomat stays the value minus the founder's flat 3.50 EUR
-// share, as brilianty, exactly as before.
+// share, as brilianty, exactly as before — only the moment
+// changed: duel coins are transferred after the duel ends.
 async function liveDuelScores(
   ctx: Ctx,
   duel: LiveDuelRow,
@@ -2367,12 +2383,118 @@ async function liveDuelScores(
   return { challenger, opponent };
 }
 
+// The coins move only when the duel is over (owner, 12 Dec 2026):
+// a gift sent during a duel is held, not credited at once, and the
+// moment the duel ends — time up, ended early, or the live itself
+// ends — each duellist's held coins are transferred into their own
+// Bankomat account: the winner marked WIN and the person who lost
+// alike, each gets their own gifts' value minus the founder's
+// flat share per gift, exactly as a live gift outside a duel is
+// credited. Every held gift is claimed by stamping its creditedAt
+// in the same statement that checks it is still unstamped, so two
+// phones settling the same duel at the same moment can never pay
+// the same gift twice. The transfer lands in each person's
+// transaction history and the totals are stored on the duel, so
+// the screen can show under the WIN what reached each Bankomat.
+async function settleLiveDuelCoins(
+  ctx: Ctx,
+  duel: LiveDuelRow,
+): Promise<LiveDuelRow> {
+  const db = ctx.db<typeof schema>();
+  const held = await db
+    .select()
+    .from(schema.liveGifts)
+    .where(
+      and(
+        eq(schema.liveGifts.duelId, duel.id),
+        isNull(schema.liveGifts.creditedAt),
+      ),
+    );
+  if (held.length === 0) {
+    if (duel.settledAt) return duel;
+    const settledAt = new Date();
+    await db
+      .update(schema.liveDuels)
+      .set({ settledAt })
+      .where(
+        and(
+          eq(schema.liveDuels.id, duel.id),
+          isNull(schema.liveDuels.settledAt),
+        ),
+      );
+    return { ...duel, settledAt };
+  }
+  const settledAt = new Date();
+  const byRecipient = new Map<number, number>();
+  for (const g of held) {
+    const claimed = await db
+      .update(schema.liveGifts)
+      .set({ creditedAt: settledAt })
+      .where(
+        and(
+          eq(schema.liveGifts.id, g.id),
+          isNull(schema.liveGifts.creditedAt),
+        ),
+      )
+      .returning({ id: schema.liveGifts.id });
+    if (claimed.length === 0) continue;
+    const credit = Math.max(
+      g.creditCoins ?? g.coins - GIFT_FOUNDER_EUR_CENTS,
+      0,
+    );
+    byRecipient.set(
+      g.recipientUserId,
+      (byRecipient.get(g.recipientUserId) ?? 0) + credit,
+    );
+  }
+  let challengerDelta = 0;
+  let opponentDelta = 0;
+  for (const [userId, credit] of byRecipient) {
+    if (credit <= 0) continue;
+    await creditBalance(ctx, userId, credit);
+    const isWinner = duel.winnerUserId != null && userId === duel.winnerUserId;
+    await db.insert(schema.transactions).values({
+      userId,
+      kind: "gift_received",
+      label: isWinner
+        ? "WIN v dueli — mince z duelu presunuté do bankomatu na účet"
+        : "Duel skončil — mince z duelu presunuté do bankomatu na účet",
+      coinsDelta: credit,
+      eurCents: null,
+    });
+    if (userId === duel.challengerUserId) challengerDelta += credit;
+    else if (userId === duel.opponentUserId) opponentDelta += credit;
+  }
+  const challengerCredited = duel.challengerCreditedCoins + challengerDelta;
+  const opponentCredited = duel.opponentCreditedCoins + opponentDelta;
+  await db
+    .update(schema.liveDuels)
+    .set({
+      challengerCreditedCoins: sql`${schema.liveDuels.challengerCreditedCoins} + ${challengerDelta}`,
+      opponentCreditedCoins: sql`${schema.liveDuels.opponentCreditedCoins} + ${opponentDelta}`,
+      settledAt,
+    })
+    .where(eq(schema.liveDuels.id, duel.id));
+  ctx.invalidateQueries();
+  return {
+    ...duel,
+    challengerCreditedCoins: challengerCredited,
+    opponentCreditedCoins: opponentCredited,
+    settledAt,
+  };
+}
+
 async function finishLiveDuelRow(
   ctx: Ctx,
   duel: LiveDuelRow,
   finishedAt: Date,
 ): Promise<LiveDuelRow> {
-  if (duel.status === "finished") return duel;
+  const db = ctx.db<typeof schema>();
+  if (duel.status === "finished") {
+    // Already decided — only sweep any held gift that landed in
+    // the same instant the duel ended, so no coin stays held.
+    return settleLiveDuelCoins(ctx, duel);
+  }
   const scores = await liveDuelScores(ctx, duel, finishedAt);
   const winnerUserId =
     scores.challenger > scores.opponent
@@ -2380,13 +2502,34 @@ async function finishLiveDuelRow(
       : scores.opponent > scores.challenger
         ? duel.opponentUserId
         : null;
-  const db = ctx.db<typeof schema>();
-  await db
+  // Only the caller that actually flips the duel to finished
+  // decides the winner; a parallel poll that lost the race reads
+  // the stored result instead of deciding it a second time.
+  const flipped = await db
     .update(schema.liveDuels)
     .set({ status: "finished", winnerUserId, finishedAt })
-    .where(eq(schema.liveDuels.id, duel.id));
+    .where(
+      and(
+        eq(schema.liveDuels.id, duel.id),
+        eq(schema.liveDuels.status, "active"),
+      ),
+    )
+    .returning();
+  const finishedRow = flipped[0];
+  if (!finishedRow) {
+    const rows = await db
+      .select()
+      .from(schema.liveDuels)
+      .where(eq(schema.liveDuels.id, duel.id));
+    const current = rows[0] ?? duel;
+    return current.status === "finished"
+      ? settleLiveDuelCoins(ctx, current)
+      : current;
+  }
   ctx.invalidateQueries();
-  return { ...duel, status: "finished", winnerUserId, finishedAt };
+  // The duel is over: the held coins now move into both
+  // duellists' Bankomat accounts, winner and loser alike.
+  return settleLiveDuelCoins(ctx, finishedRow);
 }
 
 // A proposal nobody answered in time expires; a duel whose time is
@@ -2412,6 +2555,12 @@ async function expireLiveDuel(
   }
   if (duel.status === "active" && duel.endsAt && now >= duel.endsAt.getTime()) {
     return finishLiveDuelRow(ctx, duel, duel.endsAt);
+  }
+  if (duel.status === "finished") {
+    // Sweep on read: a gift held in the same instant the duel
+    // ended still reaches the Bankomat, so no coin stays held.
+    // With nothing held this is one indexed lookup returning zero.
+    return settleLiveDuelCoins(ctx, duel);
   }
   return duel;
 }
@@ -2516,6 +2665,9 @@ async function liveDuelShapeOf(
     startedAt: duel.startedAt?.toISOString() ?? null,
     endsAt: duel.endsAt?.toISOString() ?? null,
     finishedAt: duel.finishedAt?.toISOString() ?? null,
+    challengerCreditedCoins: duel.challengerCreditedCoins,
+    opponentCreditedCoins: duel.opponentCreditedCoins,
+    settledAt: duel.settledAt?.toISOString() ?? null,
   };
 }
 
@@ -4056,6 +4208,12 @@ const liveDuelShape = z.object({
   startedAt: z.string().nullable(),
   endsAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
+  // Coins transferred into each duellist's Bankomat account when
+  // the duel ended (winner and loser alike, each their own duel
+  // gifts minus the founder's share per gift) and when it happened.
+  challengerCreditedCoins: z.number(),
+  opponentCreditedCoins: z.number(),
+  settledAt: z.string().nullable(),
 });
 
 // A live broadcast of a video call, as listed in the friends room:
@@ -8765,7 +8923,7 @@ export const Actions = {
 
   sendLiveGift: defineAction({
     description:
-      "Sends an Ediechatt banknote gift during a live broadcast to either of the two people in the call, at exactly the chat-gift terms: the sender pays the banknote's face value in coins from their Bankomat, the recipient is credited the value minus the founder's flat 3.50 EUR share into their own Bankomat as brilianty (1 briliant = 1 credited coin), recorded in both histories and the owner revenue ledger, and the gift fills the whole screen for a few seconds for everyone in the broadcast — the sender, both people in the call and every viewer — like the big gifts in a TikTok live, longer for a bigger banknote. While a duel runs, the gift's full coin value is also added to the recipient's duel score at the very top of the screen, where everyone sees the coins being added by their name — every gift counts, whoever sent it. Fails when the balance is too low.",
+      "Sends an Ediechatt banknote gift during a live broadcast to either of the two people in the call, at exactly the chat-gift terms: the sender pays the banknote's face value in coins from their Bankomat, the recipient is credited the value minus the founder's flat 3.50 EUR share into their own Bankomat as brilianty (1 briliant = 1 credited coin), recorded in both histories and the owner revenue ledger, and the gift fills the whole screen for a few seconds for everyone in the broadcast — the sender, both people in the call and every viewer — like the big gifts in a TikTok live, longer for a bigger banknote. While a duel runs, the gift's full coin value is also added to the recipient's duel score at the very top of the screen, where everyone sees the coins being added by their name — every gift counts, whoever sent it — and the recipient's coins are held until the duel ends, then transferred into their Bankomat account, the winner marked WIN and the loser alike. Fails when the balance is too low.",
     request: z.object({
       token: tokenField,
       liveId: z.number().int().positive(),
@@ -8786,7 +8944,16 @@ export const Actions = {
       // Settle a duel whose agreed limit just ran out before this
       // gift lands, so the winner is decided by gifts inside the
       // limit only.
-      await latestLiveDuel(ctx, live.id);
+      const currentDuel = await latestLiveDuel(ctx, live.id);
+      // While a duel runs, a duellist's gift coins are held and
+      // move into their Bankomat only when the duel ends (winner
+      // and loser alike); outside a duel they credit at once.
+      const heldForDuel =
+        currentDuel?.status === "active" &&
+        (args.recipientUserId === currentDuel.challengerUserId ||
+          args.recipientUserId === currentDuel.opponentUserId)
+          ? currentDuel
+          : null;
       if (
         args.recipientUserId !== live.hostUserId &&
         args.recipientUserId !== live.partnerUserId
@@ -8827,14 +8994,16 @@ export const Actions = {
         eurCents: null,
       });
       const creditCoins = gift.coins - giftOwnerShareEurCents(gift);
-      await creditBalance(ctx, recipient.id, creditCoins);
-      await db.insert(schema.transactions).values({
-        userId: recipient.id,
-        kind: "gift_received",
-        label: `Prijatý darček ${gift.name} od používateľa ${user.name} v live vysielaní`,
-        coinsDelta: creditCoins,
-        eurCents: null,
-      });
+      if (!heldForDuel) {
+        await creditBalance(ctx, recipient.id, creditCoins);
+        await db.insert(schema.transactions).values({
+          userId: recipient.id,
+          kind: "gift_received",
+          label: `Prijatý darček ${gift.name} od používateľa ${user.name} v live vysielaní`,
+          coinsDelta: creditCoins,
+          eurCents: null,
+        });
+      }
       const contact = await findOrCreateContactForUser(ctx, recipient);
       await db.insert(schema.commissions).values({
         giftId: gift.id,
@@ -8859,6 +9028,9 @@ export const Actions = {
           giftId: gift.id,
           giftName: gift.name,
           coins: gift.coins,
+          duelId: heldForDuel?.id ?? null,
+          creditCoins,
+          creditedAt: heldForDuel ? null : new Date(),
         })
         .returning();
       const row = inserted[0];
@@ -8884,7 +9056,7 @@ export const Actions = {
 
   proposeLiveDuel: defineAction({
     description:
-      "Proposes a duel (duel / súboj) inside a live broadcast: one of the two people in the live video call picks one of the four time limits — 5, 10, 15 or 20 minutes — and proposes it to the other person. This choice between four agreed limits is what sets Ediechatt duels apart. The duel does not start yet: the other person must accept the proposal first, and an unanswered proposal expires after two minutes.",
+      "Proposes a duel (duel / súboj) inside a live broadcast: either of the two people in the live video call — not only the person who called first — picks one of the four time limits — 5, 10, 15 or 20 minutes — and proposes it to the other person. This choice between four agreed limits is what sets Ediechatt duels apart. The duel does not start yet: the other person must accept the proposal first, and an unanswered proposal expires after two minutes.",
     request: z.object({
       token: tokenField,
       liveId: z.number().int().positive(),
@@ -8940,7 +9112,7 @@ export const Actions = {
 
   respondLiveDuel: defineAction({
     description:
-      "Answers a duel proposal inside a live broadcast: the person who was challenged accepts or declines the proposed time limit (5, 10, 15 or 20 minutes). Accepting starts the duel and its countdown at once — from that moment the countdown runs at the very top of the screen and every banknote gift sent to either of the two people is added in coins by their name at the top for everyone to see; when the agreed time is up, whoever has more coins wins. The moment the duel starts, the system itself push-notifies the friends of both broadcasters that they are broadcasting a duel now. Declining ends the proposal and the two can agree on another limit.",
+      "Answers a duel proposal inside a live broadcast: the person who was challenged accepts or declines the proposed time limit (5, 10, 15 or 20 minutes). Accepting starts the duel and its countdown at once — from that moment the countdown runs at the very top of the screen and every banknote gift sent to either of the two people is added in coins by their name at the top for everyone to see; when the agreed time is up, whoever has more coins wins and is marked WIN on screen in the last second; the held duel coins then move into both duellists' Bankomat accounts, the winner's and the loser's alike. The moment the duel starts, the system itself push-notifies the friends of both broadcasters that they are broadcasting a duel now. Declining ends the proposal and the two can agree on another limit.",
     request: z.object({
       token: tokenField,
       duelId: z.number().int().positive(),
@@ -9037,7 +9209,7 @@ export const Actions = {
 
   endLiveDuel: defineAction({
     description:
-      "Ends a running duel inside a live broadcast before its agreed time limit (5, 10, 15 or 20 minutes) runs out: either of the two people in the call can press it, the score as it stands decides the winner, and the live broadcast itself goes on.",
+      "Ends a running duel inside a live broadcast before its agreed time limit (5, 10, 15 or 20 minutes) runs out: either of the two people in the call can press it, the score as it stands decides the winner (marked WIN on screen), the held duel coins move into both duellists' Bankomat accounts — winner and loser alike — and the live broadcast itself goes on.",
     request: z.object({
       token: tokenField,
       duelId: z.number().int().positive(),

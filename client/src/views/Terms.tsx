@@ -11,7 +11,7 @@ import { useSettings } from "../settings";
 // operator is established in Germany. The legally binding text is
 // Slovak; the version string and the effective date below must match
 // TERMS_VERSION in server actions.
-export const TERMS_VERSION_LABEL = "18plus-v25-2026-12-12";
+export const TERMS_VERSION_LABEL = "18plus-v26-2026-12-12";
 export const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 
 /** The red 18+ pill shown in the header, on the auth screen and in the
@@ -456,8 +456,10 @@ export function TermsContent() {
           darčeky sa neponúkajú. Lev sa pri odoslaní v live
           vysielaní ukáže cez celú obrazovku všetkým v live —
           najprv beží a za ním sa približujú zvieratá z džungle,
-          potom je sám na celú obrazovku a reve; rovnaký efekt má
-          v live každý poslaný darček. Z ceny
+          potom je sám na celú obrazovku a reve. Lev sa v live
+          ukáže len vtedy, keď bol poslaný darček Lev; keď bola
+          poslaná bankovka, cez celú obrazovku sa ukáže tá
+          bankovka, nie lev. Z ceny
           KAŽDÉHO darčeka — bez výnimky a bez percent — dostane
           zakladateľ Edie chatt pevný podiel 3,50 € a príjemcovi sa
           pripíše zvyšok hodnoty darčeka v minciach (podrobnosti
@@ -1405,7 +1407,9 @@ export function TermsContent() {
           svoju nominálnu hodnotu v minciach, z každého darčeka
           dostane zakladateľ pevný podiel 3,50 € a zvyšok hodnoty
           v minciach sa hneď pripíše tomu z vysielajúcich, komu bol
-          darček poslaný. To, čo vysielajúci za darček v live
+          darček poslaný — okrem darčekov počas duelu podľa bodu
+          21, ktorých mince sa presunú do bankomatu až po skončení
+          duelu. To, čo vysielajúci za darček v live
           vysielaní dostane, sa volá brilianty: brilianty sú vlastné
           virtuálne mince Edie chatt, 1 briliant = 1 pripísaná minca
           (0,01 €) — napríklad za bankovku 10 € dostane vysielajúci
@@ -1425,11 +1429,15 @@ export function TermsContent() {
           (súboj). Tým sa duely v Edie chatt odlišujú od ostatných:
           časový limit duelu si ľudia sami dohodnú medzi sebou a na
           výber majú štyri časové limity — 5-minútový, 10-minútový,
-          15-minútový a 20-minútový. Jeden z vysielajúcich navrhne
+          15-minútový a 20-minútový. Duel môže navrhnúť ktorýkoľvek
+          z dvoch vysielajúcich, nielen ten, kto prvý volal. Jeden
+          z vysielajúcich navrhne
           limit a druhý návrh prijme alebo odmietne; duel sa začne
-          až po prijatí návrhu a odpočet dohodnutého času potom
-          beží úplne hore na obrazovke, kde ho vidia obaja
-          vysielajúci aj všetci diváci. Hneď ako sa duel zapne,
+          až po prijatí návrhu a časomiera dohodnutého času potom
+          beží úplne hore na obrazovke z oboch strán — obe strany
+          sa k sebe približujú a stretnú sa v strede, keď čas
+          vyprší — kde ju vidia obaja vysielajúci aj všetci
+          diváci. Hneď ako sa duel zapne,
           systém sám upozorní priateľov oboch vysielajúcich
           notifikáciou na telefóne, že práve vysielajú duel (ak
           majú notifikácie povolené), aby mohli prísť pozerať,
@@ -1451,11 +1459,16 @@ export function TermsContent() {
           obrazovke pri mene toho, komu ho poslali, aby pripisovanie
           mincí videli všetci. Skóre každého z vysielajúcich je
           súčet mincí zo všetkých darčekov, ktoré počas duelu
-          dostal; do bankomatu sa mu z každého darčeka pripisuje
-          hodnota po odpočítaní podielu zakladateľa podľa bodu 20.
-          Po uplynutí dohodnutého časového limitu vyhráva ten,
-          kto má viac mincí; pri rovnakom počte mincí je výsledok
-          remíza.
+          dostal. Mince z darčekov počas duelu sa nepripisujú
+          hneď: držia sa do skončenia duelu a po jeho skončení sa
+          presunú do bankomatu na účet víťazovi aj osobe, ktorá
+          prehrala — každému jeho vlastné mince, z každého
+          darčeka hodnota po odpočítaní podielu zakladateľa podľa
+          bodu 20. Po uplynutí dohodnutého časového limitu vyhráva
+          ten, kto má viac mincí; v poslednej sekunde duelu sa na
+          obrazovke pri víťazovi ukáže označenie WIN. Pri
+          rovnakom počte mincí je výsledok remíza a WIN sa
+          neukáže nikomu.
           Ktorýkoľvek z vysielajúcich môže duel ukončiť aj predčasne —
           vtedy rozhoduje skóre v okamihu ukončenia a live vysielanie
           pokračuje ďalej. Duel sa skončí aj skončením live

@@ -2615,7 +2615,9 @@ export function CallScreen({
           screen, where the countdown will run: one tap on
           5 / 10 / 15 / 20 minút proposes that limit and the other
           person accepts it in their pill — only then does the
-          duel start. It shows whenever no duel is waiting or
+          duel start. EITHER of the two broadcasters can propose
+          it from here (and from the Menu), not only the person
+          who called first. It shows whenever no duel is waiting or
           running (under the winner strip after a finished duel,
           so the next duel can be agreed right away); the rest of
           the clean live screen stays exactly as it was. */}
