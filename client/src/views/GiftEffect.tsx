@@ -5,7 +5,7 @@ useRef,
 useState,
 type CSSProperties,
 } from "react";
-import { Diamond, Heart, Sparkles, Star } from "lucide-react";
+import { Coins, Diamond, Heart, Sparkles, Star } from "lucide-react";
 import {
 GIFT_ICONS,
 banknoteImage,
@@ -322,7 +322,8 @@ const LIVE_GIFT_RAIN: { left: number; delay: number; width: number }[] = [
  * whole screen, and roars with expanding sound rings while
  * banknotes rain around him. The gift jingle plays as he runs in
  * and the roar sounds as he appears alone. The caption says who
- * sent the gift to whom and how many brilianty it brought.
+ * sent the gift to whom, how many coins it adds and how many
+ * brilianty it brought into their Bankomat.
  * Everyone in the live sees the same effect — the sender, both
  * broadcasters and every viewer — and when it ends the clean
  * live screen (only the broadcasters, chat and Menu) is back.
@@ -465,6 +466,10 @@ export function LiveGiftEffect({
             gift: giftName,
             recipient: event.recipientName,
           })}
+          <span className="mt-0.5 flex items-center justify-center gap-1 text-amber-300">
+            <Coins size={16} className="shrink-0" />
+            +{formatBrilianty(event.coins)} {tu("coinsWord")}
+          </span>
           <span className="mt-0.5 flex items-center justify-center gap-1 text-cyan-300">
             <Diamond size={16} className="shrink-0" />
             {tu("liveGiftBrilianty", {

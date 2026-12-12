@@ -8,6 +8,7 @@ type TouchEvent as ReactTouchEvent,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+Coins,
 Diamond,
 Eye,
 Gift,
@@ -159,8 +160,8 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
             {duel.challengerName}
           </span>
           <span className="flex items-center gap-1 text-base font-black leading-tight text-rose-300">
-            <Diamond size={15} className="shrink-0 text-cyan-300" />
-            {formatBrilianty(duel.challengerScoreCoins)}
+            <Coins size={16} className="shrink-0 text-amber-300" />
+            {formatBrilianty(duel.challengerScoreCoins)} {tu("coinsWord")}
           </span>
         </span>
         <span className="min-w-0 flex-1 text-right">
@@ -168,8 +169,8 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
             {duel.opponentName}
           </span>
           <span className="flex items-center justify-end gap-1 text-base font-black leading-tight text-sky-300">
-            <Diamond size={15} className="shrink-0 text-cyan-300" />
-            {formatBrilianty(duel.opponentScoreCoins)}
+            <Coins size={16} className="shrink-0 text-amber-300" />
+            {formatBrilianty(duel.opponentScoreCoins)} {tu("coinsWord")}
           </span>
         </span>
       </div>
@@ -192,18 +193,21 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
 }
 
 /**
- * The duel as a slim TikTok-style strip over the top of the
- * broadcasters' half of the screen: challenger and score on the
- * left, the
- * countdown in the middle, opponent and score on the right, and the
- * red/blue score bar under them. When the duel ends the same slim
- * strip shows the winner. Nothing else stands on the screen while
- * the duel runs — only the broadcasters, the chat row and the one
- * Menu button at the bottom.
+ * The duel at the VERY TOP of the screen, as everyone sees it —
+ * both broadcasters and every viewer: challenger and their coins
+ * on the left, the countdown of the agreed time running in the
+ * middle, opponent and their coins on the right, and the
+ * red/blue score bar under them. Every gift sent during the duel
+ * is added to the recipient's coins here at once (the poll brings
+ * the new score within a second or so), the number pops and a
+ * "+N mincí" badge shows what just landed, so nobody can miss
+ * it. The strip stands above even the full-screen gift effect,
+ * so the countdown and the coins stay visible while the lion
+ * plays. When the duel ends the same strip shows the winner.
  */
 export function LiveDuelStrip({
   duel,
-  topClass = "top-safe mt-2",
+  topClass = "top-safe mt-1.5",
 }: {
   duel: LiveDuel;
   topClass?: string;
@@ -222,29 +226,89 @@ export function LiveDuelStrip({
     }, 500);
     return () => window.clearInterval(id);
   }, [duel.id, duel.status, duel.remainingSec]);
+  // What the last gift just added, shown as a "+N mincí" badge by
+  // that person's name for a few seconds. The first score this
+  // screen sees is the starting point — only increases after that
+  // are announced, never the score that was already there.
+  const prevScoresRef = useRef<{
+    duelId: number;
+    challenger: number;
+    opponent: number;
+  } | null>(null);
+  const [added, setAdded] = useState<{
+    side: "challenger" | "opponent";
+    amount: number;
+    seq: number;
+  } | null>(null);
+  useEffect(() => {
+    const prev = prevScoresRef.current;
+    prevScoresRef.current = {
+      duelId: duel.id,
+      challenger: duel.challengerScoreCoins,
+      opponent: duel.opponentScoreCoins,
+    };
+    if (!prev || prev.duelId !== duel.id) return;
+    const challengerGain = duel.challengerScoreCoins - prev.challenger;
+    const opponentGain = duel.opponentScoreCoins - prev.opponent;
+    if (challengerGain <= 0 && opponentGain <= 0) return;
+    setAdded((cur) => ({
+      side: challengerGain >= opponentGain ? "challenger" : "opponent",
+      amount: Math.max(challengerGain, opponentGain),
+      seq: (cur?.seq ?? 0) + 1,
+    }));
+    const id = window.setTimeout(() => setAdded(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [duel.id, duel.challengerScoreCoins, duel.opponentScoreCoins]);
   if (duel.status !== "active" && duel.status !== "finished") return null;
   const finished = duel.status === "finished";
   const total = duel.challengerScoreCoins + duel.opponentScoreCoins;
   const challengerPct =
     total > 0 ? (duel.challengerScoreCoins / total) * 100 : 50;
+  const coinLine = (
+    side: "challenger" | "opponent",
+    score: number,
+    alignRight: boolean,
+  ) => (
+    <span
+      className={`relative flex items-center gap-1 text-base font-black leading-tight ${
+        alignRight ? "justify-end text-sky-300" : "text-rose-300"
+      }`}
+    >
+      <Coins size={16} className="shrink-0 text-amber-300" />
+      <span key={score} className="duel-score-pop tabular-nums">
+        {formatBrilianty(score)}
+      </span>
+      <span className="text-xs font-extrabold text-white/80">
+        {tu("coinsWord")}
+      </span>
+      {added?.side === side && (
+        <span
+          key={added.seq}
+          className={`duel-added-badge absolute top-full z-10 mt-1 whitespace-nowrap rounded-full bg-amber-400 px-2.5 py-0.5 text-sm font-black text-black shadow-lg ${
+            alignRight ? "right-0" : "left-0"
+          }`}
+          role="status"
+        >
+          +{formatBrilianty(added.amount)} {tu("coinsWord")}
+        </span>
+      )}
+    </span>
+  );
   return (
     <div
-      className={`pointer-events-none absolute inset-x-3 z-20 rounded-2xl bg-black/45 px-3 py-1.5 text-white ${topClass}`}
+      className={`pointer-events-none absolute inset-x-3 z-[95] rounded-2xl bg-black/55 px-3 py-1.5 text-white shadow-xl ${topClass}`}
       role="status"
       aria-label={tu("duelTitle")}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-xs font-extrabold leading-tight">
             {duel.challengerName}
           </span>
-          <span className="flex items-center gap-1 text-sm font-black leading-tight text-rose-300">
-            <Diamond size={13} className="shrink-0 text-cyan-300" />
-            {formatBrilianty(duel.challengerScoreCoins)}
-          </span>
+          {coinLine("challenger", duel.challengerScoreCoins, false)}
         </span>
         {finished ? (
-          <span className="flex min-w-0 shrink items-center gap-1 text-center text-sm font-black leading-tight">
+          <span className="flex min-w-0 shrink items-center gap-1 pt-1 text-center text-sm font-black leading-tight">
             <Trophy size={15} className="shrink-0 text-amber-300" />
             <span className="min-w-0">
               {duel.winnerName
@@ -253,19 +317,21 @@ export function LiveDuelStrip({
             </span>
           </span>
         ) : (
-          <span className="flex shrink-0 items-center gap-1 font-mono text-base font-black tabular-nums">
-            <Swords size={15} className="text-amber-300" />
-            {formatCallTimer(remaining)}
+          <span className="flex shrink-0 flex-col items-center">
+            <span className="flex items-center gap-1 font-mono text-2xl font-black tabular-nums leading-none">
+              <Swords size={16} className="text-amber-300" />
+              {formatCallTimer(remaining)}
+            </span>
+            <span className="mt-0.5 text-[11px] font-extrabold leading-none text-white/75">
+              / {tu("duelMinutes", { minutes: duel.durationMinutes })}
+            </span>
           </span>
         )}
         <span className="min-w-0 flex-1 text-right">
           <span className="block truncate text-xs font-extrabold leading-tight">
             {duel.opponentName}
           </span>
-          <span className="flex items-center justify-end gap-1 text-sm font-black leading-tight text-sky-300">
-            <Diamond size={13} className="shrink-0 text-cyan-300" />
-            {formatBrilianty(duel.opponentScoreCoins)}
-          </span>
+          {coinLine("opponent", duel.opponentScoreCoins, true)}
         </span>
       </div>
       <div
@@ -483,12 +549,43 @@ export function LiveCommentsAndLikes({
   const { tu } = useSettings();
   const listRef = useRef<HTMLDivElement>(null);
   const lastCommentId = comments[comments.length - 1]?.id;
-  // The newest comment is always in sight at the bottom of the
-  // list, like in a chat.
-  useEffect(() => {
+  // The comments move by themselves, like in a TikTok live: when
+  // a new comment arrives the list glides up on its own so the
+  // newest one stands at the bottom and the older ones shift up
+  // and away — nobody has to scroll with a finger. Only while
+  // the person is holding the list themselves (reading older
+  // comments) does the automatic glide pause for a few seconds,
+  // then it takes over again.
+  const holdUntilRef = useRef(0);
+  const glideToBottom = useCallback(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [lastCommentId, comments.length]);
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, []);
+  useEffect(() => {
+    if (Date.now() < holdUntilRef.current) return;
+    glideToBottom();
+    // The glide can land short while the new comment is still
+    // laying out; a second nudge right after settles it.
+    const id = window.setTimeout(glideToBottom, 350);
+    return () => window.clearTimeout(id);
+  }, [lastCommentId, comments.length, glideToBottom]);
+  // Even between new comments the list keeps drifting up by
+  // itself whenever it is not already at the bottom (for example
+  // after the keyboard closed), unless a finger is holding it.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const el = listRef.current;
+      if (!el || Date.now() < holdUntilRef.current) return;
+      if (el.scrollHeight - el.scrollTop - el.clientHeight > 24) {
+        glideToBottom();
+      }
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [glideToBottom]);
+  const holdComments = () => {
+    holdUntilRef.current = Date.now() + 6000;
+  };
   return (
     <div
       className={`absolute inset-x-0 bottom-28 z-20 flex gap-2 px-3 pb-1 pt-3 ${topClass}`}
@@ -496,6 +593,8 @@ export function LiveCommentsAndLikes({
       <div
         ref={listRef}
         data-live-comments="true"
+        onTouchStart={holdComments}
+        onWheel={holdComments}
         className="min-w-0 flex-1 overflow-y-auto pr-1"
         aria-label={tu("liveCommentPh")}
       >
@@ -507,7 +606,7 @@ export function LiveCommentsAndLikes({
           comments.map((c) => (
             <p
               key={c.id}
-              className="mt-1.5 w-fit max-w-full break-words rounded-2xl bg-black/50 px-3 py-1.5 text-sm leading-snug text-white first:mt-0"
+              className="live-comment-in mt-1.5 w-fit max-w-full break-words rounded-2xl bg-black/50 px-3 py-1.5 text-sm leading-snug text-white first:mt-0"
             >
               <span className="font-extrabold text-amber-300">
                 {c.userName}:{" "}
@@ -657,9 +756,10 @@ export function LiveNowSection({
                   {tu("duelMinutes", { minutes: b.duel.durationMinutes })}
                   {b.duel.status === "active" && (
                     <span className="ml-auto shrink-0 tabular-nums">
-                      <Diamond size={14} className="text-cyan-300" />
+                      <Coins size={14} className="text-amber-300" />
                       {formatBrilianty(b.duel.challengerScoreCoins)} :{" "}
-                      {formatBrilianty(b.duel.opponentScoreCoins)}
+                      {formatBrilianty(b.duel.opponentScoreCoins)}{" "}
+                      {tu("coinsWord")}
                     </span>
                   )}
                 </p>
@@ -1141,10 +1241,19 @@ function LiveViewer({
             aria-hidden="true"
           />
 
-          {/* Only a tiny LIVE + viewers pill and the close button
-              stand at the top corners; a duel adds the slim score
-              strip under them. */}
-          <div className="absolute inset-x-3 top-safe z-30 mt-2 flex items-start justify-between">
+          {/* While a duel runs, its countdown and both people's
+              coins stand at the VERY TOP of the screen; the tiny
+              LIVE + viewers pill and the close button step below
+              them. Without a duel they stand at the top corners
+              as before. */}
+          <div
+            className={`absolute inset-x-3 top-safe z-30 flex items-start justify-between ${
+              duel &&
+              (duel.status === "active" || duel.status === "finished")
+                ? "mt-[4.9rem]"
+                : "mt-2"
+            }`}
+          >
             <span className="flex items-center gap-2 rounded-full bg-black/45 py-1 pl-1.5 pr-3">
               <LiveBadge />
               <span className="flex items-center gap-1 text-sm font-extrabold text-white/90">
@@ -1162,10 +1271,7 @@ function LiveViewer({
             </button>
           </div>
           {duel && (duel.status === "active" || duel.status === "finished") && (
-            <LiveDuelStrip
-              duel={duel}
-              topClass="top-[calc(env(safe-area-inset-top,0px)+3.5rem)]"
-            />
+            <LiveDuelStrip duel={duel} />
           )}
 
           {/* A gift sent in this live fills the whole screen for

@@ -373,7 +373,7 @@ const SESSION_DAYS = 30;
 // Art. 6(1)(b) and (c)). The current terms
 // version; when it changes, everyone must accept the new version
 // through the age gate again.
-const TERMS_VERSION = "18plus-v24-2026-12-12";
+const TERMS_VERSION = "18plus-v25-2026-12-12";
 const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 void TERMS_EFFECTIVE_LABEL;
 
@@ -1756,7 +1756,7 @@ interface PushPayload {
   title: string;
   body: string;
   tag: string;
-  kind: "incoming-call" | "call-invite" | "test";
+  kind: "incoming-call" | "call-invite" | "live-duel" | "test";
 }
 
 interface VapidKeys {
@@ -2062,6 +2062,87 @@ async function pushIncomingCall(
   );
 }
 
+/**
+ * The moment a duel starts, the system itself tells the friends
+ * of BOTH broadcasters that they are broadcasting now — "Tony
+ * práve vysiela duel s Ivanom" — as a push notification on every
+ * phone they allowed notifications on, so nobody has to write
+ * around inviting people. Friends are the accepted connections
+ * of either duellist (the duellists themselves are not told —
+ * they are in it); people who blocked either duellist, or whom
+ * either duellist blocked, are never told. Best-effort like
+ * every push: a dead endpoint can never delay or break the duel.
+ */
+async function pushDuelStartedToFriends(
+  ctx: Ctx,
+  duel: {
+    id: number;
+    challengerUserId: number;
+    opponentUserId: number;
+    durationMinutes: number;
+  },
+): Promise<void> {
+  try {
+    const db = ctx.db<typeof schema>();
+    const duellistIds = [duel.challengerUserId, duel.opponentUserId];
+    const [users, requests, moderation] = await Promise.all([
+      db.select().from(schema.users).where(inArray(schema.users.id, duellistIds)),
+      db
+        .select()
+        .from(schema.friendRequests)
+        .where(eq(schema.friendRequests.status, "accepted")),
+      db
+        .select()
+        .from(schema.profileModeration)
+        .where(eq(schema.profileModeration.kind, "block")),
+    ]);
+    const nameOf = (id: number) =>
+      users.find((u) => u.id === id)?.name ?? "";
+    const challengerName = nameOf(duel.challengerUserId);
+    const opponentName = nameOf(duel.opponentUserId);
+    const blockedWithDuellist = new Set<number>();
+    for (const m of moderation) {
+      if (duellistIds.includes(m.userId)) blockedWithDuellist.add(m.targetUserId);
+      if (duellistIds.includes(m.targetUserId)) blockedWithDuellist.add(m.userId);
+    }
+    const friendIds = new Set<number>();
+    for (const r of requests) {
+      if (duellistIds.includes(r.requesterUserId)) {
+        friendIds.add(r.addresseeUserId);
+      }
+      if (duellistIds.includes(r.addresseeUserId)) {
+        friendIds.add(r.requesterUserId);
+      }
+    }
+    for (const id of duellistIds) friendIds.delete(id);
+    for (const id of blockedWithDuellist) friendIds.delete(id);
+    if (friendIds.size === 0) return;
+    await Promise.all(
+      [...friendIds].map((friendId) =>
+        sendPushToUser(
+          ctx,
+          friendId,
+          {
+            title: `${challengerName} práve vysiela duel`,
+            body: `${challengerName} a ${opponentName} práve vysielajú duel na ${duel.durationMinutes} minút — ťukni a pozeraj, píš komentáre a posielaj darčeky.`,
+            tag: `ediechatt-duel-${duel.id}`,
+            kind: "live-duel",
+          },
+          {
+            // Kept only while the duel can still be running, so a
+            // phone that comes back later is not told about a
+            // duel that already ended.
+            ttlSeconds: duel.durationMinutes * 60,
+            topic: `duel-${duel.id}`,
+          },
+        ),
+      ),
+    );
+  } catch {
+    // Telling the friends must never break the duel itself.
+  }
+}
+
 /** Push for an invitation to join a running call (inviteToCall). */
 async function pushCallInvite(
   ctx: Ctx,
@@ -2252,14 +2333,16 @@ export const LIVE_DUEL_DURATIONS = [5, 10, 15, 20] as const;
 // How long a duel proposal waits for the other person's answer.
 const LIVE_DUEL_PROPOSAL_MS = 120_000;
 
-// Each duellist's score, in brilianty: what the broadcaster
-// actually received from the gifts viewers and guests sent them
-// between the duel's start and its end — the banknote value in
-// coins minus the founder's flat 3.50 EUR share of each gift
-// (1 briliant = 1 credited coin). TikTok calls these diamonds;
-// Ediechatt calls them brilianty. Gifts the
-// two duellists send each other never count — a duel is decided by
-// the people watching, not by the duellists paying themselves up.
+// Each duellist's score, in coins (mince): the full coin value
+// of every gift sent to them between the duel's start and its
+// end, added up gift by gift. EVERY gift counts — from viewers,
+// from guests and from the other duellist alike (the owner asked
+// that each gift be credited visibly at the top of the screen,
+// so everyone sees the coins being added by each name). The
+// score is the gift's face value in coins (a 10 EUR banknote
+// adds 1,000 mincí); what the recipient is credited in their
+// Bankomat stays the value minus the founder's flat 3.50 EUR
+// share, as brilianty, exactly as before.
 async function liveDuelScores(
   ctx: Ctx,
   duel: LiveDuelRow,
@@ -2276,17 +2359,10 @@ async function liveDuelScores(
   let challenger = 0;
   let opponent = 0;
   for (const g of giftRows) {
-    if (
-      g.senderUserId === duel.challengerUserId ||
-      g.senderUserId === duel.opponentUserId
-    ) {
-      continue;
-    }
     const at = g.createdAt.getTime();
     if (at < startedAt.getTime() || at > endBound.getTime()) continue;
-    const brilianty = Math.max(g.coins - GIFT_FOUNDER_EUR_CENTS, 0);
-    if (g.recipientUserId === duel.challengerUserId) challenger += brilianty;
-    else if (g.recipientUserId === duel.opponentUserId) opponent += brilianty;
+    if (g.recipientUserId === duel.challengerUserId) challenger += g.coins;
+    else if (g.recipientUserId === duel.opponentUserId) opponent += g.coins;
   }
   return { challenger, opponent };
 }
@@ -8689,7 +8765,7 @@ export const Actions = {
 
   sendLiveGift: defineAction({
     description:
-      "Sends an Ediechatt banknote gift during a live broadcast to either of the two people in the call, at exactly the chat-gift terms: the sender pays the banknote's face value in coins from their Bankomat, the recipient is credited the value minus the founder's flat 3.50 EUR share into their own Bankomat as brilianty (1 briliant = 1 credited coin), recorded in both histories and the owner revenue ledger, and the gift fills the whole screen for a few seconds for everyone in the broadcast — the sender, both people in the call and every viewer — like the big gifts in a TikTok live, longer for a bigger banknote. While a duel runs, the gift also counts its brilianty into the recipient's duel score. Fails when the balance is too low.",
+      "Sends an Ediechatt banknote gift during a live broadcast to either of the two people in the call, at exactly the chat-gift terms: the sender pays the banknote's face value in coins from their Bankomat, the recipient is credited the value minus the founder's flat 3.50 EUR share into their own Bankomat as brilianty (1 briliant = 1 credited coin), recorded in both histories and the owner revenue ledger, and the gift fills the whole screen for a few seconds for everyone in the broadcast — the sender, both people in the call and every viewer — like the big gifts in a TikTok live, longer for a bigger banknote. While a duel runs, the gift's full coin value is also added to the recipient's duel score at the very top of the screen, where everyone sees the coins being added by their name — every gift counts, whoever sent it. Fails when the balance is too low.",
     request: z.object({
       token: tokenField,
       liveId: z.number().int().positive(),
@@ -8864,7 +8940,7 @@ export const Actions = {
 
   respondLiveDuel: defineAction({
     description:
-      "Answers a duel proposal inside a live broadcast: the person who was challenged accepts or declines the proposed time limit (5, 10, 15 or 20 minutes). Accepting starts the duel and its countdown at once — from that moment the banknote gifts viewers send each of the two people are their score, and when the agreed time is up the higher score wins. Declining ends the proposal and the two can agree on another limit.",
+      "Answers a duel proposal inside a live broadcast: the person who was challenged accepts or declines the proposed time limit (5, 10, 15 or 20 minutes). Accepting starts the duel and its countdown at once — from that moment the countdown runs at the very top of the screen and every banknote gift sent to either of the two people is added in coins by their name at the top for everyone to see; when the agreed time is up, whoever has more coins wins. The moment the duel starts, the system itself push-notifies the friends of both broadcasters that they are broadcasting a duel now. Declining ends the proposal and the two can agree on another limit.",
     request: z.object({
       token: tokenField,
       duelId: z.number().int().positive(),
@@ -8897,6 +8973,9 @@ export const Actions = {
           .set({ status: "active", startedAt: now, endsAt })
           .where(eq(schema.liveDuels.id, duel.id));
         ctx.invalidateQueries();
+        // The duel is on: the system itself tells the friends of
+        // both broadcasters that they are broadcasting now.
+        await pushDuelStartedToFriends(ctx, duel);
         const shape = await liveDuelShapeOf(ctx, {
           ...duel,
           status: "active",

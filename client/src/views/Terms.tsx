@@ -11,7 +11,7 @@ import { useSettings } from "../settings";
 // operator is established in Germany. The legally binding text is
 // Slovak; the version string and the effective date below must match
 // TERMS_VERSION in server actions.
-export const TERMS_VERSION_LABEL = "18plus-v24-2026-12-12";
+export const TERMS_VERSION_LABEL = "18plus-v25-2026-12-12";
 export const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 
 /** The red 18+ pill shown in the header, on the auth screen and in the
@@ -1377,7 +1377,9 @@ export function TermsContent() {
           Obrazovky oboch vysielajúcich stoja vedľa seba len
           v hornej polovici obrazovky telefónu; v druhej polovici
           pod ich obrazovkami ľudia píšu komentáre a posielajú
-          lajky srdcom. Lajky sú zadarmo, nie sú to peniaze ani
+          lajky srdcom. Komentáre sa posúvajú sami: nový komentár
+          sa ukáže dole a staršie sa samy posunú nahor, bez
+          posúvania prstom. Lajky sú zadarmo, nie sú to peniaze ani
           mince, nikomu sa za ne nič nepripisuje a ich počet vidia
           obaja vysielajúci aj všetci diváci.
         </p>
@@ -1425,7 +1427,13 @@ export function TermsContent() {
           výber majú štyri časové limity — 5-minútový, 10-minútový,
           15-minútový a 20-minútový. Jeden z vysielajúcich navrhne
           limit a druhý návrh prijme alebo odmietne; duel sa začne
-          a odpočet beží až po prijatí návrhu. Návrh, na ktorý druhý
+          až po prijatí návrhu a odpočet dohodnutého času potom
+          beží úplne hore na obrazovke, kde ho vidia obaja
+          vysielajúci aj všetci diváci. Hneď ako sa duel zapne,
+          systém sám upozorní priateľov oboch vysielajúcich
+          notifikáciou na telefóne, že práve vysielajú duel (ak
+          majú notifikácie povolené), aby mohli prísť pozerať,
+          písať komentáre a posielať darčeky. Návrh, na ktorý druhý
           do 2 minút neodpovie, zaniká a obaja sa môžu dohodnúť na
           inom limite. Bez súhlasu oboch sa duel zapnúť nesmie
           a nikto nesmie nikoho do duelu nútiť.
@@ -1435,12 +1443,19 @@ export function TermsContent() {
           len v hornej polovici obrazovky telefónu a v druhej
           polovici pod nimi ľudia píšu komentáre a posielajú
           lajky podľa bodu 20; lajky ani komentáre skóre duelu
-          nemenia a o víťazovi nerozhodujú. Diváci môžu obom
-          vysielajúcim posielať bankovkové darčeky podľa bodu 20.
-          Skóre každého
-          z vysielajúcich je počet briliantov, ktoré počas duelu za
-          darčeky dostal. Po uplynutí dohodnutého časového limitu vyhráva ten
-          s vyšším skóre; pri rovnakom skóre je výsledok remíza.
+          nemenia a o víťazovi nerozhodujú. Počas duelu môže
+          ktokoľvek — divák, hosť v okienku aj druhý vysielajúci —
+          poslať bankovkový darček podľa bodu 20. Každý darček sa
+          hneď pripočíta v minciach v plnej hodnote darčeka
+          (napríklad bankovka 10 € pridá 1 000 mincí) hore na
+          obrazovke pri mene toho, komu ho poslali, aby pripisovanie
+          mincí videli všetci. Skóre každého z vysielajúcich je
+          súčet mincí zo všetkých darčekov, ktoré počas duelu
+          dostal; do bankomatu sa mu z každého darčeka pripisuje
+          hodnota po odpočítaní podielu zakladateľa podľa bodu 20.
+          Po uplynutí dohodnutého časového limitu vyhráva ten,
+          kto má viac mincí; pri rovnakom počte mincí je výsledok
+          remíza.
           Ktorýkoľvek z vysielajúcich môže duel ukončiť aj predčasne —
           vtedy rozhoduje skóre v okamihu ukončenia a live vysielanie
           pokračuje ďalej. Duel sa skončí aj skončením live
@@ -1451,7 +1466,7 @@ export function TermsContent() {
           Duel nie je hazardná hra ani stávka: vysielajúci do duelu
           nič nevkladajú, prevádzkovateľ za duel nevypláca žiadnu
           výhru, cenu ani odmenu a víťaz dostáva len darčeky, ktoré mu
-          diváci dobrovoľne poslali, pripísané podľa bodov 6 a 7.
+          počas duelu dobrovoľne poslali, pripísané podľa bodov 6 a 7.
           Za zapnutie duelu sa neplatí žiadny poplatok. Zakázané je
           sľubovať divákom výhru, peniaze alebo inú odmenu za darček
           v dueli, vydierať darčeky alebo výsledok duelu ovplyvňovať

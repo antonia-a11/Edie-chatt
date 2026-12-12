@@ -234,11 +234,12 @@ const SK_A = {
   liveSwipeHint: "Potiahni prstom hore alebo dole a pozeraj, kto vysiela live.",
   // ---- duel inside the live broadcast ------------------------------------
   duelBtn: "Duel",
+  duelPickTime: "Vyber čas duelu:",
   duelTitle: "Duel — súboj v live",
   duelUniqueNote:
     "V tomto sa duely v Ediechatt odlišujú od ostatných: časový limit si sami dohodnete — 5, 10, 15 alebo 20 minút.",
   duelPickText:
-    "Vyber časový limit a navrhni duel. Druhý človek ho musí prijať, až potom sa duel zapne a začne odpočet. Vyhrá ten, komu ľudia počas duelu pošlú darčeky vo vyššej hodnote.",
+    "Vyber časový limit a navrhni duel. Druhý človek ho musí prijať, až potom sa duel zapne a začne odpočet. Odpočet potom beží úplne hore a každý darček sa hneď pripočíta v minciach pri mene toho, komu ho poslali — vidia to všetci. Vyhrá ten, kto má na konci viac mincí.",
   duelMinutes: "{minutes} minút",
   duelProposeAria: "Navrhnúť duel na {minutes} minút",
   duelChallengeText: "{name} ťa vyzýva na duel na {minutes} minút. Prijmeš?",
@@ -247,7 +248,7 @@ const SK_A = {
     "Navrhol si duel na {minutes} minút. Čaká sa, kým ho {name} prijme.",
   duelCancelProposal: "Zrušiť návrh",
   duelPendingNote: "Duel na {minutes} minút čaká na prijatie.",
-  duelScoreNote: "Brilianty rozhodujú — vyhrá vyššie skóre.",
+  duelScoreNote: "Mince rozhodujú — každý darček sa pripočíta hore pri mene. Vyhrá vyššie skóre.",
   duelEndEarly: "Ukončiť duel",
   duelNew: "Nový duel",
   duelWinner: "Víťaz duelu: {name}",
@@ -1688,11 +1689,12 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   liveSwipeHint: "Swipe up or down to see who is broadcasting live.",
   // ---- duel inside the live broadcast ------------------------------------
   duelBtn: "Duel",
+  duelPickTime: "Pick the duel time:",
   duelTitle: "Duel — a battle in the live",
   duelUniqueNote:
     "This is what sets Ediechatt duels apart from the others: you agree the time limit between yourselves — 5, 10, 15 or 20 minutes.",
   duelPickText:
-    "Pick a time limit and propose the duel. The other person must accept it; only then does the duel switch on and the countdown start. Whoever receives gifts of the higher value during the duel wins.",
+    "Pick a time limit and propose the duel. The other person must accept it; only then does the duel switch on and the countdown start. The countdown then runs at the very top and every gift is added at once in coins by the name of the person it was sent to — everyone sees it. Whoever has more coins at the end wins.",
   duelMinutes: "{minutes} minutes",
   duelProposeAria: "Propose a {minutes}-minute duel",
   duelChallengeText: "{name} challenges you to a {minutes}-minute duel. Accept?",
@@ -1701,7 +1703,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
     "You proposed a {minutes}-minute duel. Waiting for {name} to accept it.",
   duelCancelProposal: "Withdraw the proposal",
   duelPendingNote: "A {minutes}-minute duel is waiting to be accepted.",
-  duelScoreNote: "Brilliants decide — the higher score wins.",
+  duelScoreNote: "Coins decide — every gift is added at the top by the name. The higher score wins.",
   duelEndEarly: "End the duel",
   duelNew: "New duel",
   duelWinner: "Duel winner: {name}",
@@ -3094,11 +3096,12 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   liveSwipeHint: "Potáhni prstem nahoru nebo dolů a dívej se, kdo vysílá živě.",
   // ---- duel inside the live broadcast ------------------------------------
   duelBtn: "Duel",
+  duelPickTime: "Vyber čas duelu:",
   duelTitle: "Duel — souboj v live",
   duelUniqueNote:
     "V tomto se duely v Ediechatt odlišují od ostatních: časový limit si sami dohodnete — 5, 10, 15 nebo 20 minut.",
   duelPickText:
-    "Vyber časový limit a navrhni duel. Druhý člověk ho musí přijmout, teprve potom se duel zapne a začne odpočet. Vyhraje ten, komu lidé během duelu pošlou dárky ve vyšší hodnotě.",
+    "Vyber časový limit a navrhni duel. Druhý člověk ho musí přijmout, teprve potom se duel zapne a začne odpočet. Odpočet pak běží úplně nahoře a každý dárek se hned připočítá v mincích u jména toho, komu ho poslali — vidí to všichni. Vyhraje ten, kdo má na konci více mincí.",
   duelMinutes: "{minutes} minut",
   duelProposeAria: "Navrhnout duel na {minutes} minut",
   duelChallengeText: "{name} tě vyzývá na duel na {minutes} minut. Přijmeš?",
@@ -3107,7 +3110,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
     "Navrhl jsi duel na {minutes} minut. Čeká se, až ho {name} přijme.",
   duelCancelProposal: "Zrušit návrh",
   duelPendingNote: "Duel na {minutes} minut čeká na přijetí.",
-  duelScoreNote: "Brilianty rozhodují — vyhraje vyšší skóre.",
+  duelScoreNote: "Mince rozhodují — každý dárek se připočítá nahoře u jména. Vyhraje vyšší skóre.",
   duelEndEarly: "Ukončit duel",
   duelNew: "Nový duel",
   duelWinner: "Vítěz duelu: {name}",
@@ -4515,11 +4518,12 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   liveSwipeHint: "Wische nach oben oder unten und sieh, wer live sendet.",
   // ---- duel inside the live broadcast ------------------------------------
   duelBtn: "Duell",
+  duelPickTime: "Wähle die Duellzeit:",
   duelTitle: "Duell — Wettkampf im Live",
   duelUniqueNote:
     "Darin unterscheiden sich die Duelle in Ediechatt von den anderen: Ihr vereinbart das Zeitlimit selbst — 5, 10, 15 oder 20 Minuten.",
   duelPickText:
-    "Wähle ein Zeitlimit und schlage das Duell vor. Die andere Person muss es annehmen; erst dann startet das Duell und der Countdown läuft. Es gewinnt, wer während des Duells Geschenke im höheren Wert bekommt.",
+    "Wähle ein Zeitlimit und schlage das Duell vor. Die andere Person muss es annehmen; erst dann startet das Duell und der Countdown läuft. Der Countdown läuft dann ganz oben und jedes Geschenk wird sofort in Münzen beim Namen der Person dazugezählt, an die es geschickt wurde — alle sehen es. Es gewinnt, wer am Ende mehr Münzen hat.",
   duelMinutes: "{minutes} Minuten",
   duelProposeAria: "Duell über {minutes} Minuten vorschlagen",
   duelChallengeText:
@@ -4529,7 +4533,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
     "Du hast ein Duell über {minutes} Minuten vorgeschlagen. Es wird gewartet, bis {name} es annimmt.",
   duelCancelProposal: "Vorschlag zurücknehmen",
   duelPendingNote: "Ein Duell über {minutes} Minuten wartet auf Annahme.",
-  duelScoreNote: "Brillanten entscheiden — die höhere Punktzahl gewinnt.",
+  duelScoreNote: "Münzen entscheiden — jedes Geschenk wird oben beim Namen dazugezählt. Die höhere Punktzahl gewinnt.",
   duelEndEarly: "Duell beenden",
   duelNew: "Neues Duell",
   duelWinner: "Sieger des Duells: {name}",

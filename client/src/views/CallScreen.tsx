@@ -2611,6 +2611,43 @@ export function CallScreen({
         <LiveDuelStrip duel={duel} />
       )}
 
+      {/* Choosing the duel time stands at the VERY TOP of the live
+          screen, where the countdown will run: one tap on
+          5 / 10 / 15 / 20 minút proposes that limit and the other
+          person accepts it in their pill — only then does the
+          duel start. It shows whenever no duel is waiting or
+          running (under the winner strip after a finished duel,
+          so the next duel can be agreed right away); the rest of
+          the clean live screen stays exactly as it was. */}
+      {liveClean &&
+        duel?.status !== "pending" &&
+        duel?.status !== "active" && (
+          <div
+            className={`absolute inset-x-3 top-safe z-30 flex items-center gap-1.5 rounded-2xl bg-black/55 px-2.5 py-1.5 shadow-xl ${
+              duel?.status === "finished" ? "mt-[4.9rem]" : "mt-1.5"
+            }`}
+            role="group"
+            aria-label={tu("duelPickTime")}
+          >
+            <span className="flex shrink-0 items-center gap-1 text-xs font-black leading-tight text-white">
+              <Swords size={15} className="shrink-0 text-amber-300" />
+              {tu("duelPickTime")}
+            </span>
+            {([5, 10, 15, 20] as const).map((minutes) => (
+              <button
+                key={minutes}
+                type="button"
+                disabled={duelBusy}
+                onClick={() => void proposeDuel(minutes)}
+                aria-label={tu("duelProposeAria", { minutes })}
+                className="h-9 min-w-0 flex-1 rounded-full bg-amber-400 px-1 text-sm font-black text-black shadow disabled:opacity-60"
+              >
+                {minutes} min
+              </button>
+            ))}
+          </div>
+        )}
+
       {/* Guests in the window (okienko): a row of small windows
           just under the broadcasters' top half, in the chat half,
           so they never cover the two duel pictures. */}
