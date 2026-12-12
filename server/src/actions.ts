@@ -1130,6 +1130,105 @@ async function findUserForContact(
   );
 }
 
+// Every registered account carrying a contact's name. A person who
+// registered twice (e-mail once, Google later, a typo in the e-mail)
+// has TWO accounts with the same name, and the phone in their hand is
+// signed in on only one of them. Chat never notices — messages live
+// under the shared contact, keyed by name — but a call addressed to
+// the wrong twin account rings an account nobody is holding, so the
+// phone stays silent in both directions while chat works. That is
+// exactly what happened with the two "Tonni" accounts.
+async function findUsersForContactName(
+  ctx: Ctx,
+  contact: { name: string },
+  excludeUserId: number,
+): Promise<UserRow[]> {
+  const db = ctx.db<typeof schema>();
+  const key = foldName(contact.name);
+  const all = await db.select().from(schema.users);
+  return all.filter(
+    (u) => u.id !== excludeUserId && foldName(u.name) === key,
+  );
+}
+
+// The account a call to this contact must ring. With one account of
+// that name it is simply that account. With several, the phone that
+// can actually ring wins: an accepted friend of the caller first,
+// then whoever is online right now, then whoever has a phone
+// subscribed for push, then whoever was seen most recently. Picking
+// the first row in the table (the old behaviour) rang the oldest
+// twin account whether or not anyone still used it.
+async function findUserForCallContact(
+  ctx: Ctx,
+  contact: { name: string },
+  caller: UserRow,
+): Promise<UserRow | null> {
+  const candidates = await findUsersForContactName(ctx, contact, caller.id);
+  const only = candidates[0];
+  if (!only) return null;
+  if (candidates.length === 1) return only;
+  const db = ctx.db<typeof schema>();
+  const ids = candidates.map((u) => u.id);
+  const [requests, pushes, sessions] = await Promise.all([
+    db
+      .select()
+      .from(schema.friendRequests)
+      .where(
+        and(
+          eq(schema.friendRequests.status, "accepted"),
+          or(
+            and(
+              eq(schema.friendRequests.requesterUserId, caller.id),
+              inArray(schema.friendRequests.addresseeUserId, ids),
+            ),
+            and(
+              eq(schema.friendRequests.addresseeUserId, caller.id),
+              inArray(schema.friendRequests.requesterUserId, ids),
+            ),
+          ),
+        ),
+      ),
+    db
+      .select({ userId: schema.pushSubscriptions.userId })
+      .from(schema.pushSubscriptions)
+      .where(inArray(schema.pushSubscriptions.userId, ids)),
+    db
+      .select({ userId: schema.sessions.userId })
+      .from(schema.sessions)
+      .where(
+        and(
+          inArray(schema.sessions.userId, ids),
+          gte(schema.sessions.expiresAt, new Date()),
+        ),
+      ),
+  ]);
+  const friendIds = new Set(
+    requests.map((r) =>
+      r.requesterUserId === caller.id ? r.addresseeUserId : r.requesterUserId,
+    ),
+  );
+  const pushIds = new Set(pushes.map((p) => p.userId));
+  const sessionIds = new Set(sessions.map((s) => s.userId));
+  // Online now beats an accepted friendship on an offline twin: the
+  // phone in the person's hand is the one that must ring. A twin
+  // that is both the accepted friend and online wins outright.
+  const score = (u: UserRow): number =>
+    (isOnline(u) ? 50 : 0) +
+    (friendIds.has(u.id) ? 30 : 0) +
+    (pushIds.has(u.id) ? 15 : 0) +
+    (sessionIds.has(u.id) ? 5 : 0);
+  return (
+    [...candidates].sort((a, b) => {
+      const byScore = score(b) - score(a);
+      if (byScore !== 0) return byScore;
+      const seenA = a.lastSeenAt?.getTime() ?? 0;
+      const seenB = b.lastSeenAt?.getTime() ?? 0;
+      if (seenB !== seenA) return seenB - seenA;
+      return b.id - a.id;
+    })[0] ?? only
+  );
+}
+
 // Finds the shared contact standing for a registered user, or null
 // when that person has no contact yet.
 async function findContactForUser(
@@ -7356,7 +7455,10 @@ export const Actions = {
       if (foldName(contact.name) === foldName(me.name)) {
         throw new Error("Nemôžeš volať sám sebe.");
       }
-      const callee = await findUserForContact(ctx, contact, me.id);
+      // Ring the account whose phone can actually ring — with twin
+      // accounts of the same name, the online/friend/push one, never
+      // blindly the first row (see findUserForCallContact).
+      const callee = await findUserForCallContact(ctx, contact, me);
       if (!callee) {
         throw new Error(
           `Kontakt ${contact.name} nie je zaregistrovaný v Edie chatt — zavolať sa dá len zaregistrovanému používateľovi. Pozvi ho do aplikácie a skús to znova.`,
@@ -7397,11 +7499,16 @@ export const Actions = {
           continue;
         }
         if (!involves(fresh)) continue;
+        // Same two people — by account id, or by name when the
+        // earlier session was addressed to a twin account of the
+        // same name (it must not block this call as "busy").
         const samePair =
           (fresh.callerUserId === me.id &&
-            fresh.calleeUserId === callee.id) ||
-          (fresh.callerUserId === callee.id &&
-            fresh.calleeUserId === me.id);
+            (fresh.calleeUserId === callee.id ||
+              foldName(fresh.calleeName) === foldName(contact.name))) ||
+          (foldName(fresh.callerName) === foldName(contact.name) &&
+            (fresh.calleeUserId === me.id ||
+              foldName(fresh.calleeName) === foldName(me.name)));
         const abandoned =
           fresh.status === "active" &&
           Date.now() - fresh.updatedAt.getTime() > ACTIVE_CALL_STALE_MS;
@@ -7442,8 +7549,9 @@ export const Actions = {
       const row = inserted[0];
       if (!row) throw new Error("Hovor sa nepodarilo začať.");
       // Ring the callee's phone even when Ediechatt is closed there:
-      // a Web Push notification with the caller's name. Best-effort —
-      // sendPushToUser never throws, so the call starts either way.
+      // a Web Push notification with the caller's name, sent only to
+      // the resolved account. Best-effort — sendPushToUser never
+      // throws, so the call starts either way.
       await pushIncomingCall(ctx, callee.id, me.name, args.type, row.id);
       ctx.invalidateQueries();
       return { sessionId: row.id, calleeName: callee.name };
@@ -7704,7 +7812,7 @@ export const Actions = {
       if (foldName(contact.name) === foldName(me.name)) {
         throw new Error("Nemôžeš pozvať sám seba.");
       }
-      const invitee = await findUserForContact(ctx, contact, me.id);
+      const invitee = await findUserForCallContact(ctx, contact, me);
       if (!invitee) {
         throw new Error(
           `Kontakt ${contact.name} nie je zaregistrovaný v Edie chatt — pozvať sa dá len zaregistrovaný používateľ.`,

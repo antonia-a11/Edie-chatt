@@ -474,7 +474,7 @@ export function IncomingCallOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex flex-col text-white"
+      className="fixed inset-0 z-[95] flex flex-col text-white"
       style={{
         background:
           "linear-gradient(160deg,#141A33 0%,#1D1440 55%,#33102E 100%)",
@@ -617,7 +617,7 @@ export function GroupCallInviteOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex flex-col text-white"
+      className="fixed inset-0 z-[95] flex flex-col text-white"
       style={{
         background:
           "linear-gradient(160deg,#141A33 0%,#1D1440 55%,#33102E 100%)",
@@ -1551,34 +1551,45 @@ export function CallScreen({
     }
   };
 
+  // Swap a stream's tracks into a live peer connection. The sender
+  // is found through its transceiver, so a connection that started
+  // without camera/microphone (sendrecv transceiver, no track yet)
+  // takes the late track by replaceTrack — no renegotiation, the
+  // call simply gains picture/voice when the device arrives.
+  const swapStreamIntoPc = async (
+    stream: MediaStream,
+    pc: RTCPeerConnection,
+  ) => {
+    for (const track of stream.getTracks()) {
+      const sender =
+        pc
+          .getTransceivers()
+          .find((tr) => tr.receiver.track.kind === track.kind)?.sender ??
+        pc.getSenders().find((sd) => sd.track?.kind === track.kind);
+      if (sender) {
+        try {
+          await sender.replaceTrack(track);
+        } catch {
+          // keep the old track; the preview still shows the new stream
+        }
+      } else {
+        try {
+          pc.addTrack(track, stream);
+        } catch {
+          // connection already closed
+        }
+      }
+    }
+  };
+
   // Re-acquire the devices after a failure and swap the tracks into the
   // live peer connection, without ending the call.
   const retryMedia = async () => {
     const stream = await acquireMedia(facingRef.current);
     if (!stream) return;
-    const swapInto = async (pc: RTCPeerConnection) => {
-      for (const track of stream.getTracks()) {
-        const sender = pc
-          .getSenders()
-          .find((s) => s.track?.kind === track.kind);
-        if (sender) {
-          try {
-            await sender.replaceTrack(track);
-          } catch {
-            // keep the old track; the preview still shows the new stream
-          }
-        } else {
-          try {
-            pc.addTrack(track, stream);
-          } catch {
-            // connection already closed
-          }
-        }
-      }
-    };
-    if (pcRef.current) await swapInto(pcRef.current);
+    if (pcRef.current) await swapStreamIntoPc(stream, pcRef.current);
     for (const entry of groupPeersRef.current.values()) {
-      await swapInto(entry.pc);
+      await swapStreamIntoPc(stream, entry.pc);
     }
   };
 
@@ -1635,10 +1646,42 @@ export function CallScreen({
     };
 
     const setup = async () => {
-      const stream = await acquireMedia(facingRef.current);
+      // Ring first, camera second: waiting for getUserMedia before
+      // startCall meant the other phone never rang while this phone
+      // sat on a permission prompt (or a busy camera) — "chat
+      // funguje, volanie nezvoní". The devices get a short head
+      // start; past it the call rings/answers without them and the
+      // tracks are swapped in the moment they arrive.
+      let mediaSettled = false;
+      const mediaPromise = acquireMedia(facingRef.current).then((st) => {
+        mediaSettled = true;
+        return st;
+      });
+      const stream = await Promise.race([
+        mediaPromise,
+        new Promise<null>((resolve) =>
+          window.setTimeout(() => resolve(null), 4000),
+        ),
+      ]);
       if (cancelled) {
         stream?.getTracks().forEach((t) => t.stop());
+        void mediaPromise.then((late) =>
+          late?.getTracks().forEach((t) => t.stop()),
+        );
         return;
+      }
+      if (!mediaSettled) {
+        void mediaPromise.then(async (late) => {
+          if (!late) return;
+          if (cancelled || endedRef.current) {
+            late.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          if (pcRef.current) await swapStreamIntoPc(late, pcRef.current);
+          for (const entry of groupPeersRef.current.values()) {
+            await swapStreamIntoPc(late, entry.pc);
+          }
+        });
       }
       if (isGroupJoin) {
         // Joining a running call I was invited to: there is no legacy
@@ -1683,13 +1726,20 @@ export function CallScreen({
       pcRef.current = pc;
       if (stream) {
         stream.getTracks().forEach((t) => pc.addTrack(t, stream));
-      } else {
-        // No camera/microphone: still join the call receive-only so the
-        // other person's picture and voice can arrive.
-        pc.addTransceiver("audio", { direction: "recvonly" });
-        if (type === "video") {
-          pc.addTransceiver("video", { direction: "recvonly" });
-        }
+      }
+      // A kind with no track yet still gets a sendrecv transceiver:
+      // the other person's picture/voice arrives, and when this
+      // phone's camera/microphone shows up late (permission granted
+      // after the ring started, retry button) its track swaps in
+      // by replaceTrack without renegotiating the call.
+      const localKinds = new Set(
+        stream?.getTracks().map((t) => t.kind) ?? [],
+      );
+      if (!localKinds.has("audio")) {
+        pc.addTransceiver("audio", { direction: "sendrecv" });
+      }
+      if (type === "video" && !localKinds.has("video")) {
+        pc.addTransceiver("video", { direction: "sendrecv" });
       }
       pc.ontrack = (ev) => {
         const rs = remoteStreamRef.current ?? new MediaStream();
@@ -2178,7 +2228,7 @@ export function CallScreen({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col text-white"
+      className="fixed inset-0 z-[94] flex flex-col text-white"
       style={{
         background:
           "linear-gradient(160deg,#141A33 0%,#1D1440 55%,#33102E 100%)",

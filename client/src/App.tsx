@@ -220,8 +220,13 @@ function AppInner() {
     queryKey: ["incomingCall", token],
     queryFn: () => api.getIncomingCall({ token }),
     enabled: token.length > 0 && activeCall == null,
-    refetchInterval: 2500,
+    refetchInterval: 1500,
     refetchIntervalInBackground: true,
+    // A ringing call is never served from cache: coming back to the
+    // app or regaining connection checks at once, not on a timer.
+    staleTime: 0,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
   });
   const incomingCall = activeCall == null ? (incomingQuery.data?.call ?? null) : null;
 
@@ -234,8 +239,11 @@ function AppInner() {
     queryKey: ["callInvite", token],
     queryFn: () => api.getCallInvite({ token }),
     enabled: token.length > 0 && activeCall == null,
-    refetchInterval: 2500,
+    refetchInterval: 1500,
     refetchIntervalInBackground: true,
+    staleTime: 0,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
   });
   const callInvite =
     activeCall == null && incomingCall == null
@@ -405,6 +413,79 @@ function AppInner() {
     );
   }
 
+  // The call layers — ringing overlay, call invitation and the call
+  // screen itself — stand above the main screen and the profile
+  // form. A phone left sitting on the profile form used to stay
+  // silent when somebody called: the poll found the ringing call,
+  // but the overlay was only rendered in the main screen below
+  // that form, so it never appeared and never rang. The 18+ terms
+  // gate deliberately stays in front: nobody answers a call before
+  // confirming adulthood and accepting the terms (the push
+  // notification still alerts that phone, and the overlay appears
+  // the moment the gate is completed while the call still rings).
+  const callLayers = (
+    <>
+      {incomingCall && (
+        <IncomingCallOverlay
+          token={token}
+          call={incomingCall}
+          onAccept={(contact) =>
+            setActiveCall({
+              contact,
+              type: incomingCall.type,
+              incoming: {
+                sessionId: incomingCall.sessionId,
+                offerSdp: incomingCall.offerSdp,
+              },
+            })
+          }
+          onDismiss={() =>
+            queryClient.invalidateQueries({ queryKey: ["incomingCall"] })
+          }
+        />
+      )}
+      {callInvite && (
+        <GroupCallInviteOverlay
+          token={token}
+          invite={callInvite}
+          onAccept={() =>
+            setActiveCall({
+              contact: {
+                id: -1,
+                name: callInvite.inviterName,
+                color: callInvite.inviterColor,
+                photoUrl: callInvite.inviterPhotoUrl,
+                lastMessage: null,
+                lastMessageAt: null,
+                blocked: false,
+                online: true,
+              },
+              type: callInvite.type,
+              groupJoin: { sessionId: callInvite.sessionId },
+            })
+          }
+          onDismiss={() =>
+            queryClient.invalidateQueries({ queryKey: ["callInvite"] })
+          }
+        />
+      )}
+      {activeCall && (
+        <CallScreen
+          token={token}
+          contact={activeCall.contact}
+          type={activeCall.type}
+          incoming={activeCall.incoming}
+          groupJoin={activeCall.groupJoin}
+          onClose={() => {
+            setActiveCall(null);
+            queryClient.invalidateQueries({ queryKey: ["incomingCall"] });
+            queryClient.invalidateQueries({ queryKey: ["callInvite"] });
+          }}
+        />
+      )}
+    </>
+  );
+
   // Global 18+ gate: Edie chatt is adults-only in full. A signed-in
   // user without a confirmed 18+ status and accepted current terms
   // (accounts created before the 18+ terms, or a new terms version)
@@ -462,6 +543,7 @@ function AppInner() {
         <SettingsPanel />
         <LanguagePanel />
         <TermsPanel />
+        {callLayers}
       </div>
     );
   }
@@ -935,52 +1017,6 @@ function AppInner() {
         </div>
       )}
 
-      {incomingCall && (
-        <IncomingCallOverlay
-          token={token}
-          call={incomingCall}
-          onAccept={(contact) =>
-            setActiveCall({
-              contact,
-              type: incomingCall.type,
-              incoming: {
-                sessionId: incomingCall.sessionId,
-                offerSdp: incomingCall.offerSdp,
-              },
-            })
-          }
-          onDismiss={() =>
-            queryClient.invalidateQueries({ queryKey: ["incomingCall"] })
-          }
-        />
-      )}
-
-      {callInvite && (
-        <GroupCallInviteOverlay
-          token={token}
-          invite={callInvite}
-          onAccept={() =>
-            setActiveCall({
-              contact: {
-                id: -1,
-                name: callInvite.inviterName,
-                color: callInvite.inviterColor,
-                photoUrl: callInvite.inviterPhotoUrl,
-                lastMessage: null,
-                lastMessageAt: null,
-                blocked: false,
-                online: true,
-              },
-              type: callInvite.type,
-              groupJoin: { sessionId: callInvite.sessionId },
-            })
-          }
-          onDismiss={() =>
-            queryClient.invalidateQueries({ queryKey: ["callInvite"] })
-          }
-        />
-      )}
-
       {atmOpen && (
         <AtmScreen
           token={token}
@@ -1095,20 +1131,7 @@ function AppInner() {
           </div>
         )}
 
-      {activeCall && (
-        <CallScreen
-          token={token}
-          contact={activeCall.contact}
-          type={activeCall.type}
-          incoming={activeCall.incoming}
-          groupJoin={activeCall.groupJoin}
-          onClose={() => {
-            setActiveCall(null);
-            queryClient.invalidateQueries({ queryKey: ["incomingCall"] });
-            queryClient.invalidateQueries({ queryKey: ["callInvite"] });
-          }}
-        />
-      )}
+      {callLayers}
     </div>
   );
 }
