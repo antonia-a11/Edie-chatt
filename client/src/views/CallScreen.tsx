@@ -47,7 +47,7 @@ localeOf,
 import { profileSummary } from "../profileInfo";
 import { useSettings } from "../settings";
 import { Avatar } from "./ChatList";
-import { LiveBadge, LiveDuelBar } from "./Live";
+import { LiveBadge, LiveDuelBar, LiveDuelStrip } from "./Live";
 import { LivePeerManager } from "../livePeer";
 import { GiftActionRow, GiftPayStep } from "./Gifts";
 import { GiftEffect } from "./GiftEffect";
@@ -738,6 +738,18 @@ export function CallScreen({
   const [myUserId, setMyUserId] = useState<number | null>(null);
   const [liveCommentDraft, setLiveCommentDraft] = useState("");
   const [liveCommentBusy, setLiveCommentBusy] = useState(false);
+  const [liveCommentFocused, setLiveCommentFocused] = useState(false);
+  // Clean live screen: right after the other person consents and
+  // the call switches to live — and again the moment a duel
+  // starts — the whole display stays empty with only the two
+  // broadcasters on it, side by side like a TikTok battle. No
+  // header, profiles or duel card cover the picture; only the
+  // chat comments and the slim write-a-comment + Darčeky row stay
+  // at the bottom, like TikTok. A tap on the picture brings the
+  // full controls back for a few seconds, then the screen clears
+  // itself again.
+  const [liveChromeVisible, setLiveChromeVisible] = useState(false);
+  const [liveChromeTick, setLiveChromeTick] = useState(0);
   const [duelPickerOpen, setDuelPickerOpen] = useState(false);
   const [duelBusy, setDuelBusy] = useState(false);
   const [liveParticipants, setLiveParticipants] = useState<LiveParticipant[]>(
@@ -754,6 +766,8 @@ export function CallScreen({
   const liveAfterCommentIdRef = useRef(0);
   const liveAfterGiftIdRef = useRef(0);
   const liveGiftTimerRef = useRef<number | null>(null);
+  const prevLiveIdRef = useRef<number | null>(null);
+  const prevDuelActiveIdRef = useRef<number | null>(null);
   const livePeersRef = useRef<LivePeerManager | null>(null);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
@@ -2040,6 +2054,92 @@ export function CallScreen({
     !liveBroadcast &&
     liveProposal?.status === "consented" &&
     (isIncoming || liveProposal.partnerUserId === myProposalUserId);
+  // While live the controls stack is tall (profiles, comment field,
+  // duel, buttons), so its buttons are a step smaller — Darčeky and
+  // Pozvať priateľa then share one row instead of each taking its
+  // own, and nothing has to overlap to fit the phone screen.
+  const liveActionBtn = liveBroadcast
+    ? "flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-extrabold shadow-md"
+    : "flex h-11 items-center gap-1.5 rounded-full px-5 font-extrabold shadow-md";
+  const callBtnSize = liveBroadcast ? "h-12 w-12" : "h-14 w-14";
+  const duelActive = duel?.status === "active";
+  // The clean full-screen live picture. Anything that needs an
+  // answer or a tap right now — a duel proposal sent to me, an
+  // open panel, an error — brings the controls back by itself.
+  const liveClean =
+    liveBroadcast != null &&
+    !liveChromeVisible &&
+    !giftOpen &&
+    !duelPickerOpen &&
+    !addPeopleOpen &&
+    !duelChallengedMe &&
+    !liveError &&
+    !mediaError;
+  // Side by side like a TikTok battle while the screen is clean:
+  // the challenger on the left, the opponent on the right.
+  const liveSplit =
+    liveClean && showRemoteVideo && media.video && !cameraOff && !isGroupLayout;
+  const localOnLeft =
+    duelActive &&
+    myLiveUserId != null &&
+    duel?.challengerUserId === myLiveUserId;
+  // The moment live starts (the other person has consented and the
+  // call has switched), the screen clears to just the broadcasters.
+  useEffect(() => {
+    const id = liveBroadcast?.id ?? null;
+    if (id != null && prevLiveIdRef.current !== id) {
+      setLiveChromeVisible(false);
+    }
+    prevLiveIdRef.current = id;
+  }, [liveBroadcast?.id]);
+  // The same the moment a duel starts.
+  useEffect(() => {
+    const id = duelActive && duel ? duel.id : null;
+    if (id != null && prevDuelActiveIdRef.current !== id) {
+      setLiveChromeVisible(false);
+    }
+    prevDuelActiveIdRef.current = id;
+  }, [duelActive, duel]);
+  // Controls brought back by a tap clear themselves again after a
+  // few seconds — unless a panel is open, a duel proposal waits
+  // for my answer, or I am writing a comment.
+  useEffect(() => {
+    if (
+      !liveBroadcast ||
+      !liveChromeVisible ||
+      giftOpen ||
+      duelPickerOpen ||
+      addPeopleOpen ||
+      duelChallengedMe ||
+      liveCommentFocused ||
+      liveCommentDraft.trim()
+    ) {
+      return;
+    }
+    const id = window.setTimeout(() => setLiveChromeVisible(false), 5000);
+    return () => window.clearTimeout(id);
+  }, [
+    liveBroadcast,
+    liveChromeVisible,
+    liveChromeTick,
+    giftOpen,
+    duelPickerOpen,
+    addPeopleOpen,
+    duelChallengedMe,
+    liveCommentFocused,
+    liveCommentDraft,
+  ]);
+  // A gift that arrives on the clean screen does not cover it; the
+  // coins and the chat record still land as always.
+  useEffect(() => {
+    if (liveClean && fxGift) setFxGift(null);
+  }, [liveClean, fxGift]);
+  const toggleLiveChrome = (e: { target: EventTarget | null }) => {
+    if (!liveBroadcast) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, input, textarea, a")) return;
+    setLiveChromeVisible((v) => !v);
+  };
 
   return (
     <div
@@ -2063,7 +2163,21 @@ export function CallScreen({
           with no camera at all the contact's avatar is shown. Once an
           invited person accepts and joins (three or more of us), the
           stage becomes an equal grid where everyone sees everyone. */}
-      <div className="relative min-h-0 flex-1">
+      {/* While live, the stage keeps its own bounded band at the top
+          and the controls below get the rest of the screen in their
+          own area — the tall live stack (profiles, comment field,
+          duel, buttons) used to be pulled up over the stage, so the
+          red live pill covered the name/LIVE header and my small
+          "Ty" window spilled out of the stage over the partner's
+          profile, the comment field and the duel timer. */}
+      <div
+        onClick={toggleLiveChrome}
+        className={
+          liveBroadcast && !liveClean
+            ? "relative h-[30dvh] shrink-0 overflow-hidden"
+            : "relative min-h-0 flex-1 overflow-hidden"
+        }
+      >
         {isGroupLayout && type === "video" ? (
           <div
             className={`absolute inset-0 grid gap-2 p-3 pt-safe ${
@@ -2173,9 +2287,13 @@ export function CallScreen({
             playsInline
             aria-label={tu("peerCameraAria", { name: contact.name })}
             className={
-              showRemoteVideo
-                ? "absolute inset-0 h-full w-full object-cover"
-                : "pointer-events-none absolute h-px w-px opacity-0"
+              liveSplit
+                ? `absolute inset-y-0 h-full w-1/2 object-cover ${
+                    localOnLeft ? "right-0" : "left-0"
+                  }`
+                : showRemoteVideo
+                  ? "absolute inset-0 h-full w-full object-cover"
+                  : "pointer-events-none absolute h-px w-px opacity-0"
             }
           />
         )}
@@ -2198,10 +2316,21 @@ export function CallScreen({
             muted
             aria-label={tu("yourCameraAria")}
             className={
-              showRemoteVideo
-                ? `absolute right-3 top-[4.5rem] z-10 h-40 w-28 rounded-3xl border-2 border-[#ffd23f] object-cover shadow-[0_0_16px_rgba(255,210,63,0.65)] ${
-                    cameraOff || !media.video ? "hidden" : ""
+              liveSplit
+                ? `absolute inset-y-0 h-full w-1/2 object-cover ${
+                    localOnLeft ? "left-0" : "right-0"
                   }`
+                : showRemoteVideo
+                  ? liveBroadcast
+                  ? // Smaller while live, so the whole window and its
+                    // "Ty" label stay inside the stage band and never
+                    // cover the profiles or the comment field below.
+                    `absolute right-3 top-16 z-10 h-28 w-20 rounded-2xl border-2 border-[#ffd23f] object-cover shadow-[0_0_16px_rgba(255,210,63,0.65)] ${
+                      cameraOff || !media.video ? "hidden" : ""
+                    }`
+                  : `absolute right-3 top-[4.5rem] z-10 h-40 w-28 rounded-3xl border-2 border-[#ffd23f] object-cover shadow-[0_0_16px_rgba(255,210,63,0.65)] ${
+                      cameraOff || !media.video ? "hidden" : ""
+                    }`
                 : `absolute inset-0 h-full w-full object-cover ${
                     cameraOff || !media.video ? "hidden" : ""
                   }`
@@ -2211,8 +2340,14 @@ export function CallScreen({
             }
           />
         )}
-        {showRemoteVideo && media.video && !cameraOff && (
-          <span className="absolute right-3 top-[14.75rem] z-10 w-28 text-center text-[11px] font-extrabold text-white/85 [text-shadow:0_1px_4px_rgba(0,0,0,0.8)]">
+        {showRemoteVideo && media.video && !cameraOff && !liveClean && (
+          <span
+            className={
+              liveBroadcast
+                ? "absolute right-3 top-[11.25rem] z-10 w-20 text-center text-[11px] font-extrabold text-white/85 [text-shadow:0_1px_4px_rgba(0,0,0,0.8)]"
+                : "absolute right-3 top-[14.75rem] z-10 w-28 text-center text-[11px] font-extrabold text-white/85 [text-shadow:0_1px_4px_rgba(0,0,0,0.8)]"
+            }
+          >
             {tu("youLabel")}
           </span>
         )}
@@ -2251,9 +2386,15 @@ export function CallScreen({
         {/* Beautiful frame around the live camera picture: shown only
             while a camera is on and broadcasting (the other person's
             picture, or my own before theirs arrives). */}
-        {anyStageVideo && (
+        {anyStageVideo && !liveClean && (
           <div
             className="live-video-frame live-video-frame-stage"
+            aria-hidden="true"
+          />
+        )}
+        {liveSplit && (
+          <div
+            className="pointer-events-none absolute inset-y-0 left-1/2 z-[5] w-px bg-white/30"
             aria-hidden="true"
           />
         )}
@@ -2271,7 +2412,7 @@ export function CallScreen({
             </div>
           )}
 
-        {anyStageVideo && (
+        {anyStageVideo && !liveClean && (
           <div
             className="pointer-events-none absolute inset-x-0 top-0 h-32"
             style={{
@@ -2282,11 +2423,15 @@ export function CallScreen({
         )}
 
         <div className="relative flex h-full flex-col items-center justify-center px-6 pt-safe">
-          {stageChip ? (
+          {stageChip && liveClean ? null : stageChip ? (
             <div className="absolute inset-x-0 top-0 flex flex-col items-center px-6 pt-safe">
               <div className="mt-3 flex items-center gap-2.5 rounded-full bg-black/35 py-1.5 pl-1.5 pr-4">
                 <Avatar name={contact.name} color={contact.color} size={34} photoUrl={contact.photoUrl} />
-                <span className="max-w-44 truncate font-extrabold">
+                <span
+                  className={`truncate font-extrabold ${
+                    liveBroadcast ? "max-w-28" : "max-w-44"
+                  }`}
+                >
                   {isGroupLayout
                     ? tu("groupCallTitle")
                     : contact.name}
@@ -2322,9 +2467,9 @@ export function CallScreen({
                     />
                   </>
                 )}
-                <Avatar name={contact.name} color={contact.color} size={112} photoUrl={contact.photoUrl} />
+                <Avatar name={contact.name} color={contact.color} size={liveBroadcast ? 64 : 112} photoUrl={contact.photoUrl} />
               </div>
-              <p className="mt-5 text-2xl font-black">{contact.name}</p>
+              <p className={liveBroadcast ? "mt-2 text-xl font-black" : "mt-5 text-2xl font-black"}>{contact.name}</p>
               <p className="mt-1 font-semibold text-white/70">{statusText}</p>
               {phase === "live" && type === "video" && !hasRemoteVideo && (
                 <p className="mt-3 font-semibold text-white/60">
@@ -2339,12 +2484,14 @@ export function CallScreen({
             </>
           )}
 
-          {mediaNote && !mediaError && phase !== "ended" && (
+          {mediaNote && !mediaError && phase !== "ended" && !liveClean && (
             <p
               className={`max-w-sm rounded-2xl px-4 py-2.5 text-center text-sm font-semibold text-amber-200 ${
-                stageChip
-                  ? "absolute bottom-44 bg-black/45"
-                  : "mt-4 bg-white/10"
+                liveBroadcast
+                  ? "absolute bottom-3 left-3 right-24 bg-black/45"
+                  : stageChip
+                    ? "absolute bottom-44 bg-black/45"
+                    : "mt-4 bg-white/10"
               }`}
             >
               {mediaNote}
@@ -2353,7 +2500,11 @@ export function CallScreen({
           {mediaError && phase !== "ended" && (
             <div
               className={`max-w-sm rounded-2xl px-4 py-3 text-center ${
-                stageChip ? "absolute bottom-44 bg-black/55" : "mt-4 bg-white/10"
+                liveBroadcast
+                  ? "absolute bottom-3 left-3 right-24 bg-black/55"
+                  : stageChip
+                    ? "absolute bottom-44 bg-black/55"
+                    : "mt-4 bg-white/10"
               }`}
             >
               <p className="text-sm font-semibold text-amber-200">
@@ -2371,7 +2522,11 @@ export function CallScreen({
           {phase === "ended" && endReason === "error" && endError && (
             <div
               className={`max-w-sm rounded-2xl px-4 py-3 text-center ${
-                stageChip ? "absolute bottom-44 bg-black/55" : "mt-4 bg-white/10"
+                liveBroadcast
+                  ? "absolute bottom-3 left-3 right-24 bg-black/55"
+                  : stageChip
+                    ? "absolute bottom-44 bg-black/55"
+                    : "mt-4 bg-white/10"
               }`}
             >
               <p className="text-sm font-semibold text-amber-200">
@@ -2391,11 +2546,36 @@ export function CallScreen({
         )}
       </div>
 
-      {/* Guests in the window (okienko): small windows under my own
-          picture while the call is live. */}
+      {/* Clean live screen: only the broadcasters stand on it. This
+          invisible tap target brings the controls back; while a duel
+          runs, only the slim TikTok-style score strip stands at the
+          top. Chat and gifts stay at the bottom (below); no
+          header or profiles stand over the picture. */}
+      {liveClean && (
+        <button
+          type="button"
+          onClick={() => setLiveChromeVisible(true)}
+          aria-label={tu("liveShowControls")}
+          className="absolute inset-0 z-10 h-full w-full cursor-pointer bg-transparent"
+        />
+      )}
+      {liveClean && duelActive && duel && <LiveDuelStrip duel={duel} />}
+
+      {/* Guests in the window (okienko): a row of small windows along
+          the bottom-left of the stage band while the call is live —
+          inside the band, so they never cover the profiles, the
+          comment field or the duel below it. */}
       {liveBroadcast &&
         liveParticipants.some((p) => p.role === "guest") && (
-          <div className="absolute right-3 top-[15.5rem] z-10 flex flex-col gap-2">
+          <div
+            className={`absolute left-3 z-10 flex max-w-[calc(100%-6.5rem)] gap-2 overflow-x-auto ${
+              liveClean
+                ? duelActive
+                  ? "top-[6.5rem]"
+                  : "top-4"
+                : "top-[calc(30dvh-4rem)]"
+            }`}
+          >
             {liveParticipants
               .filter((p) => p.role === "guest")
               .map((p) => {
@@ -2403,7 +2583,9 @@ export function CallScreen({
                 return (
                   <div
                     key={p.userId}
-                    className="relative h-20 w-28 overflow-hidden rounded-3xl border-2 border-red-500 bg-black shadow-lg"
+                    className={`relative shrink-0 overflow-hidden rounded-2xl border-2 border-red-500 bg-black shadow-lg ${
+                      liveClean ? "h-20 w-16" : "h-14 w-16"
+                    }`}
                   >
                     {gStream ? (
                       <GroupPeerVideo
@@ -2432,9 +2614,9 @@ export function CallScreen({
 
       {/* A banknote gift sent during the live broadcast pops up for
           both people in the call. */}
-      {liveGiftBanner && (
-        <div className="pointer-events-none absolute inset-x-0 top-20 z-20 flex justify-center px-4">
-          <div className="flex items-center gap-2.5 rounded-3xl bg-black/65 py-2 pl-2 pr-4 shadow-xl">
+      {liveGiftBanner && !liveClean && (
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-start px-3">
+          <div className="flex max-w-[calc(100%-5.5rem)] items-center gap-2.5 rounded-3xl bg-black/65 py-2 pl-2 pr-4 shadow-xl">
             {banknoteImage(liveGiftBanner.giftId) && (
               <img
                 src={banknoteImage(liveGiftBanner.giftId) ?? ""}
@@ -2442,7 +2624,7 @@ export function CallScreen({
                 className="h-10 w-auto rounded-lg"
               />
             )}
-            <span className="font-extrabold text-white">
+            <span className="min-w-0 text-sm font-extrabold leading-tight text-white">
               {tu("liveGiftSent", {
                 sender: liveGiftBanner.senderName,
                 gift: liveGiftBanner.giftName,
@@ -2454,13 +2636,19 @@ export function CallScreen({
       )}
 
       {/* Comments people write under the live broadcast, read here
-          on the call screen while broadcasting. */}
-      {liveBroadcast && liveComments.length > 0 && (
-        <div className="pointer-events-none absolute bottom-52 left-3 z-10 max-w-[75%]">
-          {liveComments.slice(-5).map((c) => (
+          on the call screen while broadcasting: top-left inside the
+          stage band, clear of the header chip above, my "Ty" window
+          on the right and everything below the band. */}
+      {liveBroadcast && liveComments.length > 0 && !liveGiftBanner && (
+        <div
+          className={`pointer-events-none absolute left-3 z-20 ${
+            liveClean ? "bottom-24 max-w-[72%]" : "top-16 max-w-[58%]"
+          }`}
+        >
+          {liveComments.slice(-3).map((c) => (
             <p
               key={c.id}
-              className="mt-1 w-fit max-w-full rounded-2xl bg-black/50 px-3 py-1.5 text-sm leading-snug text-white"
+              className="mt-1 w-fit max-w-full rounded-2xl bg-black/50 px-2.5 py-1 text-xs leading-snug text-white"
             >
               <span className="font-extrabold text-amber-300">
                 {c.userName}:{" "}
@@ -2468,6 +2656,48 @@ export function CallScreen({
               <span className="font-semibold">{c.body}</span>
             </p>
           ))}
+        </div>
+      )}
+
+      {/* Chat and gifts on the clean screen, TikTok-style: one slim
+          row at the bottom — write a comment, send it, or open the
+          gift section — while the broadcasters fill the screen. */}
+      {liveClean && (
+        <div className="absolute inset-x-0 bottom-0 z-20 flex items-center gap-2 px-3 pt-2 pb-host-safe">
+          <input
+            {...FIELDS.sendLiveComment.body}
+            value={liveCommentDraft}
+            onChange={(e) => setLiveCommentDraft(e.target.value)}
+            onFocus={() => setLiveCommentFocused(true)}
+            onBlur={() => setLiveCommentFocused(false)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void sendLiveChatComment();
+            }}
+            placeholder={tu("liveCommentPh")}
+            aria-label={tu("liveCommentPh")}
+            className="min-w-0 flex-1 rounded-full bg-black/45 px-4 py-2 font-semibold text-white outline-none placeholder:text-white/70"
+          />
+          <button
+            type="button"
+            disabled={!liveCommentDraft.trim() || liveCommentBusy}
+            onClick={() => void sendLiveChatComment()}
+            aria-label={tu("send")}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-600 text-white disabled:opacity-50"
+          >
+            <Send size={18} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSentName("");
+              setGiftOpen(true);
+            }}
+            aria-label={tu("openGiftsCallAria", { name: contact.name })}
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-extrabold text-white shadow-md"
+            style={{ background: "var(--gift)" }}
+          >
+            <Gift size={18} /> {tu("hGiftsWord")}
+          </button>
         </div>
       )}
 
@@ -2524,10 +2754,21 @@ export function CallScreen({
           row, first in the block, vanished behind the picture and could
           not be tapped. pb-host-safe lifts the whole block clear of the
           host app's bottom bar as well as the device safe area. */}
+      {!liveClean && (
       <div
-        className={`relative z-20 flex flex-col items-center gap-3 px-6 pt-2 pb-host-safe ${
-          anyStageVideo ? "-mt-36" : ""
-        }`}
+        onPointerDown={() => {
+          if (liveBroadcast) setLiveChromeTick((n) => n + 1);
+        }}
+        className={
+          liveBroadcast
+            ? // Live: its own area under the stage band, compact and
+              // scrollable if the phone is short — never pulled up
+              // over the video, the header or my "Ty" window.
+              "relative z-20 flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto px-3 pt-2 pb-host-safe"
+            : `relative z-20 flex flex-col items-center gap-3 px-6 pt-2 pb-host-safe ${
+                anyStageVideo ? "-mt-36" : ""
+              }`
+        }
       >
         {sentName && (
           <p className="flex max-w-sm items-center gap-1.5 rounded-full bg-black/55 px-4 py-2 text-center text-sm font-bold text-white">
@@ -2542,9 +2783,14 @@ export function CallScreen({
           </p>
         )}
         {liveBroadcast && (
-          <p className="flex max-w-sm items-center gap-2 rounded-full bg-red-600/85 px-4 py-2 text-center text-sm font-extrabold text-white">
-            <LiveBadge />
-            {tu("liveOnNote")} {tu("liveViewers", { count: liveBroadcast.viewerCount })}
+          <p className="flex w-full max-w-md items-center gap-2 rounded-2xl bg-red-600/85 px-3 py-1.5 text-xs font-extrabold leading-tight text-white">
+            <span className="shrink-0">
+              <LiveBadge />
+            </span>
+            <span className="min-w-0">
+              {tu("liveOnNote")}{" "}
+              {tu("liveViewers", { count: liveBroadcast.viewerCount })}
+            </span>
           </p>
         )}
         {/* The whole profiles of both people, transferred into the
@@ -2567,20 +2813,20 @@ export function CallScreen({
             ].map((person, i) => (
               <div
                 key={`${person.name}-${i}`}
-                className="flex min-w-0 items-center gap-2 rounded-3xl bg-black/55 px-2.5 py-2 text-white"
+                className="flex min-w-0 items-center gap-1.5 rounded-2xl bg-black/55 px-2 py-1.5 text-white"
               >
                 <Avatar
                   name={person.name}
                   color={person.color}
-                  size={36}
+                  size={32}
                   photoUrl={person.photoUrl}
                 />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-extrabold leading-tight">
+                  <span className="block truncate text-[13px] font-extrabold leading-tight">
                     {person.name}
                   </span>
                   {profileSummary(tu, person.profile) && (
-                    <span className="block text-[11px] font-semibold leading-tight text-white/80">
+                    <span className="block text-[10px] font-semibold leading-[1.15] text-white/80">
                       {profileSummary(tu, person.profile)}
                     </span>
                   )}
@@ -2597,19 +2843,21 @@ export function CallScreen({
               {...FIELDS.sendLiveComment.body}
               value={liveCommentDraft}
               onChange={(e) => setLiveCommentDraft(e.target.value)}
+              onFocus={() => setLiveCommentFocused(true)}
+              onBlur={() => setLiveCommentFocused(false)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void sendLiveChatComment();
               }}
               placeholder={tu("liveCommentPh")}
               aria-label={tu("liveCommentPh")}
-              className="min-w-0 flex-1 rounded-full bg-black/55 px-4 py-2.5 font-semibold text-white outline-none placeholder:text-white/60"
+              className="min-w-0 flex-1 rounded-full bg-black/55 px-4 py-2 font-semibold text-white outline-none placeholder:text-white/60"
             />
             <button
               type="button"
               disabled={!liveCommentDraft.trim() || liveCommentBusy}
               onClick={() => void sendLiveChatComment()}
               aria-label={tu("send")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-600 text-white disabled:opacity-50"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-600 text-white disabled:opacity-50"
             >
               <Send size={18} />
             </button>
@@ -2780,7 +3028,7 @@ export function CallScreen({
                 setGiftOpen(true);
               }}
               aria-label={tu("openGiftsCallAria", { name: contact.name })}
-              className="flex h-11 items-center gap-1.5 rounded-full px-5 font-extrabold text-white shadow-md"
+              className={`${liveActionBtn} text-white`}
               style={{ background: "var(--gift)" }}
             >
               <Gift size={19} /> {tu("hGiftsWord")}
@@ -2793,7 +3041,7 @@ export function CallScreen({
               setAddPeopleOpen(true);
             }}
             aria-label={tu("addPeopleAria")}
-            className="flex h-11 items-center gap-1.5 rounded-full bg-white/15 px-5 font-extrabold text-white shadow-md"
+            className={`${liveActionBtn} bg-white/15 text-white`}
           >
             <UserPlus size={19} /> {tu("addPeople")}
             {groupParticipants.length > 0 && (
@@ -2827,7 +3075,7 @@ export function CallScreen({
                       : tu("liveSendConsent")
                 }
                 aria-pressed={liveBroadcast != null}
-                className={`flex h-11 items-center gap-1.5 rounded-full px-5 font-extrabold shadow-md disabled:opacity-60 ${
+                className={`${liveActionBtn} disabled:opacity-60 ${
                   liveBroadcast
                     ? "bg-white text-red-700"
                     : "bg-red-600 text-white"
@@ -2856,20 +3104,24 @@ export function CallScreen({
                 aria-label={
                   duel?.status === "finished" ? tu("duelNew") : tu("duelTitle")
                 }
-                className="flex h-11 items-center gap-1.5 rounded-full bg-amber-400 px-5 font-extrabold text-black shadow-md"
+                className={`${liveActionBtn} bg-amber-400 text-black`}
               >
                 <Swords size={19} />
                 {duel?.status === "finished" ? tu("duelNew") : tu("duelBtn")}
               </button>
             )}
         </div>
-        <div className="flex items-center justify-center gap-4">
+        <div
+          className={`flex items-center justify-center gap-4 ${
+            liveBroadcast ? "mt-auto pt-2" : ""
+          }`}
+        >
         <button
           type="button"
           onClick={toggleMute}
           aria-label={muted ? tu("muteOnAria") : tu("muteOffAria")}
           aria-pressed={muted}
-          className={`flex h-14 w-14 items-center justify-center rounded-full ${
+          className={`flex ${callBtnSize} items-center justify-center rounded-full ${
             muted ? "bg-white text-black" : "bg-white/15 text-white"
           }`}
         >
@@ -2882,7 +3134,7 @@ export function CallScreen({
               onClick={toggleCamera}
               aria-label={cameraOff ? tu("cameraOnAria") : tu("cameraOffAria")}
               aria-pressed={cameraOff}
-              className={`flex h-14 w-14 items-center justify-center rounded-full ${
+              className={`flex ${callBtnSize} items-center justify-center rounded-full ${
                 cameraOff ? "bg-white text-black" : "bg-white/15 text-white"
               }`}
             >
@@ -2892,7 +3144,7 @@ export function CallScreen({
               type="button"
               onClick={() => void flipCamera()}
               aria-label={tu("flipCameraAria")}
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-white/15 text-white"
+              className={`flex ${callBtnSize} items-center justify-center rounded-full bg-white/15 text-white`}
             >
               <RefreshCcw size={24} />
             </button>
@@ -2902,12 +3154,13 @@ export function CallScreen({
           type="button"
           onClick={endCall}
           aria-label={tu("endCallAria")}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500 text-white shadow-lg"
+          className={`flex ${callBtnSize} items-center justify-center rounded-full bg-red-500 text-white shadow-lg`}
         >
           <PhoneOff size={26} />
         </button>
         </div>
       </div>
+      )}
 
       {/* Duel panel: the four time limits the two people in the live
           call agree between themselves — 5, 10, 15 or 20 minutes.
@@ -3151,7 +3404,9 @@ export function CallScreen({
         </div>
       )}
 
-      {fxGift && <GiftEffect gift={fxGift} onDone={() => setFxGift(null)} />}
+      {fxGift && !liveClean && (
+        <GiftEffect gift={fxGift} onDone={() => setFxGift(null)} />
+      )}
     </div>
   );
 }

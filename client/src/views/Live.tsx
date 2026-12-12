@@ -185,6 +185,74 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
 }
 
 /**
+ * The duel as a slim TikTok-style strip over the top of the clean
+ * full-screen picture: challenger and score on the left, the
+ * countdown in the middle, opponent and score on the right, and the
+ * red/blue score bar under them. Nothing else stands on the screen
+ * while the duel runs — the whole duel card, chat and gifts wait
+ * behind a tap on the picture.
+ */
+export function LiveDuelStrip({ duel }: { duel: LiveDuel }) {
+  const { tu } = useSettings();
+  const [remaining, setRemaining] = useState(duel.remainingSec);
+  useEffect(() => {
+    setRemaining(duel.remainingSec);
+    if (duel.status !== "active") return;
+    const startRemaining = duel.remainingSec;
+    const startAt = Date.now();
+    const id = window.setInterval(() => {
+      setRemaining(
+        Math.max(0, startRemaining - Math.floor((Date.now() - startAt) / 1000)),
+      );
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [duel.id, duel.status, duel.remainingSec]);
+  if (duel.status !== "active") return null;
+  const total = duel.challengerScoreCoins + duel.opponentScoreCoins;
+  const challengerPct =
+    total > 0 ? (duel.challengerScoreCoins / total) * 100 : 50;
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-3 top-safe z-20 mt-2 rounded-2xl bg-black/45 px-3 py-1.5 text-white"
+      role="status"
+      aria-label={tu("duelTitle")}
+    >
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-xs font-extrabold leading-tight">
+            {duel.challengerName}
+          </span>
+          <span className="block text-sm font-black leading-tight text-rose-300">
+            {formatEur(duel.challengerScoreCoins)}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 font-mono text-base font-black tabular-nums">
+          <Swords size={15} className="text-amber-300" />
+          {formatCallTimer(remaining)}
+        </span>
+        <span className="min-w-0 flex-1 text-right">
+          <span className="block truncate text-xs font-extrabold leading-tight">
+            {duel.opponentName}
+          </span>
+          <span className="block text-sm font-black leading-tight text-sky-300">
+            {formatEur(duel.opponentScoreCoins)}
+          </span>
+        </span>
+      </div>
+      <div
+        className="mt-1 flex h-2 w-full overflow-hidden rounded-full bg-sky-600"
+        aria-hidden="true"
+      >
+        <div
+          className="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-[width] duration-500"
+          style={{ width: `${challengerPct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
  * "Naživo teraz" in the friends room — the one room of Ediechatt.
  * Video calls switched to live stand here; anyone can tap Sledovať
  * and watch both people, write comments, send banknote gifts and
@@ -749,9 +817,16 @@ function LiveViewer({
         </div>
       ) : (
         <>
+          {/* While a duel runs, the two broadcasters stand side by
+              side like a TikTok battle; otherwise the two pictures
+              stack one above the other. */}
           <div
             className={`grid min-h-0 flex-1 gap-2 px-3 ${
-              tiles.length <= 2 ? "grid-rows-2" : "grid-cols-2"
+              duel?.status === "active" && tiles.length === 2
+                ? "grid-cols-2"
+                : tiles.length <= 2
+                  ? "grid-rows-2"
+                  : "grid-cols-2"
             }`}
             style={
               tiles.length > 2

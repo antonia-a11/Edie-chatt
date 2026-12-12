@@ -211,6 +211,7 @@ const SK_A = {
   liveOnNote:
     "Videohovor je naživo — celé profily oboch, chat aj sekcia darčekov sa preniesli do live vysielania v miestnosti priateľov.",
   liveViewers: "Sleduje: {count}",
+  liveShowControls: "Zobraziť ovládanie live vysielania",
   liveEnded: "Live vysielanie sa skončilo.",
   liveConnecting: "Pripájam live vysielanie…",
   liveCommentPh: "Napíš komentár…",
@@ -1655,6 +1656,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   liveOnNote:
     "The video call is live — both whole profiles, the chat and the gift section transferred into the live broadcast in the friends room.",
   liveViewers: "Watching: {count}",
+  liveShowControls: "Show live broadcast controls",
   liveEnded: "The live broadcast has ended.",
   liveConnecting: "Connecting to the live broadcast…",
   liveCommentPh: "Write a comment…",
@@ -3051,6 +3053,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   liveOnNote:
     "Videohovor je živě — celé profily obou, chat i sekce dárků se přenesly do živého vysílání v místnosti přátel.",
   liveViewers: "Sleduje: {count}",
+  liveShowControls: "Zobrazit ovládání živého vysílání",
   liveEnded: "Živé vysílání skončilo.",
   liveConnecting: "Připojuji živé vysílání…",
   liveCommentPh: "Napiš komentář…",
@@ -4462,6 +4465,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   liveOnNote:
     "Der Videoanruf ist live — beide ganzen Profile, der Chat und der Geschenkbereich wurden in die Live-Übertragung im Freundesraum übertragen.",
   liveViewers: "Zuschauer: {count}",
+  liveShowControls: "Steuerung der Live-Übertragung anzeigen",
   liveEnded: "Die Live-Übertragung ist beendet.",
   liveConnecting: "Live-Übertragung wird verbunden…",
   liveCommentPh: "Kommentar schreiben…",
