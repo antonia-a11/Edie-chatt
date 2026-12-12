@@ -167,6 +167,9 @@ const SK_A = {
   chatVerb: "Chatovať",
   acceptVerb: "Prijať",
   sendRequestVerb: "Poslať žiadosť",
+  addFriendVerb: "Pridať priateľa",
+  callVerb: "Zavolať",
+  profileOfAria: "Profil: {name}",
   noOneElse:
     "Zatiaľ tu nie je nikto ďalší. Napíš meno hore a pridaj ho tlačidlom nižšie.",
   notHereYet: "„{name}“ tu zatiaľ nie je.",
@@ -1627,6 +1630,9 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   chatVerb: "Chat",
   acceptVerb: "Accept",
   sendRequestVerb: "Send request",
+  addFriendVerb: "Add friend",
+  callVerb: "Call",
+  profileOfAria: "Profile: {name}",
   noOneElse:
     "There is nobody else here yet. Type a name above and add them with the button below.",
   notHereYet: "“{name}” is not here yet.",
@@ -3037,6 +3043,9 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   chatVerb: "Chatovat",
   acceptVerb: "Přijmout",
   sendRequestVerb: "Poslat žádost",
+  addFriendVerb: "Přidat přítele",
+  callVerb: "Zavolat",
+  profileOfAria: "Profil: {name}",
   noOneElse:
     "Zatím tu není nikdo další. Napiš jméno nahoře a přidej ho tlačítkem níže.",
   notHereYet: "„{name}“ tu zatím není.",
@@ -4464,6 +4473,9 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   chatVerb: "Chatten",
   acceptVerb: "Annehmen",
   sendRequestVerb: "Anfrage senden",
+  addFriendVerb: "Freund hinzufügen",
+  callVerb: "Anrufen",
+  profileOfAria: "Profil: {name}",
   noOneElse:
     "Noch ist niemand sonst hier. Schreibe oben einen Namen und füge ihn mit der Schaltfläche unten hinzu.",
   notHereYet: "„{name}“ ist noch nicht hier.",

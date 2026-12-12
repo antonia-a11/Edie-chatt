@@ -418,11 +418,11 @@ function AppInner() {
   // form. A phone left sitting on the profile form used to stay
   // silent when somebody called: the poll found the ringing call,
   // but the overlay was only rendered in the main screen below
-  // that form, so it never appeared and never rang. The 18+ terms
-  // gate deliberately stays in front: nobody answers a call before
-  // confirming adulthood and accepting the terms (the push
-  // notification still alerts that phone, and the overlay appears
-  // the moment the gate is completed while the call still rings).
+  // that form, so it never appeared and never rang. The ringing
+  // overlay also stands above the 18+ terms gate: after every terms
+  // version bump the second phone sits on that gate, and a call that
+  // does not ring there reads as "volanie nefunguje" even though the
+  // caller is ringing — the phone must ring first, terms after.
   const callLayers = (
     <>
       {incomingCall && (
@@ -512,6 +512,7 @@ function AppInner() {
         <SettingsPanel />
         <LanguagePanel />
         <TermsPanel />
+        {callLayers}
       </div>
     );
   }
@@ -687,6 +688,9 @@ function AppInner() {
                   }}
                   onVideoCall={(contact) =>
                     setActiveCall({ contact, type: "video" })
+                  }
+                  onVoiceCall={(contact) =>
+                    setActiveCall({ contact, type: "voice" })
                   }
                 />
               </>

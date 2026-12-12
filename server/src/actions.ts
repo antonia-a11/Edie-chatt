@@ -1759,8 +1759,74 @@ async function requireCallSession(
   return session;
 }
 
-function requireCallParty(session: CallSessionRow, userId: number): void {
-  if (session.callerUserId !== userId && session.calleeUserId !== userId) {
+// The callee side of a call is the PERSON, not one account row: a
+// person registered twice (e-mail once, Google later) has twin
+// accounts with the same name, and the phone in their hand may be
+// signed in on either. A call addressed to one twin must ring the
+// other twin too, otherwise chat works (it is keyed by the shared
+// contact name) while the phone never rings. Name alone is NOT
+// identity, though: a same-name account counts as the callee only
+// when it is an accepted friend of the caller — a stranger who
+// registers with somebody else's name can never see, answer or
+// intercept their calls. Whoever answers claims the session
+// (answerCall rewrites calleeUserId).
+async function areAcceptedFriends(
+  ctx: Ctx,
+  aId: number,
+  bId: number,
+): Promise<boolean> {
+  if (aId === bId) return false;
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select({ id: schema.friendRequests.id })
+    .from(schema.friendRequests)
+    .where(
+      and(
+        eq(schema.friendRequests.status, "accepted"),
+        or(
+          and(
+            eq(schema.friendRequests.requesterUserId, aId),
+            eq(schema.friendRequests.addresseeUserId, bId),
+          ),
+          and(
+            eq(schema.friendRequests.requesterUserId, bId),
+            eq(schema.friendRequests.addresseeUserId, aId),
+          ),
+        ),
+      ),
+    );
+  return rows.length > 0;
+}
+
+async function isCallCallee(
+  ctx: Ctx,
+  session: CallSessionRow,
+  me: { id: number; name: string },
+): Promise<boolean> {
+  if (session.calleeUserId === me.id) return true;
+  if (
+    session.callerUserId === me.id ||
+    foldName(session.calleeName) !== foldName(me.name)
+  ) {
+    return false;
+  }
+  return areAcceptedFriends(ctx, session.callerUserId, me.id);
+}
+
+async function isCallParty(
+  ctx: Ctx,
+  session: CallSessionRow,
+  me: { id: number; name: string },
+): Promise<boolean> {
+  return session.callerUserId === me.id || (await isCallCallee(ctx, session, me));
+}
+
+async function requireCallParty(
+  ctx: Ctx,
+  session: CallSessionRow,
+  me: { id: number; name: string },
+): Promise<void> {
+  if (!(await isCallParty(ctx, session, me))) {
     throw new Error("K tomuto hovoru nemáš prístup.");
   }
 }
@@ -7552,7 +7618,18 @@ export const Actions = {
       // a Web Push notification with the caller's name, sent only to
       // the resolved account. Best-effort — sendPushToUser never
       // throws, so the call starts either way.
-      await pushIncomingCall(ctx, callee.id, me.name, args.type, row.id);
+      const twins = await findUsersForContactName(ctx, contact, me.id);
+      for (const twin of twins.length > 0 ? twins : [callee]) {
+        // Push rings the resolved account and any same-name twin
+        // that is an accepted friend of the caller — never a
+        // same-name stranger.
+        if (
+          twin.id === callee.id ||
+          (await areAcceptedFriends(ctx, me.id, twin.id))
+        ) {
+          await pushIncomingCall(ctx, twin.id, me.name, args.type, row.id);
+        }
+      }
       ctx.invalidateQueries();
       return { sessionId: row.id, calleeName: callee.name };
     },
@@ -7577,7 +7654,7 @@ export const Actions = {
       let found: CallSessionRow | null = null;
       for (const s of ringing) {
         const fresh = await expireRinging(ctx, s);
-        if (fresh.calleeUserId === me.id && fresh.status === "ringing") {
+        if ((await isCallCallee(ctx, fresh, me)) && fresh.status === "ringing") {
           found = fresh;
           break;
         }
@@ -7620,7 +7697,7 @@ export const Actions = {
         ctx,
         await requireCallSession(ctx, args.sessionId),
       );
-      if (session.calleeUserId !== me.id) {
+      if (!(await isCallCallee(ctx, session, me))) {
         throw new Error("Tento hovor nie je určený tebe.");
       }
       if (session.status === "missed") {
@@ -7633,6 +7710,11 @@ export const Actions = {
       await db
         .update(schema.callSessions)
         .set({
+          // The account that actually answered claims the call, so
+          // signals, gifts and hanging up bind to this phone even
+          // when the ring was addressed to a twin account.
+          calleeUserId: me.id,
+          calleeName: me.name,
           answerSdp: args.answerSdp,
           status: "active",
           updatedAt: new Date(),
@@ -7654,7 +7736,7 @@ export const Actions = {
     async handler(ctx, args): Promise<{ ok: true }> {
       const me = await requireUser(ctx, args.token);
       const session = await requireCallSession(ctx, args.sessionId);
-      if (session.calleeUserId !== me.id) {
+      if (!(await isCallCallee(ctx, session, me))) {
         throw new Error("Tento hovor nie je určený tebe.");
       }
       if (session.status === "ringing") {
@@ -7682,7 +7764,7 @@ export const Actions = {
       const session = await requireCallSession(ctx, args.sessionId);
       // The original pair ends the whole call; an added participant
       // only leaves it (leaveGroupCall) and cannot end it for others.
-      if (session.callerUserId !== me.id && session.calleeUserId !== me.id) {
+      if (!(await isCallParty(ctx, session, me))) {
         const db0 = ctx.db<typeof schema>();
         await db0
           .delete(schema.callParticipants)
@@ -7722,7 +7804,7 @@ export const Actions = {
     async handler(ctx, args): Promise<{ ok: true }> {
       const me = await requireUser(ctx, args.token);
       const session = await requireCallSession(ctx, args.sessionId);
-      requireCallParty(session, me.id);
+      await requireCallParty(ctx, session, me);
       if (session.status !== "ringing" && session.status !== "active") {
         return { ok: true };
       }
@@ -7755,7 +7837,7 @@ export const Actions = {
         ctx,
         await requireCallSession(ctx, args.sessionId),
       );
-      requireCallParty(session, me.id);
+      await requireCallParty(ctx, session, me);
       const db = ctx.db<typeof schema>();
       // Heartbeat: a side polling its call screen is still in the
       // call. startCall uses this stamp to end only sessions both
@@ -7883,14 +7965,15 @@ export const Actions = {
       const pending = await db
         .select()
         .from(schema.callInvites)
-        .where(
-          and(
-            eq(schema.callInvites.inviteeUserId, me.id),
-            eq(schema.callInvites.status, "pending"),
-          ),
-        )
+        .where(eq(schema.callInvites.status, "pending"))
         .orderBy(desc(schema.callInvites.id));
       for (const inv of pending) {
+        const mine =
+          inv.inviteeUserId === me.id ||
+          (inv.inviterUserId !== me.id &&
+            foldName(inv.inviteeName) === foldName(me.name) &&
+            (await areAcceptedFriends(ctx, inv.inviterUserId, me.id)));
+        if (!mine) continue;
         const fresh = await expireCallInvite(ctx, inv);
         if (fresh.status !== "pending") continue;
         const session = await expireRinging(
@@ -7955,7 +8038,14 @@ export const Actions = {
         .where(eq(schema.callInvites.id, args.inviteId));
       const invite = rows[0];
       if (!invite) throw new Error("Pozvánka sa nenašla.");
-      if (invite.inviteeUserId !== me.id) {
+      if (
+        invite.inviteeUserId !== me.id &&
+        !(
+          invite.inviterUserId !== me.id &&
+          foldName(invite.inviteeName) === foldName(me.name) &&
+          (await areAcceptedFriends(ctx, invite.inviterUserId, me.id))
+        )
+      ) {
         throw new Error("Táto pozvánka nie je určená tebe.");
       }
       const fresh = await expireCallInvite(ctx, invite);
@@ -7979,6 +8069,9 @@ export const Actions = {
       await db
         .update(schema.callInvites)
         .set({
+          // The answering account claims the invitation (twin fix).
+          inviteeUserId: me.id,
+          inviteeName: me.name,
           status: args.accept ? "accepted" : "declined",
           respondedAt: new Date(),
         })
@@ -8011,8 +8104,7 @@ export const Actions = {
       if (session.status !== "ringing" && session.status !== "active") {
         throw new Error("Tento hovor už skončil.");
       }
-      const isParty =
-        session.callerUserId === me.id || session.calleeUserId === me.id;
+      const isParty = await isCallParty(ctx, session, me);
       const db = ctx.db<typeof schema>();
       if (!isParty) {
         const invites = await db
@@ -8216,7 +8308,7 @@ export const Actions = {
       const me = await requireUser(ctx, args.token);
       requireAdultConfirmed(me);
       const session = await requireCallSession(ctx, args.sessionId);
-      requireCallParty(session, me.id);
+      await requireCallParty(ctx, session, me);
       if (session.type !== "video") {
         throw new Error("Na live sa dá prepnúť len videohovor.");
       }
@@ -8468,7 +8560,7 @@ export const Actions = {
     async handler(ctx, args) {
       const me = await requireUser(ctx, args.token);
       const session = await requireCallSession(ctx, args.sessionId);
-      requireCallParty(session, me.id);
+      await requireCallParty(ctx, session, me);
       const proposal = await liveProposalShapeOf(
         ctx,
         await latestLiveProposal(ctx, session.id),

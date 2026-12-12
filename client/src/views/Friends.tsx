@@ -5,6 +5,7 @@ Check,
 Clock,
 MessageCircle,
 Pencil,
+Phone,
 Search,
 UserPlus,
 Video,
@@ -418,6 +419,7 @@ function PersonCard({
   online,
   summary,
   note,
+  onOpenProfile,
   children,
 }: {
   name: string;
@@ -426,11 +428,22 @@ function PersonCard({
   online: boolean;
   summary: string;
   note?: string;
+  // Tapping the person's picture or name pops their profile up
+  // automatically, with Pridať priateľa / Chatovať / Zavolať /
+  // Videohovor inside.
+  onOpenProfile?: () => void;
   children: ReactNode;
 }) {
+  const { tu } = useSettings();
   return (
     <li className="glass lux-tile rounded-3xl px-3.5 py-3">
-      <div className="flex items-center gap-3">
+      <button
+        type="button"
+        onClick={onOpenProfile}
+        disabled={!onOpenProfile}
+        aria-label={tu("profileOfAria", { name })}
+        className="flex w-full items-center gap-3 text-left disabled:cursor-default"
+      >
         <Avatar name={name} color={color} size={52} photoUrl={photoUrl} online={online} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-lg font-black leading-tight text-[var(--text)]">
@@ -448,7 +461,7 @@ function PersonCard({
             </span>
           )}
         </span>
-      </div>
+      </button>
       <div className="mt-2.5 flex flex-wrap gap-2">{children}</div>
     </li>
   );
@@ -473,17 +486,21 @@ export function FriendsRoom({
   user,
   onOpenChat,
   onVideoCall,
+  onVoiceCall,
 }: {
   token: string;
   user: CurrentUser;
   onOpenChat: (contact: Contact) => void;
   onVideoCall: (contact: Contact) => void;
+  onVoiceCall: (contact: Contact) => void;
 }) {
   const { t, tu } = useSettings();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [editOpen, setEditOpen] = useState(false);
+  // The person whose profile popped up after tapping their picture.
+  const [profile, setProfile] = useState<Person | null>(null);
 
   const friendsQuery = useQuery({
     queryKey: ["friends", token],
@@ -657,7 +674,7 @@ export function FriendsRoom({
         style={primaryStyle}
       >
         <UserPlus size={17} />
-        {tu("sendRequestVerb")}
+        {tu("addFriendVerb")}
       </button>
     );
   };
@@ -759,6 +776,7 @@ export function FriendsRoom({
                 {found.map((p) => (
                   <PersonCard
                     key={p.id}
+                    onOpenProfile={() => setProfile(p)}
                     name={p.name}
                     color={p.color}
                     photoUrl={p.photoUrl}
@@ -801,6 +819,26 @@ export function FriendsRoom({
             {requests.map((r) => (
               <PersonCard
                 key={r.id}
+                onOpenProfile={() =>
+                  setProfile({
+                    id: r.requesterUserId,
+                    name: r.requesterName,
+                    color: r.requesterColor,
+                    photoUrl: r.requesterPhotoUrl,
+                    online: r.requesterOnline,
+                    maritalStatus: r.requesterMaritalStatus,
+                    education: r.requesterEducation,
+                    hasChildren: r.requesterHasChildren,
+                    age: r.requesterAge,
+                    country: r.requesterCountry,
+                    contactId: null,
+                    relation: "request_received",
+                    requestId: r.id,
+                    requestMessages: r.messages,
+                    blockedByMe: false,
+                    restrictedByMe: false,
+                  })
+                }
                 name={r.requesterName}
                 color={r.requesterColor}
                 photoUrl={r.requesterPhotoUrl}
@@ -872,6 +910,7 @@ export function FriendsRoom({
                 {suggestions.map((p) => (
                   <PersonCard
                     key={p.id}
+                    onOpenProfile={() => setProfile(p)}
                     name={p.name}
                     color={p.color}
                     photoUrl={p.photoUrl}
@@ -896,6 +935,7 @@ export function FriendsRoom({
                 {onlineFriends.map((f) => (
                   <PersonCard
                     key={f.id}
+                    onOpenProfile={() => setProfile(f)}
                     name={f.name}
                     color={f.color}
                     photoUrl={f.photoUrl}
@@ -917,6 +957,7 @@ export function FriendsRoom({
                 {offlineFriends.map((f) => (
                   <PersonCard
                     key={f.id}
+                    onOpenProfile={() => setProfile(f)}
                     name={f.name}
                     color={f.color}
                     photoUrl={f.photoUrl}
@@ -930,6 +971,114 @@ export function FriendsRoom({
             </section>
           )}
         </>
+      )}
+
+      {profile && (
+        <div
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/55 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label={tu("profileOfAria", { name: profile.name })}
+          onClick={() => setProfile(null)}
+        >
+          <div
+            className="glass lux-tile w-full max-w-sm rounded-3xl px-5 pb-5 pt-4 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setProfile(null)}
+                aria-label={t("close")}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--surface-alt)] text-[var(--text)]"
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <div className="flex justify-center">
+              <Avatar
+                name={profile.name}
+                color={profile.color}
+                size={96}
+                photoUrl={profile.photoUrl}
+                online={profile.online}
+              />
+            </div>
+            <p className="mt-3 text-2xl font-black leading-tight text-[var(--text)]">
+              {profile.name}
+            </p>
+            <div className="mt-1 flex justify-center">
+              <PresenceBadge online={profile.online} />
+            </div>
+            {profileSummary(tu, profile) && (
+              <p className="mt-1.5 text-sm font-semibold leading-snug text-[var(--dim)]">
+                {profileSummary(tu, profile)}
+              </p>
+            )}
+            <div className="mt-4 flex flex-col gap-2">
+              {profile.relation !== "friends" && (
+                <div className="flex">{personButtons(profile)}</div>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={contactOf(profile) == null}
+                  onClick={() => {
+                    const c = contactOf(profile);
+                    if (c) {
+                      setProfile(null);
+                      onOpenChat(c);
+                    }
+                  }}
+                  aria-label={tu("openChatAria", { name: profile.name })}
+                  className={primaryBtn}
+                  style={primaryStyle}
+                >
+                  <MessageCircle size={17} />
+                  {tu("chatVerb")}
+                </button>
+                <button
+                  type="button"
+                  disabled={contactOf(profile) == null}
+                  onClick={() => {
+                    const c = contactOf(profile);
+                    if (c) {
+                      setProfile(null);
+                      onVoiceCall(c);
+                    }
+                  }}
+                  aria-label={tu("voiceCallAria", { name: profile.name })}
+                  className={primaryBtn}
+                  style={{ background: "linear-gradient(135deg,#22c55e,#15803d)" }}
+                >
+                  <Phone size={17} />
+                  {tu("callVerb")}
+                </button>
+                <button
+                  type="button"
+                  disabled={contactOf(profile) == null}
+                  onClick={() => {
+                    const c = contactOf(profile);
+                    if (c) {
+                      setProfile(null);
+                      onVideoCall(c);
+                    }
+                  }}
+                  aria-label={tu("videoCallAria", { name: profile.name })}
+                  className={primaryBtn}
+                  style={{
+                    background:
+                      "linear-gradient(135deg,#ffe066,#ffd23f 45%,#f5a623)",
+                    color: "#4a3200",
+                  }}
+                >
+                  <Video size={17} />
+                  {t("videoCall")}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       <ProfileEditModal
