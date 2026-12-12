@@ -11,7 +11,7 @@ import { useSettings } from "../settings";
 // operator is established in Germany. The legally binding text is
 // Slovak; the version string and the effective date below must match
 // TERMS_VERSION in server actions.
-export const TERMS_VERSION_LABEL = "18plus-v23-2026-12-12";
+export const TERMS_VERSION_LABEL = "18plus-v24-2026-12-12";
 export const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 
 /** The red 18+ pill shown in the header, on the auth screen and in the
@@ -705,7 +705,7 @@ export function TermsContent() {
           odtlačok), dátum narodenia, profilovú fotku, ak si ju pridáš,
           údaje osobného profilu podľa bodu 19 (rodinný stav, vzdelanie,
           či máš deti, vek a krajina), správy a darčeky, ktoré odošleš,
-          komentáre a darčeky v live vysielaní a záznamy o dueloch
+          komentáre, lajky a darčeky v live vysielaní a záznamy o dueloch
           podľa bodov 20 a 21, históriu mincí a transakcií,
           záznamy o pokusoch o prihlásenie a bezpečnostné udalosti účtu
           (bod 15), pri nastavení virtuálneho bankomatu a pri výplate
@@ -740,7 +740,7 @@ export function TermsContent() {
           e-mail, dátum narodenia, profilová fotka a údaje osobného
           profilu podľa bodu 19) po dobu existencie
           účtu; po zrušení účtu sa vymažú najneskôr do 30 dní od
-          zrušenia. Komentáre v live vysielaní a záznamy o dueloch sa
+          zrušenia. Komentáre a lajky v live vysielaní a záznamy o dueloch sa
           uchovávajú spolu so záznamom vysielania na účely bezpečnosti
           a vybavenia nahlásení, najdlhšie 24 mesiacov od skončenia
           vysielania; záznamy o darčekoch v live vysielaní sú účtovnými
@@ -1364,7 +1364,7 @@ export function TermsContent() {
           live vysielania aj s chatovaním (komentármi) a sekciou
           darčeky. Ostatní prihlásení používatelia ich môžu
           v miestnosti priateľov sledovať, písať im komentáre,
-          posielať im bankovkové darčeky a pripojiť sa do okienka ako
+          posielať im lajky a bankovkové darčeky a pripojiť sa do okienka ako
           hosť, ktorého obraz z kamery potom vidia obaja vysielajúci
           aj všetci diváci. Ľudia, ktorí práve nevysielajú, môžu
           prstom po obrazovke listovať medzi live vysielaniami
@@ -1374,6 +1374,14 @@ export function TermsContent() {
           vysielanie nevidia.
         </p>
         <p>
+          Obrazovky oboch vysielajúcich stoja vedľa seba len
+          v hornej polovici obrazovky telefónu; v druhej polovici
+          pod ich obrazovkami ľudia píšu komentáre a posielajú
+          lajky srdcom. Lajky sú zadarmo, nie sú to peniaze ani
+          mince, nikomu sa za ne nič nepripisuje a ich počet vidia
+          obaja vysielajúci aj všetci diváci.
+        </p>
+        <p>
           Počas live vysielania sa obaja môžu kedykoľvek prepnúť
           naspäť do súkromného videohovoru; live vysielanie sa tým
           skončí a videohovor pokračuje len medzi nimi dvoma. Live
@@ -1381,7 +1389,7 @@ export function TermsContent() {
           live vysielanie ani videohovor nenahráva; nahrávanie alebo
           snímka obrazovky bez výslovného súhlasu oboch vysielajúcich
           a prípadného hosťa v okienku je zakázané podľa bodu 12.4.
-          Pre live vysielanie, komentáre aj okienko platia pravidlá
+          Pre live vysielanie, komentáre, lajky aj okienko platia pravidlá
           komunity podľa bodu 12 v celom rozsahu, vrátane zákazu
           alkoholu, drog a všetkých návykových látok a fajčenia len
           pre dospelých od 18 rokov; pri porušení môže
@@ -1423,8 +1431,13 @@ export function TermsContent() {
           a nikto nesmie nikoho do duelu nútiť.
         </p>
         <p>
-          Kým duel beží, diváci môžu obom vysielajúcim posielať
-          bankovkové darčeky podľa bodu 20. Skóre každého
+          Kým duel beží, obrazovky oboch ľudí stoja vedľa seba
+          len v hornej polovici obrazovky telefónu a v druhej
+          polovici pod nimi ľudia píšu komentáre a posielajú
+          lajky podľa bodu 20; lajky ani komentáre skóre duelu
+          nemenia a o víťazovi nerozhodujú. Diváci môžu obom
+          vysielajúcim posielať bankovkové darčeky podľa bodu 20.
+          Skóre každého
           z vysielajúcich je počet briliantov, ktoré počas duelu za
           darčeky dostal. Po uplynutí dohodnutého časového limitu vyhráva ten
           s vyšším skóre; pri rovnakom skóre je výsledok remíza.

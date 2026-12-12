@@ -94,6 +94,10 @@ export type LiveComment = ApiResponse<
   typeof api,
   "pollLiveBroadcast"
 >["comments"][number];
+export type LiveLike = ApiResponse<
+  typeof api,
+  "pollLiveBroadcast"
+>["likes"][number];
 export type LiveGiftEvent = ApiResponse<
   typeof api,
   "pollLiveBroadcast"

@@ -1126,3 +1126,43 @@ body::after {
     transform: none;
   }
 }
+
+/* ---- Live likes: hearts float up in the bottom half -------------------- */
+/* People tap the heart in the bottom half of the live screen,
+   under the two broadcasters' pictures, and hearts float up
+   beside the comments — for the sender right away and for
+   everyone else in the broadcast when the like arrives. */
+.live-like-heart {
+  opacity: 0;
+  animation: live-like-rise 2.3s ease-out both;
+  will-change: transform, opacity;
+}
+@keyframes live-like-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(0) translateX(0) scale(0.6) rotate(-8deg);
+  }
+  14% { opacity: 1; }
+  55% {
+    transform: translateY(-12vh) translateX(var(--like-drift, 10px)) scale(1.05) rotate(7deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22vh) translateX(calc(var(--like-drift, 10px) * -0.6)) scale(1.18) rotate(-6deg);
+  }
+}
+.live-like-btn:active svg {
+  transform: scale(1.28);
+}
+.live-like-btn svg {
+  transition: transform 0.12s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-like-heart {
+    animation: none;
+    opacity: 0;
+  }
+  .live-like-btn svg {
+    transition: none;
+  }
+}

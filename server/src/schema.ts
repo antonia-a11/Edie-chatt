@@ -932,6 +932,10 @@ export const liveBroadcasts = pgTable("live_broadcasts", {
   hostUserId: integer("host_user_id").notNull(),
   partnerUserId: integer("partner_user_id").notNull(),
   status: text("status", { enum: ["live", "ended"] }).notNull(),
+  // Every like (lajk) people send in the bottom half of the live
+  // screen, counted up here so everyone sees the same total
+  // (synced 12 Dec 2026, terms v24).
+  likeCount: integer("like_count").notNull().default(0),
   startedAt: timestamp("started_at", { mode: "date", precision: 3 })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -1037,4 +1041,17 @@ export const liveProposals = pgTable("live_proposals", {
     .notNull()
     .$defaultFn(() => new Date()),
   respondedAt: timestamp("responded_at", { mode: "date", precision: 3 }),
+});
+
+export const liveLikes = pgTable("live_likes", {
+  id: serial("id").primaryKey(),
+  liveId: integer("live_id")
+    .notNull()
+    .references(() => liveBroadcasts.id),
+  userId: integer("user_id").notNull(),
+  userName: text("user_name").notNull(),
+  amount: integer("amount").notNull().default(1),
+  createdAt: timestamp("created_at", { mode: "date", precision: 3 })
+    .notNull()
+    .$defaultFn(() => new Date()),
 });

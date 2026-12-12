@@ -1,7 +1,9 @@
 import {
+useCallback,
 useEffect,
 useRef,
 useState,
+type CSSProperties,
 type TouchEvent as ReactTouchEvent,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +11,7 @@ import {
 Diamond,
 Eye,
 Gift,
+Heart,
 Menu as MenuIcon,
 Radio,
 Send,
@@ -30,6 +33,7 @@ type CurrentUser,
 type LiveBroadcast,
 type LiveComment,
 type LiveDuel,
+type LiveLike,
 type LiveParticipant,
 } from "../lib";
 import { LivePeerManager } from "../livePeer";
@@ -277,6 +281,286 @@ export function LiveDuelStrip({
   );
 }
 
+export interface LiveHeart {
+  id: number;
+  drift: number;
+  size: number;
+  delay: number;
+  color: string;
+}
+
+const LIVE_HEART_COLORS = ["#ff2a4d", "#ff5fb0", "#ffd23f", "#ff7a3c", "#c084fc"];
+
+/**
+ * Likes (lajky) in the bottom half of the live screen, shared by
+ * the two broadcasters and everyone watching: tapping the heart
+ * floats a heart up at once and raises the count right away;
+ * rapid taps are batched into one sendLiveLike call. Likes other
+ * people send arrive with the poll — their hearts float up here
+ * too, and the total count is the server's, the same for all.
+ */
+export function useLiveLikes({
+  token,
+  ownUserId,
+  onError,
+}: {
+  token: string;
+  ownUserId: number | null;
+  onError?: (message: string) => void;
+}) {
+  const [serverCount, setServerCount] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [hearts, setHearts] = useState<LiveHeart[]>([]);
+  const afterLikeIdRef = useRef(0);
+  const initializedRef = useRef(false);
+  const pendingRef = useRef(0);
+  const inFlightRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
+  const heartSeqRef = useRef(0);
+  const seenLikeIdsRef = useRef(new Set<number>());
+  const liveIdRef = useRef<number | null>(null);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  const ownUserIdRef = useRef(ownUserId);
+  ownUserIdRef.current = ownUserId;
+
+  const spawnHearts = useCallback((count: number) => {
+    const n = Math.min(Math.max(count, 0), 6);
+    if (n === 0) return;
+    const fresh: LiveHeart[] = Array.from({ length: n }, () => {
+      const seq = ++heartSeqRef.current;
+      return {
+        id: seq,
+        drift: ((seq * 37) % 41) - 20,
+        size: 22 + ((seq * 13) % 14),
+        delay: (seq % 5) * 0.07,
+        color: LIVE_HEART_COLORS[seq % LIVE_HEART_COLORS.length] ?? "#ff2a4d",
+      };
+    });
+    setHearts((prev) => [...prev.slice(-17), ...fresh]);
+    window.setTimeout(() => {
+      const ids = new Set(fresh.map((h) => h.id));
+      setHearts((prev) => prev.filter((h) => !ids.has(h.id)));
+    }, 2600);
+  }, []);
+
+  const syncPending = useCallback(() => {
+    setPendingCount(pendingRef.current + inFlightRef.current);
+  }, []);
+
+  const reset = useCallback(
+    (liveId: number | null) => {
+      liveIdRef.current = liveId;
+      afterLikeIdRef.current = 0;
+      initializedRef.current = false;
+      pendingRef.current = 0;
+      inFlightRef.current = 0;
+      seenLikeIdsRef.current.clear();
+      if (timerRef.current != null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setServerCount(0);
+      setPendingCount(0);
+      setHearts([]);
+    },
+    [],
+  );
+
+  // New likes from the poll: the server total is the count, and
+  // other people's hearts float up. The very first poll only
+  // learns the count — likes sent before I arrived do not all
+  // float up at once.
+  const receive = useCallback(
+    (likes: LiveLike[], total: number) => {
+      setServerCount(total);
+      let ownConfirmed = 0;
+      let newHearts = 0;
+      for (const like of likes) {
+        afterLikeIdRef.current = Math.max(afterLikeIdRef.current, like.id);
+        if (seenLikeIdsRef.current.has(like.id)) continue;
+        seenLikeIdsRef.current.add(like.id);
+        if (like.userId === ownUserIdRef.current) {
+          ownConfirmed += like.amount;
+        } else if (initializedRef.current) {
+          newHearts += like.amount;
+        }
+      }
+      if (ownConfirmed > 0) {
+        inFlightRef.current = Math.max(0, inFlightRef.current - ownConfirmed);
+        syncPending();
+      }
+      initializedRef.current = true;
+      if (newHearts > 0) spawnHearts(newHearts);
+    },
+    [spawnHearts, syncPending],
+  );
+
+  const flush = useCallback(async () => {
+    timerRef.current = null;
+    const liveId = liveIdRef.current;
+    const amount = pendingRef.current;
+    if (!liveId || amount <= 0) return;
+    pendingRef.current = 0;
+    inFlightRef.current += amount;
+    syncPending();
+    try {
+      const res = await api.sendLiveLike({ token, liveId, amount });
+      if (liveIdRef.current !== liveId) return;
+      if (!seenLikeIdsRef.current.has(res.like.id)) {
+        seenLikeIdsRef.current.add(res.like.id);
+        afterLikeIdRef.current = Math.max(afterLikeIdRef.current, res.like.id);
+        inFlightRef.current = Math.max(0, inFlightRef.current - amount);
+        syncPending();
+      }
+      setServerCount(res.likeCount);
+    } catch (e) {
+      if (liveIdRef.current !== liveId) return;
+      inFlightRef.current = Math.max(0, inFlightRef.current - amount);
+      syncPending();
+      onErrorRef.current?.(e instanceof Error ? e.message : "");
+    }
+  }, [syncPending, token]);
+
+  const sendLike = useCallback(
+    (liveId: number) => {
+      if (liveIdRef.current !== liveId) reset(liveId);
+      pendingRef.current += 1;
+      syncPending();
+      spawnHearts(1);
+      if (timerRef.current == null) {
+        timerRef.current = window.setTimeout(() => void flush(), 450);
+      }
+    },
+    [flush, reset, spawnHearts, syncPending],
+  );
+
+  // Leaving the live screen with taps still batched: send them
+  // anyway, so no like is lost.
+  useEffect(
+    () => () => {
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+      const liveId = liveIdRef.current;
+      const amount = pendingRef.current;
+      if (liveId && amount > 0) {
+        void api.sendLiveLike({ token, liveId, amount }).catch(() => {});
+      }
+    },
+    [token],
+  );
+
+  return {
+    likeCount: serverCount + pendingCount,
+    hearts,
+    afterLikeId: () => afterLikeIdRef.current,
+    receive,
+    reset,
+    sendLike,
+  };
+}
+
+/**
+ * The bottom half of the live screen, under the two
+ * broadcasters' pictures: people write comments here and send
+ * likes with the big heart — the comments scroll on the left,
+ * the heart with the total like count stands on the right and
+ * hearts float up from it. The write-a-comment row and the one
+ * Menu button stay under this half, at the very bottom.
+ */
+export function LiveCommentsAndLikes({
+  comments,
+  likeCount,
+  hearts,
+  onLike,
+  topClass = "top-1/2",
+}: {
+  comments: LiveComment[];
+  likeCount: number;
+  hearts: LiveHeart[];
+  onLike: () => void;
+  topClass?: string;
+}) {
+  const { tu } = useSettings();
+  const listRef = useRef<HTMLDivElement>(null);
+  const lastCommentId = comments[comments.length - 1]?.id;
+  // The newest comment is always in sight at the bottom of the
+  // list, like in a chat.
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [lastCommentId, comments.length]);
+  return (
+    <div
+      className={`absolute inset-x-0 bottom-28 z-20 flex gap-2 px-3 pb-1 pt-3 ${topClass}`}
+    >
+      <div
+        ref={listRef}
+        data-live-comments="true"
+        className="min-w-0 flex-1 overflow-y-auto pr-1"
+        aria-label={tu("liveCommentPh")}
+      >
+        {comments.length === 0 ? (
+          <p className="w-fit max-w-full rounded-2xl bg-black/45 px-3 py-2 text-sm font-semibold leading-snug text-white/85">
+            {tu("liveCommentsEmpty")}
+          </p>
+        ) : (
+          comments.map((c) => (
+            <p
+              key={c.id}
+              className="mt-1.5 w-fit max-w-full break-words rounded-2xl bg-black/50 px-3 py-1.5 text-sm leading-snug text-white first:mt-0"
+            >
+              <span className="font-extrabold text-amber-300">
+                {c.userName}:{" "}
+              </span>
+              <span className="font-semibold">{c.body}</span>
+            </p>
+          ))
+        )}
+      </div>
+      <div className="relative flex w-16 shrink-0 flex-col items-center justify-end pb-1">
+        {hearts.map((h) => (
+          <span
+            key={h.id}
+            aria-hidden="true"
+            className="live-like-heart pointer-events-none absolute bottom-28"
+            style={
+              {
+                right: 10 + (h.id % 3) * 12,
+                color: h.color,
+                animationDelay: `${h.delay}s`,
+                "--like-drift": `${h.drift}px`,
+              } as CSSProperties
+            }
+          >
+            <Heart size={h.size} fill="currentColor" />
+          </span>
+        ))}
+        <button
+          type="button"
+          onClick={onLike}
+          aria-label={`${tu("liveLikeBtn")} · ${likeCount} ${tu("liveLikesWord")}`}
+          className="live-like-btn flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-white"
+          style={{
+            background:
+              "linear-gradient(135deg,#ff5fb0,#ff2a4d 55%,#d6002b)",
+            border: "2px solid rgba(255,255,255,0.75)",
+            boxShadow:
+              "inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 24px rgba(120,0,20,0.5), 0 0 20px rgba(255,0,51,0.65)",
+          }}
+        >
+          <Heart size={30} fill="currentColor" />
+        </button>
+        <p className="mt-1 text-center text-base font-black leading-none tabular-nums text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.8)]">
+          {likeCount.toLocaleString()}
+        </p>
+        <p className="mt-0.5 text-center text-[11px] font-bold leading-none text-white/75">
+          {tu("liveLikesWord")}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /**
  * "Naživo teraz" in the friends room — the one room of Ediechatt.
  * Video calls switched to live stand here; anyone can tap Sledovať
@@ -500,6 +784,12 @@ function LiveViewer({
   const [ended, setEnded] = useState(false);
   const [isGuest, setIsGuest] = useState(false);
   const [guestBusy, setGuestBusy] = useState(false);
+  // Likes in the bottom half, under the broadcasters' pictures.
+  const liveLikes = useLiveLikes({
+    token,
+    ownUserId: user.id,
+    onError: setError,
+  });
   const [, setStreamTick] = useState(0);
 
   const streamsRef = useRef(new Map<number, MediaStream>());
@@ -534,6 +824,7 @@ function LiveViewer({
   // comments and gifts. Polling is the viewer heartbeat.
   useEffect(() => {
     let stopped = false;
+    liveLikes.reset(broadcast.id);
     const peers = peersRef.current;
     const tick = async () => {
       if (stopped) return;
@@ -543,10 +834,12 @@ function LiveViewer({
           liveId: broadcast.id,
           afterSignalId: afterSignalIdRef.current,
           afterCommentId: afterCommentIdRef.current,
+          afterLikeId: liveLikes.afterLikeId(),
           afterGiftId: afterGiftIdRef.current,
         });
         if (stopped) return;
         if (res.status === "ended") {
+          liveLikes.receive(res.likes, res.likeCount);
           setDuel(res.duel);
           setEnded(true);
           peers?.closeAll();
@@ -555,6 +848,7 @@ function LiveViewer({
         setParticipants(res.participants);
         setViewerCount(res.viewerCount);
         setDuel(res.duel);
+        liveLikes.receive(res.likes, res.likeCount);
         if (res.comments.length > 0) {
           afterCommentIdRef.current = Math.max(
             afterCommentIdRef.current,
@@ -738,7 +1032,7 @@ function LiveViewer({
     if (
       giftPickerOpen ||
       liveMenuOpen ||
-      target.closest("button, input, textarea, a")
+      target.closest("button, input, textarea, a, [data-live-comments]")
     ) {
       touchStartYRef.current = null;
       return;
@@ -756,7 +1050,19 @@ function LiveViewer({
     else if (dy >= 60) onSwipe(-1);
   };
 
-  const tiles = [...publishers, ...guests];
+  // In a duel the challenger stands on the left and the opponent
+  // on the right, matching the score strip over the picture.
+  const orderedPublishers =
+    duel && (duel.status === "active" || duel.status === "finished")
+      ? [...publishers].sort((a, b) =>
+          a.userId === duel.challengerUserId
+            ? -1
+            : b.userId === duel.challengerUserId
+              ? 1
+              : 0,
+        )
+      : publishers;
+  const tiles = [...orderedPublishers, ...guests];
   const balance = shopQuery.data?.balanceCoins;
 
   return (
@@ -873,26 +1179,18 @@ function LiveViewer({
             />
           )}
 
-          {/* Chat comments float at the bottom-left, TikTok-style,
-              just above the write-a-comment row. */}
-          {comments.length > 0 && (
-            <div className="pointer-events-none absolute bottom-28 left-3 z-20 max-w-[72%]">
-              {comments.slice(-3).map((c) => (
-                <p
-                  key={c.id}
-                  className="mt-1 w-fit max-w-full rounded-2xl bg-black/50 px-2.5 py-1 text-xs leading-snug text-white"
-                >
-                  <span className="font-extrabold text-amber-300">
-                    {c.userName}:{" "}
-                  </span>
-                  <span className="font-semibold">{c.body}</span>
-                </p>
-              ))}
-            </div>
-          )}
+          {/* The second half of the screen, under the two
+              broadcasters' pictures: people write comments here
+              and send likes with the heart. */}
+          <LiveCommentsAndLikes
+            comments={comments}
+            likeCount={liveLikes.likeCount}
+            hearts={liveLikes.hearts}
+            onLike={() => liveLikes.sendLike(broadcast.id)}
+          />
 
           {error && (
-            <div className="absolute inset-x-3 bottom-28 z-20 flex justify-center">
+            <div className="absolute inset-x-3 top-[calc(50%+0.75rem)] z-30 flex justify-center">
               <p className="max-w-md rounded-full bg-black/65 px-4 py-2 text-center text-sm font-semibold text-red-200">
                 {error}
               </p>

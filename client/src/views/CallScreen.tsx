@@ -48,7 +48,11 @@ localeOf,
 } from "../i18n-ui";
 import { useSettings } from "../settings";
 import { Avatar } from "./ChatList";
-import { LiveDuelStrip } from "./Live";
+import {
+LiveCommentsAndLikes,
+LiveDuelStrip,
+useLiveLikes,
+} from "./Live";
 import { LivePeerManager } from "../livePeer";
 import { GiftActionRow, GiftPayStep } from "./Gifts";
 import {
@@ -785,6 +789,14 @@ export function CallScreen({
     [],
   );
   const [liveComments, setLiveComments] = useState<LiveComment[]>([]);
+  // Likes in the bottom half, under our two pictures: people tap
+  // the heart there, beside the comments, and the hearts float
+  // up on both broadcasters' screens and every viewer's.
+  const liveLikes = useLiveLikes({
+    token,
+    ownUserId: myUserId,
+    onError: setLiveError,
+  });
   // Live gifts waiting for their full-screen moment (see
   // LiveGiftEffect): every gift sent in this broadcast plays over
   // the whole screen for both broadcasters, one after another,
@@ -1235,6 +1247,7 @@ export function CallScreen({
             liveIdRef.current = null;
             setLiveBroadcast(null);
             setLiveParticipants([]);
+            liveLikes.reset(null);
             getLivePeers().closeAll();
           }
           return;
@@ -1246,6 +1259,7 @@ export function CallScreen({
           liveAfterCommentIdRef.current = 0;
           liveAfterGiftIdRef.current = 0;
           setLiveComments([]);
+          liveLikes.reset(live.id);
         }
         setLiveBroadcast(live);
         const res = await api.pollLiveBroadcast({
@@ -1253,6 +1267,7 @@ export function CallScreen({
           liveId: live.id,
           afterSignalId: liveAfterSignalIdRef.current,
           afterCommentId: liveAfterCommentIdRef.current,
+          afterLikeId: liveLikes.afterLikeId(),
           afterGiftId: liveAfterGiftIdRef.current,
         });
         if (stopped || endedRef.current) return;
@@ -1260,10 +1275,12 @@ export function CallScreen({
           liveIdRef.current = null;
           setLiveBroadcast(null);
           setLiveParticipants([]);
+          liveLikes.reset(null);
           getLivePeers().closeAll();
           return;
         }
         setLiveParticipants(res.participants);
+        liveLikes.receive(res.likes, res.likeCount);
         setLiveBroadcast((prev) =>
           prev
             ? { ...prev, viewerCount: res.viewerCount, duel: res.duel }
@@ -1279,7 +1296,7 @@ export function CallScreen({
             return [
               ...prev,
               ...res.comments.filter((c) => !seen.has(c.id)),
-            ].slice(-30);
+            ].slice(-50);
           });
         }
         if (res.gifts.length > 0) {
@@ -1420,6 +1437,7 @@ export function CallScreen({
       setLiveBroadcast(null);
       setLiveParticipants([]);
       setLiveComments([]);
+      liveLikes.reset(null);
       getLivePeers().closeAll();
       queryClient.invalidateQueries({ queryKey: ["liveBroadcasts"] });
     } catch (e) {
@@ -1448,7 +1466,7 @@ export function CallScreen({
       setLiveComments((prev) =>
         prev.some((c) => c.id === res.comment.id)
           ? prev
-          : [...prev, res.comment].slice(-30),
+          : [...prev, res.comment].slice(-50),
       );
     } catch (e) {
       setLiveError(e instanceof Error ? e.message : tu("liveEnded"));
@@ -2641,31 +2659,30 @@ export function CallScreen({
           </div>
         )}
 
-      {/* Chat comments on the live screen, TikTok-style: the last
-          few float at the bottom-left, just above the
-          write-a-comment row. */}
-      {liveBroadcast && liveComments.length > 0 && (
-        <div
-          className="pointer-events-none absolute bottom-28 left-3 z-20 max-w-[72%]"
-        >
-          {liveComments.slice(-3).map((c) => (
-            <p
-              key={c.id}
-              className="mt-1 w-fit max-w-full rounded-2xl bg-black/50 px-2.5 py-1 text-xs leading-snug text-white"
-            >
-              <span className="font-extrabold text-amber-300">
-                {c.userName}:{" "}
-              </span>
-              <span className="font-semibold">{c.body}</span>
-            </p>
-          ))}
-        </div>
+      {/* The second half of the screen, under our two pictures:
+          people write comments here and send likes with the
+          heart, in a duel and in a plain live alike. Guest
+          windows stand at the top of this half, so the comments
+          start under them. */}
+      {liveBroadcast && (
+        <LiveCommentsAndLikes
+          comments={liveComments}
+          likeCount={liveLikes.likeCount}
+          hearts={liveLikes.hearts}
+          onLike={() => liveLikes.sendLike(liveBroadcast.id)}
+          topClass={
+            liveSplit &&
+            liveParticipants.some((p) => p.role === "guest")
+              ? "top-[calc(50%+6rem)]"
+              : "top-1/2"
+          }
+        />
       )}
 
       {/* A duel proposed to me waits for my answer in one slim
           pill above the chat row — never a card over the picture. */}
       {liveClean && duelChallengedMe && duel && (
-        <div className="absolute inset-x-3 bottom-28 z-20 flex justify-center">
+        <div className="absolute inset-x-3 top-[calc(50%+0.75rem)] z-30 flex justify-center">
           <div className="flex w-full max-w-md items-center gap-2 rounded-3xl bg-amber-400 px-3 py-2 text-black shadow-xl">
             <Swords size={18} className="shrink-0" />
             <p className="min-w-0 flex-1 text-sm font-extrabold leading-tight">
@@ -2696,7 +2713,7 @@ export function CallScreen({
         </div>
       )}
       {liveClean && duelProposedByMe && duel && (
-        <div className="absolute inset-x-3 bottom-28 z-20 flex justify-center">
+        <div className="absolute inset-x-3 top-[calc(50%+0.75rem)] z-30 flex justify-center">
           <div className="flex max-w-md items-center gap-2 rounded-full bg-black/60 py-1.5 pl-4 pr-1.5 text-white">
             <p className="min-w-0 text-sm font-bold leading-tight">
               {tu("duelWaitingText", {
@@ -2720,7 +2737,7 @@ export function CallScreen({
       {/* An error during live is one small pill above the chat
           row that can be dismissed — the picture stays empty. */}
       {liveClean && liveError && (
-        <div className="absolute inset-x-3 bottom-28 z-20 flex justify-center">
+        <div className="absolute inset-x-3 top-[calc(50%+0.75rem)] z-30 flex justify-center">
           <div className="flex max-w-md items-center gap-2 rounded-full bg-black/65 py-1.5 pl-4 pr-1.5 text-white">
             <p className="min-w-0 text-sm font-bold leading-tight text-red-200">
               {liveError}
@@ -2737,7 +2754,7 @@ export function CallScreen({
         </div>
       )}
       {liveClean && mediaError && phase !== "ended" && (
-        <div className="absolute inset-x-3 bottom-28 z-20 flex justify-center">
+        <div className="absolute inset-x-3 top-[calc(50%+0.75rem)] z-30 flex justify-center">
           <div className="flex max-w-md items-center gap-2 rounded-3xl bg-black/65 px-4 py-2 text-white">
             <p className="min-w-0 text-sm font-semibold leading-tight text-amber-200">
               {mediaError}

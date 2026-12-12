@@ -1213,6 +1213,12 @@ export const GENERATED_FIELDS = {
       "step": 1,
       "min": 0
     },
+    "afterLikeId": {
+      "name": "afterLikeId",
+      "type": "number",
+      "step": 1,
+      "min": 0
+    },
     "afterGiftId": {
       "name": "afterGiftId",
       "type": "number",
@@ -1270,6 +1276,28 @@ export const GENERATED_FIELDS = {
       "minLength": 1,
       "required": true,
       "maxLength": 300
+    }
+  },
+  "sendLiveLike": {
+    "token": {
+      "name": "token",
+      "minLength": 1,
+      "required": true,
+      "maxLength": 200
+    },
+    "liveId": {
+      "name": "liveId",
+      "type": "number",
+      "step": 1,
+      "required": true,
+      "min": 1
+    },
+    "amount": {
+      "name": "amount",
+      "type": "number",
+      "step": 1,
+      "min": 1,
+      "max": 50
     }
   },
   "sendLiveGift": {

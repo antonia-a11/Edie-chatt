@@ -373,7 +373,7 @@ const SESSION_DAYS = 30;
 // Art. 6(1)(b) and (c)). The current terms
 // version; when it changes, everyone must accept the new version
 // through the age gate again.
-const TERMS_VERSION = "18plus-v23-2026-12-12";
+const TERMS_VERSION = "18plus-v24-2026-12-12";
 const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 void TERMS_EFFECTIVE_LABEL;
 
@@ -3966,6 +3966,16 @@ const liveCommentShape = z.object({
   userId: z.number(),
   userName: z.string(),
   body: z.string(),
+  createdAt: z.string(),
+});
+
+// One batch of likes (lajky) sent in the bottom half of a live
+// broadcast: rapid heart taps arrive together as amount > 1.
+const liveLikeShape = z.object({
+  id: z.number(),
+  userId: z.number(),
+  userName: z.string(),
+  amount: z.number(),
   createdAt: z.string(),
 });
 
@@ -8281,12 +8291,13 @@ export const Actions = {
 
   pollLiveBroadcast: defineAction({
     description:
-      "The live broadcast heartbeat and feed for everyone in it — the two publishers, guests in the window and viewers: the broadcast status, everyone currently in it, the viewer count, the current duel with its countdown and score, new comments and gifts, and the WebRTC signals addressed to the caller. Polling keeps the caller's presence (and, for a publisher, the broadcast itself) alive, and settles a duel whose agreed time limit has run out.",
+      "The live broadcast heartbeat and feed for everyone in it — the two publishers, guests in the window and viewers: the broadcast status, everyone currently in it, the viewer count, the current duel with its countdown and score, new comments, likes and gifts from the bottom half of the live screen, the total like count, and the WebRTC signals addressed to the caller. Polling keeps the caller's presence (and, for a publisher, the broadcast itself) alive, and settles a duel whose agreed time limit has run out.",
     request: z.object({
       token: tokenField,
       liveId: z.number().int().positive(),
       afterSignalId: z.number().int().min(0).default(0),
       afterCommentId: z.number().int().min(0).default(0),
+      afterLikeId: z.number().int().min(0).default(0),
       afterGiftId: z.number().int().min(0).default(0),
     }),
     response: z.object({
@@ -8303,6 +8314,8 @@ export const Actions = {
         }),
       ),
       comments: z.array(liveCommentShape),
+      likeCount: z.number(),
+      likes: z.array(liveLikeShape),
       gifts: z.array(liveGiftShape),
     }),
     async handler(ctx, args) {
@@ -8321,6 +8334,8 @@ export const Actions = {
           participants: [],
           signals: [],
           comments: [],
+          likeCount: live?.likeCount ?? 0,
+          likes: [],
           gifts: [],
         };
       }
@@ -8384,6 +8399,22 @@ export const Actions = {
           body: r.body,
           createdAt: r.createdAt.toISOString(),
         }));
+      const likeRows = await db
+        .select()
+        .from(schema.liveLikes)
+        .where(eq(schema.liveLikes.liveId, live.id))
+        .orderBy(desc(schema.liveLikes.id))
+        .limit(50);
+      const likes = likeRows
+        .filter((r) => r.id > args.afterLikeId)
+        .reverse()
+        .map((r) => ({
+          id: r.id,
+          userId: r.userId,
+          userName: r.userName,
+          amount: r.amount,
+          createdAt: r.createdAt.toISOString(),
+        }));
       const giftRows = await db
         .select()
         .from(schema.liveGifts)
@@ -8412,6 +8443,8 @@ export const Actions = {
         participants,
         signals,
         comments,
+        likeCount: live.likeCount,
+        likes,
         gifts,
       };
     },
@@ -8500,6 +8533,94 @@ export const Actions = {
           body: row.body,
           createdAt: row.createdAt.toISOString(),
         },
+      };
+    },
+  }),
+
+  sendLiveLike: defineAction({
+    description:
+      "Sends likes (lajky) in the bottom half of a live broadcast, under the two broadcasters' pictures beside the comments: people tap the heart, rapid taps arrive batched as one amount, hearts float up for everyone in the broadcast and the total like count rises for both broadcasters, guests and viewers alike. Likes are free, they are not money and they never change a duel's score or winner — gifts alone decide a duel.",
+    request: z.object({
+      token: tokenField,
+      liveId: z.number().int().positive(),
+      amount: z.number().int().min(1).max(50).default(1),
+    }),
+    response: z.object({
+      like: liveLikeShape,
+      likeCount: z.number(),
+    }),
+    async handler(ctx, args) {
+      const me = await requireUser(ctx, args.token);
+      requireAdultConfirmed(me);
+      const live = await liveBroadcastById(ctx, args.liveId);
+      if (!live || live.status !== "live") {
+        throw new Error("Live vysielanie sa už skončilo.");
+      }
+      const db = ctx.db<typeof schema>();
+      if (!isLivePublisher(live, me.id)) {
+        const mine = await db
+          .select()
+          .from(schema.liveViewers)
+          .where(
+            and(
+              eq(schema.liveViewers.liveId, live.id),
+              eq(schema.liveViewers.userId, me.id),
+            ),
+          );
+        if (!mine[0]) {
+          throw new Error("Najprv sa pripoj k live vysielaniu.");
+        }
+      }
+      // A generous ceiling against flooding: even tapping the
+      // heart ten times a second stays well under it.
+      const minuteAgo = new Date(Date.now() - 60_000);
+      const recent = await db
+        .select()
+        .from(schema.liveLikes)
+        .where(
+          and(
+            eq(schema.liveLikes.liveId, live.id),
+            eq(schema.liveLikes.userId, me.id),
+            gte(schema.liveLikes.createdAt, minuteAgo),
+          ),
+        );
+      const recentAmount = recent.reduce((sum, r) => sum + r.amount, 0);
+      if (recentAmount + args.amount > 1000) {
+        throw new Error("Posielaš lajky príliš rýchlo — skús o chvíľu znova.");
+      }
+      const inserted = await db
+        .insert(schema.liveLikes)
+        .values({
+          liveId: live.id,
+          userId: me.id,
+          userName: me.name,
+          amount: args.amount,
+        })
+        .returning();
+      const row = inserted[0];
+      if (!row) throw new Error("Lajk sa nepodarilo odoslať.");
+      const updated = await db
+        .update(schema.liveBroadcasts)
+        .set({
+          likeCount: sql`${schema.liveBroadcasts.likeCount} + ${args.amount}`,
+        })
+        .where(
+          and(
+            eq(schema.liveBroadcasts.id, live.id),
+            eq(schema.liveBroadcasts.status, "live"),
+          ),
+        )
+        .returning();
+      ctx.invalidateQueries();
+      return {
+        like: {
+          id: row.id,
+          userId: row.userId,
+          userName: row.userName,
+          amount: row.amount,
+          createdAt: row.createdAt.toISOString(),
+        },
+        likeCount: updated[0]?.likeCount ?? live.likeCount + args.amount,
       };
     },
   }),
