@@ -151,10 +151,13 @@ export function GiftEffect({
   useEffect(() => {
     finishedRef.current = false;
     stopSoundRef.current = playGiftSound(isBanknote ? "banknote" : "classic");
-    // Our lion roars wherever he is sent, chat included.
+    // Our lion roars wherever he is sent, chat included. The jingle
+    // stops as the roar begins so nothing masks it — the roar is
+    // the sound of this gift.
     const roar =
       gift.id === "lev-ediechatt"
         ? window.setTimeout(() => {
+            stopSoundRef.current?.();
             stopSoundRef.current = playLionRoar();
           }, 650)
         : null;
@@ -355,10 +358,11 @@ export function LiveGiftEffect({
     // roars. The grand gifts hold him on screen long enough for
     // a second roar before he leaves.
     timers.push(
-      window.setTimeout(
-        () => stops.push(playLionRoar()),
-        Math.round(durationMs * 0.5),
-      ),
+      window.setTimeout(() => {
+        // Silence the jingle first so the roar stands alone.
+        stops[0]?.();
+        stops.push(playLionRoar());
+      }, Math.round(durationMs * 0.5)),
     );
     if (durationMs >= 5800) {
       timers.push(
