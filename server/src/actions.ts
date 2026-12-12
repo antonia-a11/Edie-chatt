@@ -1086,6 +1086,19 @@ async function requireNotBlockedByRecipient(
 // How long a call rings before it counts as missed.
 const RING_TIMEOUT_MS = 60_000;
 
+// How long an active call may go without either side polling it
+// (pollCallSession is the heartbeat, once a second from both call
+// screens) before it counts as abandoned. A call both people left
+// without hanging up cleanly — app closed, phone died — used to
+// stay "active" forever, and every later call to either of them
+// failed with "Používateľ práve volá s niekým iným" even though
+// nobody was talking. Past this silence the session is ended and
+// the new call goes through.
+const ACTIVE_CALL_STALE_MS = 90_000;
+// The heartbeat write itself is throttled to at most one per this
+// interval, however often the two sides poll.
+const CALL_HEARTBEAT_MS = 5_000;
+
 type CallSessionRow = typeof schema.callSessions.$inferSelect;
 
 // Finds the registered user a contact stands for: contacts are keyed by
@@ -1659,6 +1672,51 @@ async function expireRinging(
     return { ...session, status: "missed" };
   }
   return session;
+}
+
+// Ends a call session for everyone, with everything attached to it:
+// pending invitations are cancelled, added participants and their
+// signals are removed, and a live broadcast of the call ends too.
+// Shared by hanging up (endCallSession) and by startCall clearing
+// a previous session that would otherwise block the new call.
+async function endCallSessionRow(
+  ctx: Ctx,
+  session: CallSessionRow,
+  next: "ended" | "cancelled" | "declined",
+): Promise<void> {
+  const db = ctx.db<typeof schema>();
+  await db
+    .update(schema.callSessions)
+    .set({ status: next, updatedAt: new Date() })
+    .where(eq(schema.callSessions.id, session.id));
+  await db
+    .update(schema.callInvites)
+    .set({ status: "cancelled", respondedAt: new Date() })
+    .where(
+      and(
+        eq(schema.callInvites.sessionId, session.id),
+        eq(schema.callInvites.status, "pending"),
+      ),
+    );
+  await db
+    .delete(schema.callParticipants)
+    .where(eq(schema.callParticipants.sessionId, session.id));
+  await db
+    .delete(schema.callGroupSignals)
+    .where(eq(schema.callGroupSignals.sessionId, session.id));
+  const liveRows = await db
+    .select()
+    .from(schema.liveBroadcasts)
+    .where(
+      and(
+        eq(schema.liveBroadcasts.sessionId, session.id),
+        eq(schema.liveBroadcasts.status, "live"),
+      ),
+    );
+  for (const liveRow of liveRows) {
+    await endLiveBroadcastRow(ctx, liveRow);
+  }
+  ctx.invalidateQueries();
 }
 
 // ---------------------------------------------------------------------------
@@ -7048,7 +7106,7 @@ export const Actions = {
 
   startCall: defineAction({
     description:
-      "Starts a real 1:1 call to the registered user behind a contact: stores the caller's WebRTC offer in a ringing call session the callee's app picks up by polling, and sends the callee a Web Push notification so their phone rings even when Ediechatt is closed. Fails when the contact is not a registered user, when the callee has blocked the caller, or when either side is already in a call.",
+      "Starts a real 1:1 call to the registered user behind a contact: stores the caller's WebRTC offer in a ringing call session the callee's app picks up by polling, and sends the callee a Web Push notification so their phone rings even when Ediechatt is closed. Fails when the contact is not a registered user, when the callee has blocked the caller, or when either side is already in a live call with someone else; a previous session between the same two people, or an abandoned session nobody polls any more, is ended so the new call connects.",
     request: z.object({
       token: tokenField,
       contactId: z.number().int().positive(),
@@ -7077,7 +7135,15 @@ export const Actions = {
         throw new Error("Používateľ nie je dostupný.");
       }
       // One live call per person: expire stale ringing sessions, then
-      // refuse when either side is already ringing or talking.
+      // refuse when either side is already ringing or talking — with
+      // two exceptions, so a call that is over in real life never
+      // blocks the next one with "práve volá s niekým iným":
+      //  - a previous session between these same two people (the
+      //    earlier call or duel was never hung up cleanly on one of
+      //    the phones) is ended and replaced by this call;
+      //  - an active session neither side has polled for
+      //    ACTIVE_CALL_STALE_MS is abandoned (both apps closed or
+      //    phones died) and is ended the same way.
       const live = await db
         .select()
         .from(schema.callSessions)
@@ -7097,6 +7163,22 @@ export const Actions = {
           continue;
         }
         if (!involves(fresh)) continue;
+        const samePair =
+          (fresh.callerUserId === me.id &&
+            fresh.calleeUserId === callee.id) ||
+          (fresh.callerUserId === callee.id &&
+            fresh.calleeUserId === me.id);
+        const abandoned =
+          fresh.status === "active" &&
+          Date.now() - fresh.updatedAt.getTime() > ACTIVE_CALL_STALE_MS;
+        if (samePair || abandoned) {
+          await endCallSessionRow(
+            ctx,
+            fresh,
+            fresh.status === "active" ? "ended" : "cancelled",
+          );
+          continue;
+        }
         if (
           fresh.callerUserId === callee.id ||
           fresh.calleeUserId === callee.id
@@ -7277,42 +7359,10 @@ export const Actions = {
             : session.callerUserId === me.id
               ? "cancelled"
               : "declined";
-        const db = ctx.db<typeof schema>();
-        await db
-          .update(schema.callSessions)
-          .set({ status: next, updatedAt: new Date() })
-          .where(eq(schema.callSessions.id, session.id));
         // The call is over for everyone: pending invitations to join
-        // it are cancelled and the added participants are removed.
-        await db
-          .update(schema.callInvites)
-          .set({ status: "cancelled", respondedAt: new Date() })
-          .where(
-            and(
-              eq(schema.callInvites.sessionId, session.id),
-              eq(schema.callInvites.status, "pending"),
-            ),
-          );
-        await db
-          .delete(schema.callParticipants)
-          .where(eq(schema.callParticipants.sessionId, session.id));
-        await db
-          .delete(schema.callGroupSignals)
-          .where(eq(schema.callGroupSignals.sessionId, session.id));
-        // The live broadcast of this call ends with the call.
-        const liveRows = await db
-          .select()
-          .from(schema.liveBroadcasts)
-          .where(
-            and(
-              eq(schema.liveBroadcasts.sessionId, session.id),
-              eq(schema.liveBroadcasts.status, "live"),
-            ),
-          );
-        for (const liveRow of liveRows) {
-          await endLiveBroadcastRow(ctx, liveRow);
-        }
-        ctx.invalidateQueries();
+        // it are cancelled, the added participants are removed and
+        // the live broadcast of this call ends with it.
+        await endCallSessionRow(ctx, session, next);
       }
       return { ok: true };
     },
@@ -7346,7 +7396,7 @@ export const Actions = {
 
   pollCallSession: defineAction({
     description:
-      "Returns the live state of a call session for a participant: its status, the callee's answer SDP once answered, and the ICE candidates the other party sent after the given signal id. Ringing sessions past the ring timeout are reported as missed.",
+      "Returns the live state of a call session for a participant: its status, the callee's answer SDP once answered, and the ICE candidates the other party sent after the given signal id. Ringing sessions past the ring timeout are reported as missed. Polling is also the call's heartbeat: it proves a side is still in the call, so an abandoned session can be told apart from a live one.",
     request: z.object({
       token: tokenField,
       sessionId: z.number().int().positive(),
@@ -7365,6 +7415,18 @@ export const Actions = {
       );
       requireCallParty(session, me.id);
       const db = ctx.db<typeof schema>();
+      // Heartbeat: a side polling its call screen is still in the
+      // call. startCall uses this stamp to end only sessions both
+      // sides have truly left, never a call still being talked in.
+      if (
+        (session.status === "ringing" || session.status === "active") &&
+        Date.now() - session.updatedAt.getTime() > CALL_HEARTBEAT_MS
+      ) {
+        await db
+          .update(schema.callSessions)
+          .set({ updatedAt: new Date() })
+          .where(eq(schema.callSessions.id, session.id));
+      }
       const rows = await db
         .select()
         .from(schema.callSignals)
