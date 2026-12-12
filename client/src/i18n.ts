@@ -94,7 +94,9 @@ export type TKey =
   | "ringtoneRemove" | "ringtoneTooBig" | "ringtoneSaveError"
   | "pushTitle" | "pushHint" | "pushEnable" | "pushDisable" | "pushTest"
   | "pushOnNote" | "pushDenied" | "pushUnsupported" | "pushTestOk"
-  | "pushTestFail" | "pushError" | "pushBannerTitle" | "pushBannerText";
+  | "pushTestFail" | "pushError" | "pushBannerTitle" | "pushBannerText"
+  | "pushEnabling" | "pushChecking" | "pushRecheck" | "pushStillDenied"
+  | "pushDismissed" | "pushDeniedSteps";
 
 type Dict = Record<TKey, string>;
 type PartialDict = Partial<Dict>;
@@ -228,6 +230,12 @@ const sk: Dict = {
   pushError: "Upozornenia sa nepodarilo zapnúť. Skús to prosím znova.",
   pushBannerTitle: "Telefón ti pri hovore nezazvoní",
   pushBannerText: "Upozornenia na hovory sú na tomto telefóne vypnuté. Kým ich nezapneš, hovor zazvoní len vtedy, keď je Ediechatt otvorený. Ťukni na tlačidlo a povoľ upozornenia.",
+  pushEnabling: "Zapínam… čakaj chvíľu",
+  pushChecking: "Kontrolujem…",
+  pushRecheck: "Už som to povolil — skontrolovať znova",
+  pushStillDenied: "Upozornenia sú na tomto telefóne stále zakázané, preto sa telefón znova neopýta. Povoľ ich v nastaveniach telefónu podľa krokov vyššie a potom ťukni na tlačidlo znova.",
+  pushDismissed: "Telefón povolenie ešte nedal. Ťukni na tlačidlo znova a vo vyskakovacom okne vyber Povoliť.",
+  pushDeniedSteps: "1. Otvor Nastavenia telefónu.\n2. Ťukni Aplikácie → Ediechatt. Ak tam Ediechatt nie je, otvor Ediechatt v Chrome a ťukni ⋮ → Nastavenia → Nastavenia stránok → Upozornenia.\n3. Ťukni Upozornenia a zapni ich (Povoliť).\n4. Vráť sa sem — upozornenia sa zapnú samy, alebo ťukni tlačidlo nižšie.",
 };
 
 const en: Dict = {
@@ -359,6 +367,12 @@ const en: Dict = {
   pushError: "Notifications could not be turned on. Please try again.",
   pushBannerTitle: "Your phone will not ring for a call",
   pushBannerText: "Call notifications are off on this phone. Until you turn them on, a call only rings while Ediechatt is open. Tap the button and allow notifications.",
+  pushEnabling: "Turning on… wait a moment",
+  pushChecking: "Checking…",
+  pushRecheck: "I allowed it — check again",
+  pushStillDenied: "Notifications are still blocked on this phone, so the phone will not ask again. Allow them in the phone settings following the steps above, then tap the button again.",
+  pushDismissed: "The phone has not given permission yet. Tap the button again and choose Allow in the pop-up.",
+  pushDeniedSteps: "1. Open the phone Settings.\n2. Tap Apps → Ediechatt. If Ediechatt is not there, open Ediechatt in Chrome and tap ⋮ → Settings → Site settings → Notifications.\n3. Tap Notifications and turn them on (Allow).\n4. Come back here — notifications turn on by themselves, or tap the button below.",
 };
 
 // Full dictionaries for the most used languages; every other European
@@ -496,6 +510,12 @@ const TRANSLATIONS: Record<string, PartialDict> = {
     pushError: "Upozornění se nepodařilo zapnout. Zkus to prosím znovu.",
     pushBannerTitle: "Telefon ti při hovoru nezazvoní",
     pushBannerText: "Upozornění na hovory jsou na tomto telefonu vypnutá. Dokud je nezapneš, hovor zazvoní jen tehdy, když je Ediechatt otevřený. Klepni na tlačítko a povol upozornění.",
+    pushEnabling: "Zapínám… počkej chvíli",
+    pushChecking: "Kontroluji…",
+    pushRecheck: "Už jsem to povolil — zkontrolovat znovu",
+    pushStillDenied: "Upozornění jsou na tomto telefonu stále zakázaná, proto se telefon znovu nezeptá. Povol je v nastavení telefonu podle kroků výše a potom klepni na tlačítko znovu.",
+    pushDismissed: "Telefon povolení ještě nedal. Klepni na tlačítko znovu a ve vyskakovacím okně vyber Povolit.",
+    pushDeniedSteps: "1. Otevři Nastavení telefonu.\n2. Klepni Aplikace → Ediechatt. Pokud tam Ediechatt není, otevři Ediechatt v Chrome a klepni ⋮ → Nastavení → Nastavení stránek → Upozornění.\n3. Klepni Upozornění a zapni je (Povolit).\n4. Vrať se sem — upozornění se zapnou sama, nebo klepni na tlačítko níže.",
   },
   de: {
     home: "Start", homeHello: "Hallo", homeSub: "Alles an einem Ort — Chats, Anrufe, Geschenke und das Hotel.",
@@ -626,6 +646,12 @@ const TRANSLATIONS: Record<string, PartialDict> = {
     pushError: "Benachrichtigungen konnten nicht eingeschaltet werden. Bitte versuche es erneut.",
     pushBannerTitle: "Dein Telefon klingelt bei einem Anruf nicht",
     pushBannerText: "Anruf-Benachrichtigungen sind auf diesem Telefon aus. Bis du sie einschaltest, klingelt ein Anruf nur, solange Ediechatt geöffnet ist. Tippe auf die Taste und erlaube Benachrichtigungen.",
+    pushEnabling: "Wird eingeschaltet… einen Moment",
+    pushChecking: "Wird geprüft…",
+    pushRecheck: "Ich habe es erlaubt — erneut prüfen",
+    pushStillDenied: "Benachrichtigungen sind auf diesem Telefon noch blockiert, deshalb fragt das Telefon nicht erneut. Erlaube sie in den Telefoneinstellungen nach den Schritten oben und tippe dann erneut auf die Taste.",
+    pushDismissed: "Das Telefon hat die Erlaubnis noch nicht gegeben. Tippe erneut auf die Taste und wähle im Fenster Erlauben.",
+    pushDeniedSteps: "1. Öffne die Einstellungen des Telefons.\n2. Tippe Apps → Ediechatt. Wenn Ediechatt dort fehlt, öffne Ediechatt in Chrome und tippe ⋮ → Einstellungen → Website-Einstellungen → Benachrichtigungen.\n3. Tippe Benachrichtigungen und schalte sie ein (Erlauben).\n4. Komm hierher zurück — die Benachrichtigungen schalten sich selbst ein, oder tippe auf die Taste unten.",
   },
   fr: {
     chats: "Discussions", calls: "Appels", rooms: "Salons", gifts: "Cadeaux",

@@ -57,6 +57,39 @@ function loadToken(): string {
   }
 }
 
+/**
+ * No step of turning push on may hang forever. On the owner's phone
+ * tapping "Zapnúť upozornenia na hovory" looked dead ("Nereaguje"):
+ * the button only dimmed while it waited — for the push service,
+ * for a sleeping server to wake, for a service worker that never
+ * finished installing — with no label change and no end. Every
+ * await below now has a deadline; past it the tap ends with a
+ * visible error the person can retry, never with silence.
+ */
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_resolve, reject) =>
+      window.setTimeout(
+        () => reject(new Error(`timeout:${label}`)),
+        ms,
+      ),
+    ),
+  ]);
+}
+
+/** Why the last ensurePushSubscription failed, in short form the UI
+ *  can show next to the error ("… (timeout:subscribe)") so a
+ *  screenshot of the failure says where it stopped. */
+let lastErrorDetail = "";
+export function lastPushErrorDetail(): string {
+  return lastErrorDetail;
+}
+
 let registrationPromise: Promise<ServiceWorkerRegistration | null> | null =
   null;
 
@@ -79,9 +112,12 @@ export function registerPushServiceWorker(): Promise<ServiceWorkerRegistration |
         // all) must pick up the current sw.js at once, not whenever
         // the browser's own throttled update check gets to it —
         // otherwise pushes arrive and nothing is shown.
-        const registration = await navigator.serviceWorker.register(
-          swUrl.href,
-          { updateViaCache: "none" },
+        const registration = await withTimeout(
+          navigator.serviceWorker.register(swUrl.href, {
+            updateViaCache: "none",
+          }),
+          10_000,
+          "register",
         );
         void registration.update().catch(() => undefined);
         return registration;
@@ -145,7 +181,11 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   const registration = await activeRegistration();
   if (!registration) return null;
   try {
-    return await registration.pushManager.getSubscription();
+    return await withTimeout(
+      registration.pushManager.getSubscription(),
+      8_000,
+      "getSubscription",
+    );
   } catch {
     return null;
   }
@@ -191,20 +231,34 @@ export async function ensurePushSubscription(
 ): Promise<PushStatus> {
   if (!token) return "error";
   if (!isPushSupported()) return "unsupported";
+  lastErrorDetail = "";
   try {
     let permission = Notification.permission;
     if (permission === "default" && options.requestPermission) {
-      permission = await Notification.requestPermission();
+      // Older browsers resolve undefined; the live permission is
+      // the truth either way.
+      permission =
+        (await Notification.requestPermission()) ?? Notification.permission;
     }
     if (permission === "denied") return "denied";
     if (permission !== "granted") return "default";
 
     const registration = await activeRegistration();
     if (!registration) return "unsupported";
-    const { publicKey } = await api.getPushConfig({ token });
+    // The server may be waking from sleep (free hosting): give it
+    // real time, but not forever.
+    const { publicKey } = await withTimeout(
+      api.getPushConfig({ token }),
+      25_000,
+      "getPushConfig",
+    );
     const applicationServerKey = base64UrlToBytes(publicKey);
 
-    let subscription = await registration.pushManager.getSubscription();
+    let subscription = await withTimeout(
+      registration.pushManager.getSubscription(),
+      8_000,
+      "getSubscription",
+    );
     if (subscription) {
       // A subscription made with a different server key can never
       // receive our pushes — replace it.
@@ -213,24 +267,35 @@ export async function ensurePushSubscription(
         existingKey != null &&
         bytesToBase64Url(existingKey) === publicKey;
       if (!sameKey) {
-        await subscription.unsubscribe().catch(() => false);
+        await withTimeout(subscription.unsubscribe(), 8_000, "unsubscribe")
+          .catch(() => false);
         subscription = null;
       }
     }
     if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey,
-      });
+      subscription = await withTimeout(
+        registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey,
+        }),
+        25_000,
+        "subscribe",
+      );
     }
-    await api.savePushSubscription({
-      token,
-      endpoint: subscription.endpoint,
-      p256dh: bytesToBase64Url(subscription.getKey("p256dh")),
-      auth: bytesToBase64Url(subscription.getKey("auth")),
-    });
+    await withTimeout(
+      api.savePushSubscription({
+        token,
+        endpoint: subscription.endpoint,
+        p256dh: bytesToBase64Url(subscription.getKey("p256dh")),
+        auth: bytesToBase64Url(subscription.getKey("auth")),
+      }),
+      25_000,
+      "savePushSubscription",
+    );
     return "subscribed";
-  } catch {
+  } catch (e) {
+    lastErrorDetail =
+      e instanceof Error ? `${e.name}:${e.message}`.slice(0, 80) : "error";
     return "error";
   }
 }
@@ -243,12 +308,18 @@ export async function ensurePushSubscription(
 export async function disablePush(token: string): Promise<void> {
   const subscription = await currentSubscription();
   if (subscription && token) {
-    await api
-      .removePushSubscription({ token, endpoint: subscription.endpoint })
-      .catch(() => undefined);
+    await withTimeout(
+      api.removePushSubscription({
+        token,
+        endpoint: subscription.endpoint,
+      }),
+      8_000,
+      "removePushSubscription",
+    ).catch(() => undefined);
   }
   if (subscription) {
-    await subscription.unsubscribe().catch(() => false);
+    await withTimeout(subscription.unsubscribe(), 8_000, "unsubscribe")
+      .catch(() => false);
   }
 }
 
@@ -261,9 +332,11 @@ export async function removePushFromServer(token: string): Promise<void> {
   if (!token || !isPushSupported()) return;
   const subscription = await currentSubscription();
   if (!subscription) return;
-  await api
-    .removePushSubscription({ token, endpoint: subscription.endpoint })
-    .catch(() => undefined);
+  await withTimeout(
+    api.removePushSubscription({ token, endpoint: subscription.endpoint }),
+    8_000,
+    "removePushSubscription",
+  ).catch(() => undefined);
 }
 
 /** Settings "Vyskúšať": a test push to this user's own phones.
@@ -279,7 +352,52 @@ export async function sendTestPush(): Promise<{
   if (!token) return { sent: 0, subscriptions: 0, failures: [] };
   // Make sure this phone is among the recipients before testing.
   await ensurePushSubscription(token, { requestPermission: false });
-  return api.sendTestPush({ token });
+  return withTimeout(api.sendTestPush({ token }), 25_000, "sendTestPush");
+}
+
+/** The notification permission right now, read synchronously. */
+export function notificationPermission():
+  | NotificationPermission
+  | "unsupported" {
+  if (!isPushSupported()) return "unsupported";
+  try {
+    return Notification.permission;
+  } catch {
+    return "unsupported";
+  }
+}
+
+/**
+ * Calls back when the notification permission changes — above all
+ * when the person goes to the phone settings, allows notifications
+ * there (the only way back once they were blocked: the browser
+ * never asks again) and returns. The banner/settings then notice
+ * on their own and finish turning push on, instead of the button
+ * sitting there doing nothing visible. Returns an unsubscribe.
+ */
+export function watchNotificationPermission(
+  onChange: () => void,
+): () => void {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.permissions?.query
+  ) {
+    return () => undefined;
+  }
+  let status: PermissionStatus | null = null;
+  let cancelled = false;
+  navigator.permissions
+    .query({ name: "notifications" as PermissionName })
+    .then((s) => {
+      if (cancelled) return;
+      status = s;
+      s.onchange = onChange;
+    })
+    .catch(() => undefined);
+  return () => {
+    cancelled = true;
+    if (status) status.onchange = null;
+  };
 }
 
 /** The token the Settings panel needs (it lives outside App's state). */

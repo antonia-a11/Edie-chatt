@@ -14,8 +14,11 @@ import {
 disablePush,
 ensurePushSubscription,
 getPushState,
+lastPushErrorDetail,
+notificationPermission,
 pushToken,
 sendTestPush,
+watchNotificationPermission,
 } from "./push";
 import {
 CUSTOM_RINGTONE_MAX_BYTES,
@@ -715,6 +718,55 @@ function RingtoneSection() {
   );
 }
 
+
+/** Push error text with where it stopped, when known — a screenshot
+ *  of the failure then says why, instead of a bare "nefunguje". */
+function pushErrorText(t: (key: TKey) => string): string {
+  const detail = lastPushErrorDetail();
+  return detail ? `${t("pushError")} (${detail})` : t("pushError");
+}
+
+/**
+ * The blocked-notifications box. Once notifications were blocked,
+ * the browser NEVER asks again — tapping "Zapnúť" cannot bring the
+ * permission window back, and a button that silently does nothing
+ * is exactly what the owner reported ("Nereaguje"). So when blocked,
+ * the app says so plainly, gives the exact steps in the phone
+ * settings, and the button becomes "check again" — which visibly
+ * answers every tap, and returning from the settings is noticed
+ * automatically (usePushReturnCheck) and finishes the job itself.
+ */
+function PushDeniedSteps() {
+  const { t } = useSettings();
+  return (
+    <div className="mt-3 rounded-2xl bg-red-50 px-3.5 py-3 text-sm font-semibold leading-relaxed text-red-600 dark:bg-red-950 dark:text-red-300">
+      <p className="font-bold">{t("pushDenied")}</p>
+      <p className="mt-2 whitespace-pre-line">{t("pushDeniedSteps")}</p>
+    </div>
+  );
+}
+
+/** Re-check push whenever the person comes back to Ediechatt (from
+ *  the phone settings where they just allowed notifications) or the
+ *  permission itself changes. */
+function usePushReturnCheck(onReturn: () => void) {
+  const ref = useRef(onReturn);
+  ref.current = onReturn;
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === "visible") ref.current();
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    const unwatch = watchNotificationPermission(() => ref.current());
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+      unwatch();
+    };
+  }, []);
+}
+
 /**
  * Push upozornenia na hovory (Web Push) in the settings panel: the
  * switch that makes this phone ring for a call even when Ediechatt
@@ -738,44 +790,80 @@ function PushSection() {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 
-  const refresh = async () => {
+  const refresh = async (): Promise<{
+    permission: NotificationPermission | "unsupported";
+    status: string;
+  }> => {
+    // Show the real state first — never leave the button dead while
+    // a server save is still running.
+    const current = await getPushState();
+    setState(current);
     // A browser subscription alone does not prove the SERVER has
     // this phone saved for the signed-in account (the save could
     // have failed, or the row belongs to the previous account on
-    // this phone). When permission is granted, re-save first —
-    // idempotent — so "zapnuté ✓" here really means the server
-    // will push to this phone.
-    if (
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      Notification.permission === "granted"
-    ) {
-      await ensurePushSubscription(pushToken(), {
+    // this phone). When permission is granted, re-save — idempotent
+    // — so "zapnuté ✓" here really means the server will push to
+    // this phone.
+    if (current.supported && current.permission === "granted") {
+      const status = await ensurePushSubscription(pushToken(), {
         requestPermission: false,
-      }).catch(() => undefined);
+      }).catch(() => "error" as const);
+      if (status === "subscribed") setState(await getPushState());
+      return { permission: current.permission, status };
     }
-    setState(await getPushState());
+    return { permission: current.permission, status: current.permission };
   };
   useEffect(() => {
     void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Back from the phone settings after allowing notifications:
+  // notice it and finish turning push on without another hunt.
+  usePushReturnCheck(() => {
+    if (busy) return;
+    const perm = notificationPermission();
+    if (perm !== state?.permission || (perm === "granted" && !state?.subscribed)) {
+      void refresh();
+    }
+  });
 
   const enable = async () => {
     setBusy(true);
     setNote("");
     setError("");
     try {
+      if (notificationPermission() === "denied") {
+        // Blocked: the browser will not ask again, so this tap is a
+        // re-check — and it must visibly answer either way.
+        const checked = await refresh();
+        const now = notificationPermission();
+        if (now === "denied") {
+          setError(t("pushStillDenied"));
+          return;
+        }
+        if (now === "granted") {
+          if (checked.status === "subscribed") {
+            setNote(t("pushOnNote"));
+          } else {
+            setError(pushErrorText(t));
+          }
+          return;
+        }
+        // "default" again: fall through and ask below.
+      }
       const status = await ensurePushSubscription(pushToken(), {
         requestPermission: true,
       });
       if (status === "subscribed") {
         setNote(t("pushOnNote"));
       } else if (status === "denied") {
-        setError(t("pushDenied"));
+        setError(t("pushStillDenied"));
+      } else if (status === "default") {
+        setError(t("pushDismissed"));
       } else if (status === "unsupported") {
         setError(t("pushUnsupported"));
       } else {
-        setError(t("pushError"));
+        setError(pushErrorText(t));
       }
     } finally {
       setBusy(false);
@@ -815,6 +903,16 @@ function PushSection() {
   };
 
   const on = state?.subscribed === true && state.permission === "granted";
+  const denied = state?.permission === "denied";
+  const enableLabel = busy
+    ? denied
+      ? t("pushChecking")
+      : t("pushEnabling")
+    : state == null
+      ? t("pushChecking")
+      : denied
+        ? t("pushRecheck")
+        : t("pushEnable");
 
   return (
     <div className="mt-6 border-t border-[var(--border)] pt-4">
@@ -838,7 +936,7 @@ function PushSection() {
             type="button"
             disabled={busy}
             onClick={() => void test()}
-            aria-label={t("pushTest")}
+            aria-label={busy ? t("pushChecking") : t("pushTest")}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-extrabold text-white shadow disabled:opacity-60"
             style={{
               background:
@@ -846,7 +944,7 @@ function PushSection() {
             }}
           >
             <BellRing size={18} />
-            {t("pushTest")}
+            {busy ? t("pushChecking") : t("pushTest")}
           </button>
           <button
             type="button"
@@ -859,20 +957,23 @@ function PushSection() {
           </button>
         </>
       ) : (
-        <button
-          type="button"
-          disabled={busy || state == null}
-          onClick={() => void enable()}
-          aria-label={t("pushEnable")}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-extrabold text-white shadow disabled:opacity-60"
-          style={{
-            background:
-              "linear-gradient(135deg,var(--accent),var(--accent-deep))",
-          }}
-        >
-          <Bell size={18} />
-          {t("pushEnable")}
-        </button>
+        <>
+          {denied && <PushDeniedSteps />}
+          <button
+            type="button"
+            disabled={busy || state == null}
+            onClick={() => void enable()}
+            aria-label={enableLabel}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-extrabold text-white shadow disabled:opacity-60"
+            style={{
+              background:
+                "linear-gradient(135deg,var(--accent),var(--accent-deep))",
+            }}
+          >
+            <Bell size={18} />
+            {enableLabel}
+          </button>
+        </>
       )}
       {note && (
         <p className="mt-3 rounded-2xl bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-700 dark:bg-green-950 dark:text-green-300">
@@ -933,7 +1034,7 @@ export function PushBanner({ token }: { token: string }) {
         }).catch(() => "error" as const);
         if (!cancelled && status !== "subscribed") {
           setVisible(true);
-          setError(t("pushError"));
+          setError(pushErrorText(t));
         }
         return;
       }
@@ -949,6 +1050,35 @@ export function PushBanner({ token }: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  // The person went to the phone settings, allowed notifications
+  // there and came back: notice it and finish turning push on by
+  // itself — no second hunt for the button.
+  const returnCheck = async (): Promise<string> => {
+    if (!visible || done || busy) return "skipped";
+    const perm = notificationPermission();
+    if (perm === "granted") {
+      const status = await ensurePushSubscription(token, {
+        requestPermission: false,
+      }).catch(() => "error" as const);
+      if (status === "subscribed") {
+        setDenied(false);
+        setDone(true);
+        setNote(t("pushOnNote"));
+        setError("");
+      } else {
+        setError(pushErrorText(t));
+      }
+      return status;
+    } else if (perm === "default" && denied) {
+      setDenied(false);
+      setError("");
+    } else if (perm === "denied" && !denied) {
+      setDenied(true);
+    }
+    return perm;
+  };
+  usePushReturnCheck(() => void returnCheck());
+
   if (!visible) return null;
 
   const enable = async () => {
@@ -956,6 +1086,21 @@ export function PushBanner({ token }: { token: string }) {
     setNote("");
     setError("");
     try {
+      if (notificationPermission() === "denied") {
+        // Blocked in the phone settings: the browser never asks
+        // again, so this tap re-checks — and visibly answers.
+        await returnCheck();
+        const now = notificationPermission();
+        if (now === "denied") {
+          setDenied(true);
+          setError(t("pushStillDenied"));
+          return;
+        }
+        // Granted: returnCheck already finished (done + note) or
+        // showed the error — either way the tap visibly answered.
+        if (now === "granted") return;
+        // "default" again: fall through and ask below, in this tap.
+      }
       const status = await ensurePushSubscription(token, {
         requestPermission: true,
       });
@@ -965,11 +1110,13 @@ export function PushBanner({ token }: { token: string }) {
         setNote(t("pushOnNote"));
       } else if (status === "denied") {
         setDenied(true);
-        setError(t("pushDenied"));
+        setError(t("pushStillDenied"));
+      } else if (status === "default") {
+        setError(t("pushDismissed"));
       } else if (status === "unsupported") {
-        setVisible(false);
+        setError(t("pushUnsupported"));
       } else {
-        setError(t("pushError"));
+        setError(pushErrorText(t));
       }
     } finally {
       setBusy(false);
@@ -993,6 +1140,14 @@ export function PushBanner({ token }: { token: string }) {
       setBusy(false);
     }
   };
+
+  const enableLabel = busy
+    ? denied
+      ? t("pushChecking")
+      : t("pushEnabling")
+    : denied
+      ? t("pushRecheck")
+      : t("pushEnable");
 
   return (
     <section
@@ -1037,17 +1192,13 @@ export function PushBanner({ token }: { token: string }) {
           </button>
         )}
       </div>
-      {denied && !done && (
-        <p className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold leading-relaxed text-red-600">
-          {t("pushDenied")}
-        </p>
-      )}
+      {denied && !done && <PushDeniedSteps />}
       {note && (
         <p className="mt-3 rounded-2xl bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-700">
           {note}
         </p>
       )}
-      {error && !(denied && !done) && (
+      {error && (
         <p className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold leading-relaxed text-red-600">
           {error}
         </p>
@@ -1057,7 +1208,7 @@ export function PushBanner({ token }: { token: string }) {
           type="button"
           disabled={busy}
           onClick={() => void test()}
-          aria-label={t("pushTest")}
+          aria-label={busy ? t("pushChecking") : t("pushTest")}
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-extrabold text-white shadow disabled:opacity-60"
           style={{
             background:
@@ -1065,14 +1216,14 @@ export function PushBanner({ token }: { token: string }) {
           }}
         >
           <BellRing size={18} />
-          {t("pushTest")}
+          {busy ? t("pushChecking") : t("pushTest")}
         </button>
       ) : (
         <button
           type="button"
           disabled={busy}
           onClick={() => void enable()}
-          aria-label={t("pushEnable")}
+          aria-label={enableLabel}
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-base font-black text-white shadow disabled:opacity-60"
           style={{
             background:
@@ -1083,7 +1234,7 @@ export function PushBanner({ token }: { token: string }) {
           }}
         >
           <Bell size={19} />
-          {t("pushEnable")}
+          {enableLabel}
         </button>
       )}
     </section>
