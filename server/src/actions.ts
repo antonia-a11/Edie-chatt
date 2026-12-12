@@ -355,7 +355,7 @@ const SESSION_DAYS = 30;
 // Art. 6(1)(b) and (c)). The current terms
 // version; when it changes, everyone must accept the new version
 // through the age gate again.
-const TERMS_VERSION = "18plus-v21-2026-12-12";
+const TERMS_VERSION = "18plus-v22-2026-12-12";
 const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 void TERMS_EFFECTIVE_LABEL;
 
@@ -2176,8 +2176,12 @@ export const LIVE_DUEL_DURATIONS = [5, 10, 15, 20] as const;
 // How long a duel proposal waits for the other person's answer.
 const LIVE_DUEL_PROPOSAL_MS = 120_000;
 
-// Each duellist's score: the banknote value (coins) viewers and
-// guests sent them between the duel's start and its end. Gifts the
+// Each duellist's score, in brilianty: what the broadcaster
+// actually received from the gifts viewers and guests sent them
+// between the duel's start and its end — the banknote value in
+// coins minus the founder's flat 3.50 EUR share of each gift
+// (1 briliant = 1 credited coin). TikTok calls these diamonds;
+// Ediechatt calls them brilianty. Gifts the
 // two duellists send each other never count — a duel is decided by
 // the people watching, not by the duellists paying themselves up.
 async function liveDuelScores(
@@ -2204,8 +2208,9 @@ async function liveDuelScores(
     }
     const at = g.createdAt.getTime();
     if (at < startedAt.getTime() || at > endBound.getTime()) continue;
-    if (g.recipientUserId === duel.challengerUserId) challenger += g.coins;
-    else if (g.recipientUserId === duel.opponentUserId) opponent += g.coins;
+    const brilianty = Math.max(g.coins - GIFT_FOUNDER_EUR_CENTS, 0);
+    if (g.recipientUserId === duel.challengerUserId) challenger += brilianty;
+    else if (g.recipientUserId === duel.opponentUserId) opponent += brilianty;
   }
   return { challenger, opponent };
 }
@@ -3955,6 +3960,10 @@ const liveGiftShape = z.object({
   giftId: z.string(),
   giftName: z.string(),
   coins: z.number(),
+  // Brilianty: what the recipient actually received from this
+  // gift — its coin value minus the founder's flat 3.50 EUR
+  // share, credited into their Bankomat as coins.
+  brilianty: z.number(),
   createdAt: z.string(),
 });
 
@@ -8375,6 +8384,7 @@ export const Actions = {
           giftId: r.giftId,
           giftName: r.giftName,
           coins: r.coins,
+          brilianty: Math.max(r.coins - GIFT_FOUNDER_EUR_CENTS, 0),
           createdAt: r.createdAt.toISOString(),
         }));
       return {
@@ -8478,7 +8488,7 @@ export const Actions = {
 
   sendLiveGift: defineAction({
     description:
-      "Sends an Ediechatt banknote gift during a live broadcast to either of the two people in the call, at exactly the chat-gift terms: the sender pays the banknote's face value in coins from their Bankomat, the recipient is credited the value minus the founder's flat 3.50 EUR share into their own Bankomat, recorded in both histories and the owner revenue ledger, and everyone watching sees the gift pop up on the picture. While a duel runs, a viewer's gift also counts into the recipient's duel score. Fails when the balance is too low.",
+      "Sends an Ediechatt banknote gift during a live broadcast to either of the two people in the call, at exactly the chat-gift terms: the sender pays the banknote's face value in coins from their Bankomat, the recipient is credited the value minus the founder's flat 3.50 EUR share into their own Bankomat as brilianty (1 briliant = 1 credited coin), recorded in both histories and the owner revenue ledger, and everyone watching sees the gift pop up on the picture. While a duel runs, a viewer's gift also counts its brilianty into the recipient's duel score. Fails when the balance is too low.",
     request: z.object({
       token: tokenField,
       liveId: z.number().int().positive(),
@@ -8588,6 +8598,7 @@ export const Actions = {
           giftId: row.giftId,
           giftName: row.giftName,
           coins: row.coins,
+          brilianty: creditCoins,
           createdAt: row.createdAt.toISOString(),
         },
       };

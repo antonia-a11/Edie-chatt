@@ -328,6 +328,13 @@ export function initials(name: string): string {
   return (first + second).toUpperCase();
 }
 
+// Brilianty: what a broadcaster receives for live gifts (TikTok
+// calls them diamonds). 1 briliant = 1 coin credited into their
+// Bankomat, so the count is grouped like a coin amount.
+export function formatBrilianty(count: number): string {
+  return count.toLocaleString(localeOf(uiLang));
+}
+
 export function formatEur(cents: number): string {
   return (cents / 100).toLocaleString(localeOf(uiLang), {
     style: "currency",

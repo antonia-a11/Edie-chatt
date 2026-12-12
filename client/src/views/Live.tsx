@@ -6,10 +6,10 @@ type TouchEvent as ReactTouchEvent,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-ChevronDown,
-ChevronUp,
+Diamond,
 Eye,
 Gift,
+Menu as MenuIcon,
 Radio,
 Send,
 Swords,
@@ -24,6 +24,7 @@ import { api } from "../api";
 import {
 banknoteImage,
 formatCallTimer,
+formatBrilianty,
 formatEur,
 type CurrentUser,
 type LiveBroadcast,
@@ -153,16 +154,18 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
           <span className="block truncate text-sm font-extrabold leading-tight">
             {duel.challengerName}
           </span>
-          <span className="block text-base font-black leading-tight text-rose-300">
-            {formatEur(duel.challengerScoreCoins)}
+          <span className="flex items-center gap-1 text-base font-black leading-tight text-rose-300">
+            <Diamond size={15} className="shrink-0 text-cyan-300" />
+            {formatBrilianty(duel.challengerScoreCoins)}
           </span>
         </span>
         <span className="min-w-0 flex-1 text-right">
           <span className="block truncate text-sm font-extrabold leading-tight">
             {duel.opponentName}
           </span>
-          <span className="block text-base font-black leading-tight text-sky-300">
-            {formatEur(duel.opponentScoreCoins)}
+          <span className="flex items-center justify-end gap-1 text-base font-black leading-tight text-sky-300">
+            <Diamond size={15} className="shrink-0 text-cyan-300" />
+            {formatBrilianty(duel.opponentScoreCoins)}
           </span>
         </span>
       </div>
@@ -188,11 +191,18 @@ export function LiveDuelBar({ duel }: { duel: LiveDuel }) {
  * The duel as a slim TikTok-style strip over the top of the clean
  * full-screen picture: challenger and score on the left, the
  * countdown in the middle, opponent and score on the right, and the
- * red/blue score bar under them. Nothing else stands on the screen
- * while the duel runs — the whole duel card, chat and gifts wait
- * behind a tap on the picture.
+ * red/blue score bar under them. When the duel ends the same slim
+ * strip shows the winner. Nothing else stands on the screen while
+ * the duel runs — only the broadcasters, the chat row and the one
+ * Menu button at the bottom.
  */
-export function LiveDuelStrip({ duel }: { duel: LiveDuel }) {
+export function LiveDuelStrip({
+  duel,
+  topClass = "top-safe mt-2",
+}: {
+  duel: LiveDuel;
+  topClass?: string;
+}) {
   const { tu } = useSettings();
   const [remaining, setRemaining] = useState(duel.remainingSec);
   useEffect(() => {
@@ -207,13 +217,14 @@ export function LiveDuelStrip({ duel }: { duel: LiveDuel }) {
     }, 500);
     return () => window.clearInterval(id);
   }, [duel.id, duel.status, duel.remainingSec]);
-  if (duel.status !== "active") return null;
+  if (duel.status !== "active" && duel.status !== "finished") return null;
+  const finished = duel.status === "finished";
   const total = duel.challengerScoreCoins + duel.opponentScoreCoins;
   const challengerPct =
     total > 0 ? (duel.challengerScoreCoins / total) * 100 : 50;
   return (
     <div
-      className="pointer-events-none absolute inset-x-3 top-safe z-20 mt-2 rounded-2xl bg-black/45 px-3 py-1.5 text-white"
+      className={`pointer-events-none absolute inset-x-3 z-20 rounded-2xl bg-black/45 px-3 py-1.5 text-white ${topClass}`}
       role="status"
       aria-label={tu("duelTitle")}
     >
@@ -222,20 +233,33 @@ export function LiveDuelStrip({ duel }: { duel: LiveDuel }) {
           <span className="block truncate text-xs font-extrabold leading-tight">
             {duel.challengerName}
           </span>
-          <span className="block text-sm font-black leading-tight text-rose-300">
-            {formatEur(duel.challengerScoreCoins)}
+          <span className="flex items-center gap-1 text-sm font-black leading-tight text-rose-300">
+            <Diamond size={13} className="shrink-0 text-cyan-300" />
+            {formatBrilianty(duel.challengerScoreCoins)}
           </span>
         </span>
-        <span className="flex shrink-0 items-center gap-1 font-mono text-base font-black tabular-nums">
-          <Swords size={15} className="text-amber-300" />
-          {formatCallTimer(remaining)}
-        </span>
+        {finished ? (
+          <span className="flex min-w-0 shrink items-center gap-1 text-center text-sm font-black leading-tight">
+            <Trophy size={15} className="shrink-0 text-amber-300" />
+            <span className="min-w-0">
+              {duel.winnerName
+                ? tu("duelWinner", { name: duel.winnerName })
+                : tu("duelDraw")}
+            </span>
+          </span>
+        ) : (
+          <span className="flex shrink-0 items-center gap-1 font-mono text-base font-black tabular-nums">
+            <Swords size={15} className="text-amber-300" />
+            {formatCallTimer(remaining)}
+          </span>
+        )}
         <span className="min-w-0 flex-1 text-right">
           <span className="block truncate text-xs font-extrabold leading-tight">
             {duel.opponentName}
           </span>
-          <span className="block text-sm font-black leading-tight text-sky-300">
-            {formatEur(duel.opponentScoreCoins)}
+          <span className="flex items-center justify-end gap-1 text-sm font-black leading-tight text-sky-300">
+            <Diamond size={13} className="shrink-0 text-cyan-300" />
+            {formatBrilianty(duel.opponentScoreCoins)}
           </span>
         </span>
       </div>
@@ -348,8 +372,9 @@ export function LiveNowSection({
                   {tu("duelMinutes", { minutes: b.duel.durationMinutes })}
                   {b.duel.status === "active" && (
                     <span className="ml-auto shrink-0 tabular-nums">
-                      {formatEur(b.duel.challengerScoreCoins)} :{" "}
-                      {formatEur(b.duel.opponentScoreCoins)}
+                      <Diamond size={14} className="text-cyan-300" />
+                      {formatBrilianty(b.duel.challengerScoreCoins)} :{" "}
+                      {formatBrilianty(b.duel.opponentScoreCoins)}
                     </span>
                   )}
                 </p>
@@ -394,7 +419,6 @@ function LiveTile({
   stream: MediaStream | null;
   muted?: boolean;
 }) {
-  const { tu } = useSettings();
   const videoRef = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const el = videoRef.current;
@@ -403,8 +427,11 @@ function LiveTile({
       void el.play().catch(() => {});
     }
   }, [stream]);
+  // Just the broadcaster filling their half of the screen — no
+  // profile card over the picture. With the camera off, only the
+  // avatar and name stand in the middle of their half.
   return (
-    <div className="relative min-h-0 overflow-hidden rounded-2xl bg-black">
+    <div className="relative min-h-0 overflow-hidden bg-black">
       {stream ? (
         <video
           ref={videoRef}
@@ -414,34 +441,18 @@ function LiveTile({
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35 px-3 text-center">
           <Avatar
             name={participant.name ?? ""}
             color={participant.color}
             size={72}
             photoUrl={participant.photoUrl}
           />
+          <p className="max-w-full truncate font-extrabold text-white">
+            {participant.name}
+          </p>
         </div>
       )}
-      <span className="absolute bottom-2 left-2 flex max-w-[92%] items-center gap-1.5 rounded-2xl bg-black/55 py-1 pl-1 pr-2.5 text-xs font-extrabold text-white">
-        <Avatar
-          name={participant.name ?? ""}
-          color={participant.color}
-          size={24}
-          photoUrl={participant.photoUrl}
-        />
-        <span className="min-w-0">
-          <span className="block truncate leading-tight">
-            {participant.name}
-          </span>
-          {participant.profile &&
-            profileSummary(tu, participant.profile) && (
-              <span className="block text-[11px] font-semibold leading-tight text-white/80">
-                {profileSummary(tu, participant.profile)}
-              </span>
-            )}
-        </span>
-      </span>
     </div>
   );
 }
@@ -478,6 +489,7 @@ function LiveViewer({
   const [commentDraft, setCommentDraft] = useState("");
   const [giftBanner, setGiftBanner] = useState<LiveGiftEvent | null>(null);
   const [giftPickerOpen, setGiftPickerOpen] = useState(false);
+  const [liveMenuOpen, setLiveMenuOpen] = useState(false);
   const [giftRecipientId, setGiftRecipientId] = useState(broadcast.hostUserId);
   const [error, setError] = useState("");
   const [ended, setEnded] = useState(false);
@@ -648,7 +660,6 @@ function LiveViewer({
   const shopQuery = useQuery({
     queryKey: ["shop", token],
     queryFn: () => api.getShop({ token }),
-    enabled: giftPickerOpen,
   });
   const sendGift = useMutation({
     mutationFn: async (giftId: string) =>
@@ -730,6 +741,7 @@ function LiveViewer({
     const target = e.target as HTMLElement;
     if (
       giftPickerOpen ||
+      liveMenuOpen ||
       target.closest("button, input, textarea, a")
     ) {
       touchStartYRef.current = null;
@@ -753,57 +765,15 @@ function LiveViewer({
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex touch-pan-x flex-col bg-black text-white"
+      className="fixed inset-0 z-[75] touch-pan-x bg-black text-white"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       role="dialog"
       aria-modal="true"
       aria-label={`${tu("liveNowTitle")}: ${broadcast.hostName} + ${broadcast.partnerName}`}
     >
-      <div className="flex items-center gap-2 px-3 pb-2 pt-safe">
-        <LiveBadge />
-        <span className="min-w-0 flex-1 truncate font-extrabold">
-          {broadcast.hostName} + {broadcast.partnerName}
-        </span>
-        <span className="flex items-center gap-1 text-sm font-extrabold text-white/85">
-          <Eye size={16} />
-          {tu("liveViewers", { count: viewerCount })}
-        </span>
-        {position && position.total > 1 && (
-          <>
-            <span className="text-sm font-extrabold text-white/70">
-              {position.index + 1}/{position.total}
-            </span>
-            <button
-              type="button"
-              onClick={() => onSwipe(-1)}
-              aria-label={tu("liveSwipeHint")}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"
-            >
-              <ChevronUp size={19} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onSwipe(1)}
-              aria-label={tu("liveSwipeHint")}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"
-            >
-              <ChevronDown size={19} />
-            </button>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("close")}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"
-        >
-          <X size={19} />
-        </button>
-      </div>
-
       {ended ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
           {duel?.status === "finished" && <LiveDuelBar duel={duel} />}
           <p className="text-lg font-extrabold">{tu("liveEnded")}</p>
           {error && <p className="font-semibold text-white/70">{error}</p>}
@@ -817,20 +787,20 @@ function LiveViewer({
         </div>
       ) : (
         <>
-          {/* While a duel runs, the two broadcasters stand side by
-              side like a TikTok battle; otherwise the two pictures
-              stack one above the other. */}
+          {/* The whole screen is the broadcasters, side by side
+              like a TikTok battle — in a duel and in a plain live
+              alike. No header, profiles or buttons stand over the
+              picture; only the chat row and the one Menu button
+              sit at the bottom. */}
           <div
-            className={`grid min-h-0 flex-1 gap-2 px-3 ${
-              duel?.status === "active" && tiles.length === 2
-                ? "grid-cols-2"
-                : tiles.length <= 2
-                  ? "grid-rows-2"
-                  : "grid-cols-2"
+            className={`absolute inset-0 grid gap-px ${
+              tiles.length <= 1 ? "grid-cols-1" : "grid-cols-2"
             }`}
             style={
               tiles.length > 2
-                ? { gridTemplateRows: `repeat(${Math.ceil(tiles.length / 2)}, minmax(0,1fr))` }
+                ? {
+                    gridTemplateRows: `repeat(${Math.ceil(tiles.length / 2)}, minmax(0,1fr))`,
+                  }
                 : undefined
             }
           >
@@ -854,9 +824,42 @@ function LiveViewer({
             )}
           </div>
 
+          {/* Only a tiny LIVE + viewers pill and the close button
+              stand at the top corners; a duel adds the slim score
+              strip under them. */}
+          <div className="absolute inset-x-3 top-safe z-30 mt-2 flex items-start justify-between">
+            <span className="flex items-center gap-2 rounded-full bg-black/45 py-1 pl-1.5 pr-3">
+              <LiveBadge />
+              <span className="flex items-center gap-1 text-sm font-extrabold text-white/90">
+                <Eye size={15} />
+                {viewerCount}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t("close")}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/45 text-white"
+            >
+              <X size={19} />
+            </button>
+          </div>
+          {duel && (duel.status === "active" || duel.status === "finished") && (
+            <LiveDuelStrip
+              duel={duel}
+              topClass="top-[calc(env(safe-area-inset-top,0px)+3.5rem)]"
+            />
+          )}
+
           {giftBanner && (
-            <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center px-4">
-              <div className="flex items-center gap-2.5 rounded-3xl bg-black/65 py-2 pl-2 pr-4 shadow-xl">
+            <div
+              className={`pointer-events-none absolute inset-x-0 z-20 flex justify-start px-3 ${
+                duel?.status === "active" || duel?.status === "finished"
+                  ? "top-[calc(env(safe-area-inset-top,0px)+8.75rem)]"
+                  : "top-[calc(env(safe-area-inset-top,0px)+3.5rem)]"
+              }`}
+            >
+              <div className="flex max-w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-3xl bg-black/65 py-2 pl-2 pr-4 shadow-xl">
                 {banknoteImage(giftBanner.giftId) && (
                   <img
                     src={banknoteImage(giftBanner.giftId) ?? ""}
@@ -864,63 +867,171 @@ function LiveViewer({
                     className="h-10 w-auto rounded-lg"
                   />
                 )}
-                <span className="font-extrabold">
+                <span className="min-w-0 text-sm font-extrabold leading-tight">
                   {tu("liveGiftSent", {
                     sender: giftBanner.senderName,
                     gift: giftBanner.giftName,
                     recipient: giftBanner.recipientName,
                   })}
+                  <span className="flex items-center gap-1 text-cyan-300">
+                    <Diamond size={14} className="shrink-0" />
+                    {tu("liveGiftBrilianty", {
+                      count: formatBrilianty(giftBanner.brilianty),
+                    })}
+                  </span>
                 </span>
               </div>
             </div>
           )}
 
-          {duel && (
-            <div className="flex justify-center px-3 pt-2">
-              <LiveDuelBar duel={duel} />
+          {/* Chat comments float at the bottom-left, TikTok-style,
+              just above the write-a-comment row. */}
+          {comments.length > 0 && (
+            <div className="pointer-events-none absolute bottom-28 left-3 z-20 max-w-[72%]">
+              {comments.slice(-3).map((c) => (
+                <p
+                  key={c.id}
+                  className="mt-1 w-fit max-w-full rounded-2xl bg-black/50 px-2.5 py-1 text-xs leading-snug text-white"
+                >
+                  <span className="font-extrabold text-amber-300">
+                    {c.userName}:{" "}
+                  </span>
+                  <span className="font-semibold">{c.body}</span>
+                </p>
+              ))}
             </div>
           )}
 
-          {/* Comments under the picture, newest last. */}
-          <div className="max-h-36 overflow-y-auto px-3 pt-2">
-            {comments.slice(-12).map((c) => (
-              <p key={c.id} className="py-0.5 text-sm leading-snug">
-                <span className="font-extrabold text-amber-300">{c.userName}: </span>
-                <span className="font-semibold text-white/95">{c.body}</span>
-              </p>
-            ))}
-          </div>
-
-          {isGuest && (
-            <p className="px-3 pt-1 text-center text-sm font-extrabold text-green-300">
-              {tu("inWindowNote")}
-            </p>
-          )}
-          {position && position.total > 1 && (
-            <p className="px-3 pt-1 text-center text-xs font-bold text-white/60">
-              {tu("liveSwipeHint")}
-            </p>
-          )}
           {error && (
-            <p className="mx-3 mt-2 rounded-2xl bg-red-950 px-3 py-2 text-center text-sm font-semibold text-red-200">
-              {error}
-            </p>
+            <div className="absolute inset-x-3 bottom-28 z-20 flex justify-center">
+              <p className="max-w-md rounded-full bg-black/65 px-4 py-2 text-center text-sm font-semibold text-red-200">
+                {error}
+              </p>
+            </div>
+          )}
+
+          {/* The one Menu of the live screen: Darčeky and joining
+              the window live in here, opened by the single Menu
+              button in the bottom row. */}
+          {liveMenuOpen && !giftPickerOpen && (
+            <div
+              className="absolute inset-x-3 bottom-28 z-30 rounded-[28px] p-3 shadow-2xl"
+              style={{
+                background:
+                  "linear-gradient(160deg, rgba(22,56,107,0.97) 0%, rgba(15,42,82,0.97) 55%, rgba(10,28,58,0.97) 100%)",
+                border: "1px solid rgba(255,210,63,0.65)",
+                boxShadow:
+                  "inset 0 1px 0 rgba(255,255,255,0.35), 0 24px 60px rgba(0,0,0,0.55), 0 0 32px rgba(255,190,0,0.28)",
+              }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu"
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-[#4a3200]"
+                  style={{
+                    background:
+                      "linear-gradient(135deg,#ffe066,#ffd23f 45%,#f5a623)",
+                  }}
+                >
+                  <MenuIcon size={18} />
+                </span>
+                <h2 className="min-w-0 flex-1 text-lg font-black text-white">
+                  Menu
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setLiveMenuOpen(false)}
+                  aria-label={t("close")}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"
+                >
+                  <X size={19} />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="col-span-2 flex h-12 items-center gap-2 rounded-2xl bg-cyan-400/15 px-3 text-sm font-extrabold text-white">
+                  <Diamond size={19} className="shrink-0 text-cyan-300" />
+                  <span className="min-w-0 flex-1 leading-tight">
+                    {tu("liveBriliantyMenu")}
+                  </span>
+                  {balance != null && (
+                    <span className="shrink-0 tabular-nums text-cyan-200">
+                      {tu("duelBrilianty", {
+                        count: formatBrilianty(balance),
+                      })}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLiveMenuOpen(false);
+                    setGiftPickerOpen(true);
+                  }}
+                  aria-label={tu("sendGiftBtn")}
+                  className="flex h-12 items-center gap-2 rounded-2xl px-3 text-left text-sm font-extrabold text-white"
+                  style={{ background: "var(--gift)" }}
+                >
+                  <Gift size={19} className="shrink-0" />
+                  {tu("hGiftsWord")}
+                </button>
+                <button
+                  type="button"
+                  disabled={guestBusy}
+                  onClick={() => {
+                    setLiveMenuOpen(false);
+                    void (isGuest ? leaveWindow() : joinWindow());
+                  }}
+                  aria-label={isGuest ? tu("leaveWindow") : tu("joinWindow")}
+                  className={`flex h-12 items-center gap-2 rounded-2xl px-3 text-left text-sm font-extrabold disabled:opacity-50 ${
+                    isGuest ? "bg-white text-black" : "bg-white/12 text-white"
+                  }`}
+                >
+                  {isGuest ? (
+                    <VideoOff size={19} className="shrink-0" />
+                  ) : (
+                    <Video size={19} className="shrink-0" />
+                  )}
+                  {isGuest ? tu("leaveWindow") : tu("joinWindow")}
+                </button>
+              </div>
+              {isGuest && (
+                <p className="px-1 pt-2 text-center text-sm font-extrabold text-green-300">
+                  {tu("inWindowNote")}
+                </p>
+              )}
+            </div>
           )}
 
           {giftPickerOpen && (
-            <div className="mx-3 mt-2 max-h-64 overflow-y-auto rounded-3xl bg-white/10 p-3">
-              <p className="text-sm font-black">{tu("liveGiftFor")}</p>
+            <div className="absolute inset-x-0 bottom-0 z-30 max-h-[72%] overflow-y-auto rounded-t-3xl bg-black/90 p-3 pb-host-safe backdrop-blur">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-sm font-black">
+                  <Diamond size={16} className="shrink-0 text-cyan-300" />
+                  {tu("liveGiftFor")}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setGiftPickerOpen(false)}
+                  aria-label={t("close")}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"
+                >
+                  <X size={19} />
+                </button>
+              </div>
+              <p className="mt-0.5 text-xs font-semibold text-white/70">
+                {tu("liveBriliantyNote")}
+              </p>
               <div className="mt-1.5 flex gap-2">
                 {[
                   {
                     id: broadcast.hostUserId,
                     name: broadcast.hostName,
-                    profile: broadcast.hostProfile,
                   },
                   {
                     id: broadcast.partnerUserId,
                     name: broadcast.partnerName,
-                    profile: broadcast.partnerProfile,
                   },
                 ].map((r) => (
                   <button
@@ -934,12 +1045,7 @@ function LiveViewer({
                         : "bg-white/15 text-white"
                     }`}
                   >
-                    <span className="block leading-tight">{r.name}</span>
-                    {profileSummary(tu, r.profile) && (
-                      <span className="block text-[11px] font-semibold leading-tight opacity-75">
-                        {profileSummary(tu, r.profile)}
-                      </span>
-                    )}
+                    {r.name}
                   </button>
                 ))}
               </div>
@@ -996,7 +1102,16 @@ function LiveViewer({
             </div>
           )}
 
-          <div className="flex items-center gap-2 px-3 py-2.5 pb-safe">
+          {/* Chat and the one Menu button at the bottom. The Menu
+              button is a centimetre longer and bigger than a plain
+              button, so it is easy to hit with a thumb. */}
+          <div
+            className="absolute inset-x-0 bottom-0 z-20 flex items-center gap-2 px-3 pt-6 pb-host-safe"
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,0.55))",
+            }}
+          >
             <input
               {...FIELDS.sendLiveComment.body}
               value={commentDraft}
@@ -1008,41 +1123,33 @@ function LiveViewer({
               }}
               placeholder={tu("liveCommentPh")}
               aria-label={tu("liveCommentPh")}
-              className="min-w-0 flex-1 rounded-full bg-white/15 px-4 py-2.5 font-semibold text-white outline-none placeholder:text-white/60"
+              className="min-w-0 flex-1 rounded-full bg-black/45 px-4 py-2 font-semibold text-white outline-none placeholder:text-white/70"
             />
             <button
               type="button"
               disabled={!commentDraft.trim() || sendComment.isPending}
               onClick={() => sendComment.mutate(commentDraft.trim())}
               aria-label={tu("send")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-600 text-white disabled:opacity-50"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-600 text-white disabled:opacity-50"
             >
               <Send size={18} />
             </button>
             <button
               type="button"
-              onClick={() => setGiftPickerOpen((v) => !v)}
-              aria-label={tu("sendGiftBtn")}
-              aria-pressed={giftPickerOpen}
-              className="flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 font-extrabold text-white"
-              style={{ background: "var(--gift)" }}
+              onClick={() => setLiveMenuOpen((v) => !v)}
+              aria-label="Menu"
+              aria-expanded={liveMenuOpen}
+              className="flex h-14 min-w-[8.5rem] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-base font-black text-white"
+              style={{
+                background:
+                  "linear-gradient(135deg,#ff2a4d,#ff0033 45%,#d6002b)",
+                border: "2px solid #ffd700",
+                boxShadow:
+                  "inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 24px rgba(120,0,20,0.45), 0 0 18px rgba(255,0,51,0.75), 0 0 22px rgba(255,215,0,0.85)",
+              }}
             >
-              <Gift size={18} />
-              {tu("hGiftsWord")}
-            </button>
-            <button
-              type="button"
-              disabled={guestBusy}
-              onClick={() => void (isGuest ? leaveWindow() : joinWindow())}
-              aria-label={isGuest ? tu("leaveWindow") : tu("joinWindow")}
-              className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 font-extrabold disabled:opacity-50 ${
-                isGuest ? "bg-white text-black" : "bg-white/15 text-white"
-              }`}
-            >
-              {isGuest ? <VideoOff size={18} /> : <Video size={18} />}
-              <span className="hidden sm:inline">
-                {isGuest ? tu("leaveWindow") : tu("joinWindow")}
-              </span>
+              <MenuIcon size={20} className="shrink-0" />
+              <span className="leading-none">Menu</span>
             </button>
           </div>
         </>

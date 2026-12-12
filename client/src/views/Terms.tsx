@@ -11,7 +11,7 @@ import { useSettings } from "../settings";
 // operator is established in Germany. The legally binding text is
 // Slovak; the version string and the effective date below must match
 // TERMS_VERSION in server actions.
-export const TERMS_VERSION_LABEL = "18plus-v21-2026-12-12";
+export const TERMS_VERSION_LABEL = "18plus-v22-2026-12-12";
 export const TERMS_EFFECTIVE_LABEL = "12. decembra 2026";
 
 /** The red 18+ pill shown in the header, on the auth screen and in the
@@ -1389,7 +1389,14 @@ export function TermsContent() {
           svoju nominálnu hodnotu v minciach, z každého darčeka
           dostane zakladateľ pevný podiel 3,50 € a zvyšok hodnoty
           v minciach sa hneď pripíše tomu z vysielajúcich, komu bol
-          darček poslaný. Poslanie darčeka je dobrovoľné, darček sa po
+          darček poslaný. To, čo vysielajúci za darček v live
+          vysielaní dostane, sa volá brilianty: brilianty sú vlastné
+          virtuálne mince Edie chatt, 1 briliant = 1 pripísaná minca
+          (0,01 €) — napríklad za bankovku 10 € dostane vysielajúci
+          650 briliantov. Brilianty sa pripisujú do virtuálneho
+          bankomatu ako mince a platia pre ne rovnaké pravidlá
+          premeny a výplaty ako pre mince podľa bodov 6 až 8.
+          Poslanie darčeka je dobrovoľné, darček sa po
           odoslaní nedá vziať späť a v skúšobnej prevádzke sú aj
           darčeky v live vysielaní len simulované záznamy podľa
           bodu 5.
@@ -1412,8 +1419,8 @@ export function TermsContent() {
         <p>
           Kým duel beží, diváci môžu obom vysielajúcim posielať
           bankovkové darčeky podľa bodu 20. Skóre každého
-          z vysielajúcich je hodnota darčekov, ktoré počas duelu
-          dostal. Po uplynutí dohodnutého časového limitu vyhráva ten
+          z vysielajúcich je počet briliantov, ktoré počas duelu za
+          darčeky dostal. Po uplynutí dohodnutého časového limitu vyhráva ten
           s vyšším skóre; pri rovnakom skóre je výsledok remíza.
           Ktorýkoľvek z vysielajúcich môže duel ukončiť aj predčasne —
           vtedy rozhoduje skóre v okamihu ukončenia a live vysielanie

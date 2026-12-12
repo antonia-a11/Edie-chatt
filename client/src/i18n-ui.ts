@@ -220,6 +220,11 @@ const SK_A = {
   inWindowNote: "Si v okienku — ľudia ťa vidia a počujú.",
   liveGiftFor: "Darček pre:",
   liveGiftSent: "{sender} poslal {gift} pre {recipient}",
+  liveGiftBrilianty: "+{count} briliantov",
+  duelBrilianty: "{count} briliantov",
+  liveBriliantyMenu: "Brilianty — vlastné virtuálne mince Ediechatt",
+  liveBriliantyNote:
+    "Brilianty sú vlastné virtuálne mince Ediechatt. Vysielajúci ich za darček dostane do svojho bankomatu.",
   liveCameraError:
     "Kameru sa nepodarilo zapnúť. Povoľ kameru a mikrofón a skús to znova.",
   liveStarting: "Zapínam live…",
@@ -239,7 +244,7 @@ const SK_A = {
     "Navrhol si duel na {minutes} minút. Čaká sa, kým ho {name} prijme.",
   duelCancelProposal: "Zrušiť návrh",
   duelPendingNote: "Duel na {minutes} minút čaká na prijatie.",
-  duelScoreNote: "Darčeky rozhodujú — vyhrá vyššie skóre.",
+  duelScoreNote: "Brilianty rozhodujú — vyhrá vyššie skóre.",
   duelEndEarly: "Ukončiť duel",
   duelNew: "Nový duel",
   duelWinner: "Víťaz duelu: {name}",
@@ -1665,6 +1670,11 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
   inWindowNote: "You are in the window — people can see and hear you.",
   liveGiftFor: "Gift for:",
   liveGiftSent: "{sender} sent {gift} for {recipient}",
+  liveGiftBrilianty: "+{count} brilliants",
+  duelBrilianty: "{count} brilliants",
+  liveBriliantyMenu: "Brilliants — Ediechatt's own virtual coins",
+  liveBriliantyNote:
+    "Brilliants are Ediechatt's own virtual coins. The broadcaster receives them for the gift into their Bankomat.",
   liveCameraError:
     "The camera could not be turned on. Allow camera and microphone and try again.",
   liveStarting: "Starting live…",
@@ -1684,7 +1694,7 @@ const EN_A: Omit<UDict, keyof typeof SK_D> = {
     "You proposed a {minutes}-minute duel. Waiting for {name} to accept it.",
   duelCancelProposal: "Withdraw the proposal",
   duelPendingNote: "A {minutes}-minute duel is waiting to be accepted.",
-  duelScoreNote: "Gifts decide — the higher score wins.",
+  duelScoreNote: "Brilliants decide — the higher score wins.",
   duelEndEarly: "End the duel",
   duelNew: "New duel",
   duelWinner: "Duel winner: {name}",
@@ -3062,6 +3072,11 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
   inWindowNote: "Jsi v okénku — lidé tě vidí a slyší.",
   liveGiftFor: "Dárek pro:",
   liveGiftSent: "{sender} poslal {gift} pro {recipient}",
+  liveGiftBrilianty: "+{count} briliantů",
+  duelBrilianty: "{count} briliantů",
+  liveBriliantyMenu: "Brilianty — vlastní virtuální mince Ediechatt",
+  liveBriliantyNote:
+    "Brilianty jsou vlastní virtuální mince Ediechatt. Vysílající je za dárek dostane do svého bankomatu.",
   liveCameraError:
     "Kameru se nepodařilo zapnout. Povol kameru a mikrofon a zkus to znovu.",
   liveStarting: "Zapínám live…",
@@ -3081,7 +3096,7 @@ const CS_A: Omit<UDict, keyof typeof SK_D> = {
     "Navrhl jsi duel na {minutes} minut. Čeká se, až ho {name} přijme.",
   duelCancelProposal: "Zrušit návrh",
   duelPendingNote: "Duel na {minutes} minut čeká na přijetí.",
-  duelScoreNote: "Dárky rozhodují — vyhraje vyšší skóre.",
+  duelScoreNote: "Brilianty rozhodují — vyhraje vyšší skóre.",
   duelEndEarly: "Ukončit duel",
   duelNew: "Nový duel",
   duelWinner: "Vítěz duelu: {name}",
@@ -4474,6 +4489,11 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
   inWindowNote: "Du bist im Fenster — die Leute sehen und hören dich.",
   liveGiftFor: "Geschenk für:",
   liveGiftSent: "{sender} sandte {gift} für {recipient}",
+  liveGiftBrilianty: "+{count} Brillanten",
+  duelBrilianty: "{count} Brillanten",
+  liveBriliantyMenu: "Brillanten — die eigenen virtuellen Münzen von Ediechatt",
+  liveBriliantyNote:
+    "Brillanten sind die eigenen virtuellen Münzen von Ediechatt. Der Sender erhält sie für das Geschenk in seinen Bankomat.",
   liveCameraError:
     "Die Kamera konnte nicht eingeschaltet werden. Erlaube Kamera und Mikrofon und versuche es erneut.",
   liveStarting: "Live wird gestartet…",
@@ -4494,7 +4514,7 @@ const DE_A: Omit<UDict, keyof typeof SK_D> = {
     "Du hast ein Duell über {minutes} Minuten vorgeschlagen. Es wird gewartet, bis {name} es annimmt.",
   duelCancelProposal: "Vorschlag zurücknehmen",
   duelPendingNote: "Ein Duell über {minutes} Minuten wartet auf Annahme.",
-  duelScoreNote: "Geschenke entscheiden — die höhere Punktzahl gewinnt.",
+  duelScoreNote: "Brillanten entscheiden — die höhere Punktzahl gewinnt.",
   duelEndEarly: "Duell beenden",
   duelNew: "Neues Duell",
   duelWinner: "Sieger des Duells: {name}",

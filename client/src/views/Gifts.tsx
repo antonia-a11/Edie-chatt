@@ -4,7 +4,7 @@ import {
 ArrowDownLeft,
 ArrowLeftRight,
 BadgePercent,
-Building2, Check, Coins,
+Building2, Check, Coins, Diamond,
 Gift,
 History,
 Landmark,
@@ -18,6 +18,7 @@ import {
 SEND_GIFT_STYLE,
 banknoteDims,
 banknoteImage,
+formatBrilianty,
 formatClock,
 formatEur,
 formatFullDate,
@@ -448,6 +449,24 @@ export function GiftsView({
           background: "linear-gradient(90deg,#ffd23f,var(--gift))",
         }}
       />
+      {/* Brilianty — Ediechatt's own virtual coins: what a
+          broadcaster receives for gifts in a live broadcast. */}
+      <div className="mt-2 flex items-center gap-2 rounded-2xl bg-cyan-400/15 px-3 py-2 text-[var(--text)]">
+        <Diamond size={20} className="shrink-0 text-cyan-500" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-black leading-tight">
+            {tu("liveBriliantyMenu")}
+          </span>
+          <span className="block text-xs font-semibold leading-tight text-[var(--dim)]">
+            {tu("liveBriliantyNote")}
+          </span>
+        </span>
+        {balance != null && (
+          <span className="shrink-0 text-sm font-black tabular-nums">
+            {tu("duelBrilianty", { count: formatBrilianty(balance) })}
+          </span>
+        )}
+      </div>
             {/* Banknotes in a TikTok-style window: compact tiles, five in
           a row, each with the
           note's picture, its price in euros and its coin count. The
